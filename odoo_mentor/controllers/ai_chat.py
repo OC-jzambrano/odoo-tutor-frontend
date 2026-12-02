@@ -63,8 +63,6 @@ class AiChatController(http.Controller):
         installation_id = params.get_str("odoo_tutor.installation_id", "")
         credential = params.get_str("odoo_tutor.installation_credential", "")
         activation_status = params.get_str("odoo_tutor.activation_status", "inactive")
-        if activation_status == "revoked":
-            return {"error": "Tutor service installation was revoked"}
         try:
             installation_id = str(uuid.UUID(installation_id))
             origin = canonical_https_origin(
@@ -77,6 +75,16 @@ class AiChatController(http.Controller):
             )
         except (TypeError, ValueError, UnicodeError):
             return {"error": "Odoo public HTTPS URL is not configured"}
+        credential_api_base = params.get_str("odoo_tutor.installation_api_base", "").strip()
+        if credential_api_base and credential_api_base != api_base:
+            # Backend target changed; drop credentials/status bound to the previous backend.
+            params.set_str("odoo_tutor.installation_credential", "")
+            params.set_str("odoo_tutor.activation_status", "inactive")
+            params.set_str("odoo_tutor.installation_api_base", "")
+            credential = ""
+            activation_status = "inactive"
+        if activation_status == "revoked":
+            return {"error": "Tutor service installation was revoked"}
         if not credential:
             # Serialize first trial registration to avoid credential rotation.
             request.env.cr.execute(
@@ -103,6 +111,7 @@ class AiChatController(http.Controller):
                     )
                     params.set_str("odoo_tutor.installation_credential", credential)
                     params.set_str("odoo_tutor.activation_status", "active")
+                    params.set_str("odoo_tutor.installation_api_base", api_base)
                 except (requests.RequestException, ValueError, TypeError):
                     return {"error": "Tutor trial service is unavailable"}
         if (
@@ -164,6 +173,8 @@ class AiChatController(http.Controller):
                 ticket, expires_at = parse_ticket_response(response.json(), time.time())
             except (TypeError, ValueError):
                 return {"error": "Tutor ticket service returned an invalid response"}
+            if not credential_api_base:
+                params.set_str("odoo_tutor.installation_api_base", api_base)
             return {"ticket": ticket, "expires_at": expires_at}
         except (requests.RequestException, ValueError, TypeError, UnicodeError):
             return {"error": "Tutor ticket service is unavailable"}

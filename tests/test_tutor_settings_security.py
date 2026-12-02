@@ -48,3 +48,12 @@ def test_background_ws_events_suppress_unhandled_connect_rejections():
     assert "await connect({ background: !awaitAck })" in send_event_fn
     assert "if (awaitAck)" in send_event_fn
     assert "return false;" in send_event_fn
+
+
+def test_ws_ticket_resets_stale_credentials_when_backend_target_changes():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(encoding="utf-8")
+    ticket_route = controller.split("def ws_ticket", 1)[1].split("@http.route", 1)[0]
+
+    assert 'params.get_str("odoo_tutor.installation_api_base", "")' in ticket_route
+    assert "if credential_api_base and credential_api_base != api_base:" in ticket_route
+    assert 'params.set_str("odoo_tutor.installation_api_base", api_base)' in ticket_route
