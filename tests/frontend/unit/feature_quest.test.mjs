@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
     CREATOR_NUDGE_SNOOZE_MS,
     buildFeatureQuestWelcome,
-    createEmptyFeatureQuestState,
     dismissCreatorNudgeHint,
     getFeatureQuestProgress,
     isCreatorNudgeDismissed,
@@ -29,7 +28,7 @@ describe("feature_quest", () => {
         });
         expect(getFeatureQuestProgress(loadFeatureQuestState(storage))).toEqual({
             completedCount: 0,
-            totalCount: 3,
+            totalCount: 2,
             progressPercent: 14,
             allCompleted: false,
         });
@@ -37,111 +36,47 @@ describe("feature_quest", () => {
         markFeatureQuestCompleted("exercise", storage);
         expect(getFeatureQuestProgress(loadFeatureQuestState(storage))).toEqual({
             completedCount: 1,
-            totalCount: 3,
-            progressPercent: 33,
+            totalCount: 2,
+            progressPercent: 50,
             allCompleted: false,
         });
 
         markFeatureQuestCompleted("question", storage);
         markFeatureQuestCompleted("record", storage);
         expect(getFeatureQuestProgress(loadFeatureQuestState(storage))).toEqual({
-            completedCount: 3,
-            totalCount: 3,
+            completedCount: 2,
+            totalCount: 2,
             progressPercent: 100,
             allCompleted: true,
         });
     });
 
-    it("builds a personalized DB-backed 3-step Feature Quest welcome with +15 days reward", () => {
-        const quest = buildFeatureQuestWelcome(
-            { fullName: "Juan Zambrano", topics: ["Sales", "Accounting"] },
-            (text) => text,
-            { canRecord: true, questState: createEmptyFeatureQuestState() }
-        );
-
-        expect(quest.eyebrow).toBe("Explore Odoo Tutor");
-        expect(quest.progressLabel).toBe("0 / 3 tried");
-        expect(quest.leadText).toContain("Hi **Juan**!");
-        expect(quest.items).toHaveLength(3);
-        expect(quest.items[0]).toMatchObject({
-            id: "exercise",
-            featured: true,
-            title: "Run a guided Sales exercise",
-            subtitle: "Create a B2B sales quotation from scratch",
-            exerciseCode: "ex-sales-create-b2b-sales-quotation",
-            action: "start_exercise",
-            ctaLabel: "Start",
-        });
-        expect(quest.items[1]).toMatchObject({
-            id: "question",
-            action: "focus_question",
-            ctaLabel: "Ask",
-        });
-        expect(quest.items[2]).toMatchObject({
-            id: "record",
-            badge: "+15 days",
-            subtitle: "Create 1 exercise → 15 days free",
-            action: "open_recorder",
-            ctaLabel: "Record",
-        });
+    it("uses the selected catalog topic and offers three questions without a recording promotion", () => {
+        const catalog = [
+            { id: "Sales", exercises: [{ code: "quote", title: "Make a quote", goal: "Confirm the quote", prompt: "Start quote", steps: 15 }] },
+            { id: "Inventory", exercises: [{ code: "stock", title: "Move stock", prompt: "Start stock", steps: 3 }] },
+        ];
+        const welcome = buildFeatureQuestWelcome({ fullName: "Juan", topics: ["Sales"] }, (text) => text, { catalog });
+        expect(welcome.leadText).toContain("Welcome, **Juan**!");
+        expect(welcome.exerciseItems).toEqual([expect.objectContaining({ exerciseCode: "quote", steps: 15, module: "Sales", subtitle: "Confirm the quote" })]);
+        expect(welcome.questionItems).toHaveLength(3);
+        expect(welcome.items.some((item) => item.id === "record")).toBe(false);
     });
 
-    it("hides the +15 days reward badge once record is completed or when user cannot record", () => {
-        const completed = buildFeatureQuestWelcome(null, (t) => t, {
-            canRecord: true,
-            questState: { exercise: true, question: true, record: true },
-        });
-        expect(completed.progressLabel).toBe("3 / 3 tried");
-        expect(completed.items[2].badge).toBe("");
-        expect(completed.items[2].completed).toBe(true);
-
-        const nonCreator = buildFeatureQuestWelcome(null, (t) => t, {
-            canRecord: false,
-            questState: createEmptyFeatureQuestState(),
-        });
-        expect(nonCreator.items[2].badge).toBe("");
-        expect(nonCreator.items[2].action).toBe("ask_recorder");
-    });
-
-    it("gates the proactive floating creator nudge on eligibility, idle state, and snooze window", () => {
+    it("requires a completion and unclaimed reward, and respects access, demo and snooze", () => {
         const storage = createMemoryStorage();
         const now = 1_700_000_000_000;
-
-        expect(
-            shouldShowCreatorNudgeHint({
-                canRecord: true,
-                now,
-                storage,
-            })
-        ).toBe(true);
-
-        // Hidden when user cannot record, sidebar is open, or higher-priority bubble is visible
-        expect(shouldShowCreatorNudgeHint({ canRecord: false, now, storage })).toBe(false);
-        expect(shouldShowCreatorNudgeHint({ canRecord: true, chatOpen: true, now, storage })).toBe(false);
-        expect(shouldShowCreatorNudgeHint({ canRecord: true, previewVisible: true, now, storage })).toBe(false);
-        expect(shouldShowCreatorNudgeHint({ canRecord: true, dryRunVisible: true, now, storage })).toBe(false);
-        expect(shouldShowCreatorNudgeHint({ canRecord: true, recordingVisible: true, now, storage })).toBe(false);
-
-        // Snoozing hides it for CREATOR_NUDGE_SNOOZE_MS
+        const eligible = { canRecord: true, completedCount: 1, rewardClaimed: false, now, storage };
+        expect(shouldShowCreatorNudgeHint(eligible)).toBe(true);
+        for (const override of [
+            { completedCount: 0 }, { rewardClaimed: true },
+            { isDemo: true }, { canRecord: false }, { chatOpen: true }, { dryRunVisible: true },
+        ]) {
+            expect(shouldShowCreatorNudgeHint({ ...eligible, ...override })).toBe(false);
+        }
         dismissCreatorNudgeHint({ now, storage });
-        expect(isCreatorNudgeDismissed({ now: now + 1000, storage })).toBe(true);
-        expect(shouldShowCreatorNudgeHint({ canRecord: true, now: now + 1000, storage })).toBe(false);
-        expect(
-            shouldShowCreatorNudgeHint({
-                canRecord: true,
-                now: now + CREATOR_NUDGE_SNOOZE_MS + 1,
-                storage,
-            })
-        ).toBe(true);
-
-        // Completing the record milestone permanently hides the nudge
-        markFeatureQuestCompleted("record", storage);
-        expect(
-            shouldShowCreatorNudgeHint({
-                canRecord: true,
-                now: now + CREATOR_NUDGE_SNOOZE_MS + 1,
-                storage,
-            })
-        ).toBe(false);
+        expect(isCreatorNudgeDismissed({ now, storage })).toBe(true);
+        expect(shouldShowCreatorNudgeHint(eligible)).toBe(false);
+        expect(shouldShowCreatorNudgeHint({ ...eligible, now: now + CREATOR_NUDGE_SNOOZE_MS + 1 })).toBe(true);
     });
 });

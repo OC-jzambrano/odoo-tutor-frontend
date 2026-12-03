@@ -20,6 +20,7 @@ import {
     isOnboardingOverlayVisible,
     isOnlyGenericWelcomeHistory,
     normalizeOnboardingStatusResponse,
+    readForceOnboardingUrlFlag,
     resolveOnboardingTopicCatalog,
     shouldDeferOnboardingForActiveSession,
     shouldShowEmptyChatSuggestion,
@@ -432,5 +433,14 @@ describe("onboarding_panel", () => {
         expect(readCssMs("--onboard-rail-duration")).toBe(t.cssRailMs);
         expect(readCssMs("--onboard-curtain-duration")).toBe(t.cssCurtainMs);
         expect(readCssMs("--onboard-chat-reveal-duration")).toBe(t.cssChatRevealMs);
+    });
+
+    it("detects dev onboarding URL flag from search or hash before SPA router strips it", () => {
+        expect(readForceOnboardingUrlFlag({ search: "?tutor_onboarding=1", hash: "" })).toBe(true);
+        expect(readForceOnboardingUrlFlag({ search: "?foo=bar&tutor_onboarding=true", hash: "" })).toBe(true);
+        expect(readForceOnboardingUrlFlag({ search: "", hash: "#tutor_onboarding=1" })).toBe(true);
+        expect(readForceOnboardingUrlFlag({ search: "", hash: "#action=12&tutor_onboarding=yes" })).toBe(true);
+        expect(readForceOnboardingUrlFlag({ search: "?tutor_onboarding=0", hash: "" })).toBe(false);
+        expect(readForceOnboardingUrlFlag({ search: "", hash: "" })).toBe(false);
     });
 });

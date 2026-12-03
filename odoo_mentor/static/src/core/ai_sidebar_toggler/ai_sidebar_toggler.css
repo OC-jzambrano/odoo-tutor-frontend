@@ -297,21 +297,40 @@
     }
 }
 
-/* Lightbulb hint hover card — opens to the right of the main preview bubble. */
-.ai-owl-hint-hover {
+/* Stacked container anchored directly above the owl so tail always points to the owl. */
+.ai-owl-bubble-stack {
     position: absolute !important;
-    left: calc(100% + 12px) !important;
-    right: auto !important;
+    right: 2px !important;
     bottom: calc(100% + 12px) !important;
-    width: 224px !important;
-    max-width: min(224px, calc(100vw - 28px)) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    gap: 10px !important;
+    pointer-events: none !important;
+    z-index: 4 !important;
+}
+
+.ai-owl-bubble-stack > .ai-owl-preview {
+    position: relative !important;
+    right: auto !important;
+    bottom: auto !important;
+}
+
+/* Lightbulb hint hover card — stacked directly above the main preview bubble. */
+.ai-owl-hint-hover {
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: min(360px, calc(100vw - 28px)) !important;
+    max-width: min(360px, calc(100vw - 28px)) !important;
     padding: 12px 14px !important;
-    border-radius: 20px !important;
+    border-radius: 18px !important;
     background:
         linear-gradient(180deg, rgba(255, 253, 245, 0.98) 0%, rgba(255, 247, 226, 0.98) 100%) !important;
     border: 1px solid rgba(245, 158, 11, 0.44) !important;
     box-shadow:
-        0 16px 36px rgba(217, 119, 6, 0.2),
+        0 14px 30px rgba(217, 119, 6, 0.18),
         0 4px 12px rgba(17, 24, 39, 0.08) !important;
     color: #451a03 !important;
     pointer-events: auto !important;
@@ -319,12 +338,12 @@
     backdrop-filter: blur(14px);
     z-index: 4 !important;
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-    animation: tutorHintCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: tutorHintCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ai-floating-button.is-hint-right-edge .ai-owl-hint-hover {
     left: auto !important;
-    right: 2px !important;
+    right: auto !important;
 }
 
 .ai-owl-hint-hover:hover {
@@ -382,7 +401,7 @@
 @keyframes tutorHintCardIn {
     0% {
         opacity: 0;
-        transform: translate3d(8px, 6px, 0) scale(0.95);
+        transform: translate3d(0, 8px, 0) scale(0.97);
     }
     100% {
         opacity: 1;
@@ -495,7 +514,7 @@
 }
 
 .ai-floating-button.is-hint-hovered.is-hint-right-edge.has-preview .ai-owl-preview {
-    translate: -236px 0;
+    translate: 0 0;
 }
 
 .ai-owl-preview:hover {

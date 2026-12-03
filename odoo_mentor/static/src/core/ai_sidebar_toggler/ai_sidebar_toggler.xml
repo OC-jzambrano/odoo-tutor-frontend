@@ -23,6 +23,65 @@
                     (this.state.chatOpen ? ' opacity:0; pointer-events:none;' : '')
                 "
             >
+                <div class="ai-owl-bubble-stack">
+                <t t-if="this.hintHoverCardVisible">
+                    <div
+                        class="ai-owl-hint-hover"
+                        role="note"
+                        data-ai-tutor-ignore-event="true"
+                        t-att-aria-label="this.translate('New hint')"
+                        t-on-mouseenter="this.onHintBadgeEnter"
+                        t-on-mouseleave="this.onHintBadgeLeave"
+                        t-on-mousedown.stop.prevent="this.noop"
+                        t-on-touchstart.stop.prevent="this.noop"
+                    >
+                        <div class="ai-owl-hint-hover-header">
+                            <span class="ai-owl-hint-hover-icon" aria-hidden="true">
+                                <i class="oi" data-icon="lightbulb"/>
+                            </span>
+                            <t t-out="this.translate('New hint')"/>
+                        </div>
+                        <div t-if="this.state.hintPreviewText" class="ai-owl-hint-hover-text" t-out="this.state.hintPreviewText"/>
+                    </div>
+                </t>
+
+                <t t-if="this.creatorNudgeVisible">
+                    <div
+                        class="ai-owl-preview ai-owl-creator-nudge"
+                        role="status"
+                        data-ai-tutor-ignore-event="true"
+                        t-on-mousedown.stop="this.noop"
+                        t-on-touchstart.stop="this.noop"
+                        t-on-click.stop="this.noop"
+                    >
+                        <button
+                            type="button"
+                            class="ai-owl-preview-close ai-owl-creator-nudge-close"
+                            t-on-mousedown.stop.prevent="this.noop"
+                            t-on-touchstart.stop.prevent="this.noop"
+                            t-on-click.stop.prevent="this.onDismissCreatorNudge"
+                            t-att-aria-label="this.translate('Dismiss suggestion')"
+                        >×</button>
+                        <div class="ai-owl-creator-nudge-row">
+                            <div class="ai-owl-creator-nudge-copy">
+                                <t t-out="this.translate(&quot;Nice work completing an exercise! Record 1 workflow for your team and unlock &quot;)"/>
+                                <strong t-out="this.translate('+15 extra days free')"/>.
+                            </div>
+                            <button
+                                type="button"
+                                class="ai-owl-creator-nudge-btn"
+                                t-on-mousedown.stop.prevent="this.noop"
+                                t-on-touchstart.stop.prevent="this.noop"
+                                t-on-click.stop.prevent="this.onAcceptCreatorNudge"
+                            >
+                                <t t-out="this.translate('Create')"/>
+                                <span aria-hidden="true"> →</span>
+                            </button>
+                        </div>
+                        <div t-if="!(this.state.previewVisible and this.state.previewMessage)" class="ai-owl-preview-tail ai-owl-creator-nudge-tail"/>
+                    </div>
+                </t>
+
                 <t t-if="this.dryRunBubbleVisible">
                     <div class="ai-owl-preview ai-owl-dry-run-bubble"
                          data-ai-tutor-ignore-event="true"
@@ -332,63 +391,7 @@
                         <div class="ai-owl-preview-tail"/>
                     </div>
                 </t>
-                <t t-elif="this.creatorNudgeVisible">
-                    <div
-                        class="ai-owl-preview ai-owl-creator-nudge"
-                        role="status"
-                        data-ai-tutor-ignore-event="true"
-                        t-on-mousedown.stop="this.noop"
-                        t-on-touchstart.stop="this.noop"
-                        t-on-click.stop="this.noop"
-                    >
-                        <button
-                            type="button"
-                            class="ai-owl-preview-close ai-owl-creator-nudge-close"
-                            t-on-mousedown.stop.prevent="this.noop"
-                            t-on-touchstart.stop.prevent="this.noop"
-                            t-on-click.stop.prevent="this.onDismissCreatorNudge"
-                            t-att-aria-label="this.translate('Dismiss suggestion')"
-                        >×</button>
-                        <div class="ai-owl-creator-nudge-row">
-                            <div class="ai-owl-creator-nudge-copy">
-                                <t t-out="this.translate(&quot;Let's create your first exercise! Record one workflow and get &quot;)"/>
-                                <strong t-out="this.translate('+15 extra days free')"/>.
-                            </div>
-                            <button
-                                type="button"
-                                class="ai-owl-creator-nudge-btn"
-                                t-on-mousedown.stop.prevent="this.noop"
-                                t-on-touchstart.stop.prevent="this.noop"
-                                t-on-click.stop.prevent="this.onAcceptCreatorNudge"
-                            >
-                                <t t-out="this.translate('Create')"/>
-                                <span aria-hidden="true"> →</span>
-                            </button>
-                        </div>
-                        <div class="ai-owl-preview-tail ai-owl-creator-nudge-tail"/>
-                    </div>
-                </t>
-
-                <t t-if="this.hintHoverCardVisible">
-                    <div
-                        class="ai-owl-hint-hover"
-                        role="note"
-                        data-ai-tutor-ignore-event="true"
-                        t-att-aria-label="this.translate('New hint')"
-                        t-on-mouseenter="this.onHintBadgeEnter"
-                        t-on-mouseleave="this.onHintBadgeLeave"
-                        t-on-mousedown.stop.prevent="this.noop"
-                        t-on-touchstart.stop.prevent="this.noop"
-                    >
-                        <div class="ai-owl-hint-hover-header">
-                            <span class="ai-owl-hint-hover-icon" aria-hidden="true">
-                                <i class="oi" data-icon="lightbulb"/>
-                            </span>
-                            <t t-out="this.translate('New hint')"/>
-                        </div>
-                        <div t-if="this.state.hintPreviewText" class="ai-owl-hint-hover-text" t-out="this.state.hintPreviewText"/>
-                    </div>
-                </t>
+                </div>
 
                 <button
                     class="ai-owl-trigger"

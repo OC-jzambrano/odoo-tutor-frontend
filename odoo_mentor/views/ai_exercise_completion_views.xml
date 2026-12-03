@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_exercise_completion_list" model="ir.ui.view">
+        <field name="name">ai.exercise.completion.list</field>
+        <field name="model">ai.exercise.completion</field>
+        <field name="arch" type="xml">
+            <list string="Exercise Completions" create="false" edit="false">
+                <field name="completed_at"/>
+                <field name="user_id"/>
+                <field name="user_login" optional="show"/>
+                <field name="exercise_title"/>
+                <field name="exercise_id" optional="hide"/>
+                <field name="module" optional="show"/>
+                <field name="duration_seconds" sum="Total Seconds"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_ai_exercise_completion_search" model="ir.ui.view">
+        <field name="name">ai.exercise.completion.search</field>
+        <field name="model">ai.exercise.completion</field>
+        <field name="arch" type="xml">
+            <search string="Search Exercise Completions">
+                <field name="user_id"/>
+                <field name="exercise_title"/>
+                <field name="exercise_id"/>
+                <field name="module"/>
+                <filter
+                    string="My Completions"
+                    name="my_completions"
+                    domain="[('user_id', '=', uid)]"
+                />
+                <group>
+                    <filter
+                        string="Learner"
+                        name="group_by_user"
+                        context="{'group_by': 'user_id'}"
+                    />
+                    <filter
+                        string="Exercise"
+                        name="group_by_exercise"
+                        context="{'group_by': 'exercise_id'}"
+                    />
+                    <filter
+                        string="App / Module"
+                        name="group_by_module"
+                        context="{'group_by': 'module'}"
+                    />
+                    <filter
+                        string="Completion Date"
+                        name="group_by_completed_at"
+                        context="{'group_by': 'completed_at:day'}"
+                    />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ai_exercise_completion" model="ir.actions.act_window">
+        <field name="name">Exercise Completions</field>
+        <field name="res_model">ai.exercise.completion</field>
+        <field name="view_mode">list</field>
+        <field name="search_view_id" ref="view_ai_exercise_completion_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No completed exercises recorded yet.
+            </p>
+            <p>
+                When users finish guided exercises in Odoo Tutor, their completions appear here.
+            </p>
+        </field>
+    </record>
+</odoo>

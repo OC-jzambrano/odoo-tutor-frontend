@@ -110,3 +110,29 @@ def test_list_exercises_proxy_forwards_scope_and_all_status():
     assert 'if scope in {"tenant", "global", "all"}:' in list_route
     assert 'params["scope"] = scope' in list_route
     assert "allow_redirects=False" in list_route
+
+
+def test_recording_proxy_forwards_author_identity_and_enriches_author_names():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    assert '"X-Odoo-User-Login": self._safe_header_value(request.env.user.login)' in controller
+    assert '"X-Odoo-User-Name": self._safe_header_value(request.env.user.name)' in controller
+    assert "def _enrich_author_metadata(self, payload):" in controller
+    assert controller.count("self._enrich_author_metadata(") >= 5
+
+
+def test_exercise_completion_model_views_and_endpoint_registered():
+    manifest = (ROOT / "odoo_mentor/__manifest__.py").read_text(encoding="utf-8")
+    access_csv = (ROOT / "odoo_mentor/security/ir.access.csv").read_text(encoding="utf-8")
+    menus_xml = (ROOT / "odoo_mentor/views/odoo_tutor_menus.xml").read_text(encoding="utf-8")
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(encoding="utf-8")
+
+    assert '"views/ai_exercise_completion_views.xml"' in manifest
+    assert "ai.exercise.completion" in access_csv
+    assert 'action="action_ai_exercise_completion"' in menus_xml
+    assert '/ai_chat/exercise_completion' in controller
+    completion_route = controller.split("def record_exercise_completion", 1)[1]
+    assert '"user_id": request.env.user.id' in completion_route
+    assert '"/exercise-completions"' in completion_route
+    assert "allow_redirects=False" in completion_route
