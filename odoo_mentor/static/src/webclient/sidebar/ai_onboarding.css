@@ -1134,7 +1134,7 @@
 #offcanvasAiSidebar .ai-quest-card {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     padding: 4px 2px;
 }
 
@@ -1146,7 +1146,7 @@
 }
 
 #offcanvasAiSidebar .ai-quest-kicker {
-    font-size: 13px;
+    font-size: 19px;
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--tutor-accent-strong, #714b67);
@@ -1181,7 +1181,7 @@
 #offcanvasAiSidebar .ai-quest-section {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 14px;
 }
 
 #offcanvasAiSidebar .ai-quest-carousel-controls {
@@ -1211,11 +1211,13 @@
     text-align: left;
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 13px 14px;
-    border-radius: 13px;
-    border: 1px solid var(--tutor-border, #e2e8f0);
-    background-color: var(--tutor-surface, #ffffff);
+    gap: 14px;
+    padding: 20px 0;
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--tutor-border, #e2e8f0);
+    border-bottom: 1px solid var(--tutor-border, #e2e8f0);
+    background-color: transparent;
     color: var(--tutor-text, #0f172a);
     font: inherit;
     cursor: pointer;
@@ -1227,9 +1229,8 @@
 }
 
 #offcanvasAiSidebar .ai-quest-item:hover:not(:disabled) {
-    border-color: #b785ab;
-    background-color: #fdfbfc;
-    box-shadow: 0 4px 12px rgba(113, 75, 103, 0.07);
+    background-color: rgba(113, 75, 103, 0.04);
+    box-shadow: none;
 }
 
 #offcanvasAiSidebar .ai-quest-item:focus-visible {
@@ -1238,15 +1239,14 @@
 }
 
 #offcanvasAiSidebar .ai-quest-item.is-featured {
-    border-color: #e3d6e0;
-    background-color: #fff;
+    background-color: transparent;
 }
 
 #offcanvasAiSidebar .ai-quest-num {
-    width: 28px;
-    height: 28px;
+    width: 42px;
+    height: 42px;
     flex: 0 0 auto;
-    border-radius: 50%;
+    border-radius: 12px;
     border: 0;
     display: inline-flex;
     align-items: center;
@@ -1263,9 +1263,8 @@
 }
 
 #offcanvasAiSidebar .ai-quest-item.is-done .ai-quest-num {
-    border-color: #059669;
-    background-color: #059669;
-    color: #ffffff;
+    background-color: #f5eef4;
+    color: #714b67;
 }
 
 #offcanvasAiSidebar .ai-quest-copy {
@@ -1273,7 +1272,15 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
+}
+
+#offcanvasAiSidebar .ai-quest-category {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tutor-text-muted, #64748b);
 }
 
 #offcanvasAiSidebar .ai-quest-title-row {
@@ -1284,7 +1291,7 @@
 }
 
 #offcanvasAiSidebar .ai-quest-title {
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 700;
     line-height: 1.25;
     color: inherit;
@@ -1311,18 +1318,23 @@
 
 #offcanvasAiSidebar .ai-quest-cta {
     flex: 0 0 auto;
-    font-size: 11.2px;
+    font-size: 18px;
     font-weight: 700;
-    padding: 6px 11px;
-    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
     background-color: #f5eef4;
     color: #714b67;
     white-space: nowrap;
 }
 
 #offcanvasAiSidebar .ai-quest-item.is-featured .ai-quest-cta {
-    background-color: #714b67;
-    color: #ffffff !important;
+    background-color: #f5eef4;
+    color: #714b67 !important;
 }
 
 #offcanvasAiSidebar .ai-quest-section[data-quest-carousel] {
@@ -1349,7 +1361,7 @@
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-item {
-    background-color: rgba(15, 23, 42, 0.62);
+    background-color: transparent;
     border-color: rgba(148, 163, 184, 0.24);
     color: #f1f5f9;
 }
@@ -1360,11 +1372,16 @@
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-featured {
-    background-color: rgba(113, 75, 103, 0.12);
-    border-color: rgba(183, 133, 171, 0.55);
+    background-color: transparent;
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-num {
+    background-color: rgba(183, 133, 171, 0.2);
+    color: #e4bdda;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-featured .ai-quest-num,
+#offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-done .ai-quest-num {
     background-color: rgba(183, 133, 171, 0.2);
     color: #e4bdda;
 }
@@ -1387,8 +1404,8 @@
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-featured .ai-quest-cta {
-    background-color: #875a7b;
-    color: #ffffff;
+    background-color: rgba(135, 90, 123, 0.32);
+    color: #f3d7eb !important;
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-reward-pill {
