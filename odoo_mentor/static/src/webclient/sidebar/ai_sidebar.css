@@ -1319,7 +1319,7 @@
 /* Empty-chat suggestions are a compact onboarding panel, so give the carousel
    the full message column instead of constraining it like a chat bubble. */
 #chat-ui-container .ai-quest-chat-item > .nlux-comp-message {
-    width: calc(100% - 46px) !important;
+    width: 100% !important;
     max-width: none !important;
     flex: 1 1 auto !important;
 }
@@ -1327,6 +1327,10 @@
 #chat-ui-container .ai-quest-chat-item .nlux-markdown-container.ai-quest-card {
     display: flex !important;
     width: 100% !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 8px 0 !important;
 }
 
 #chat-ui-container .nlux-comp-chatItem--received > .nlux-comp-message {
