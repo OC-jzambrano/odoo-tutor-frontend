@@ -2860,6 +2860,12 @@ export class AiSidebar extends Component {
             bd.style.removeProperty("visibility");
             bd.style.removeProperty("pointer-events");
         }
+        if (!bd.dataset.aiCloseBound) {
+            bd.dataset.aiCloseBound = "true";
+            bd.addEventListener("click", () => {
+                this.onCloseSidebar();
+            });
+        }
         document.body.classList.add("offcanvas-open");
     }
 
@@ -3453,12 +3459,8 @@ export class AiSidebar extends Component {
                 this.createAiChat();
                 this.state.isChatInitialized = true;
             }
-            if (previewExercise?.exerciseCode && !this.state.processActive) {
-                this._handleExerciseChoice({
-                    exerciseId: previewExercise.exerciseCode,
-                    answer: "Yes",
-                    action: "start",
-                });
+            if (previewExercise?.prompt && !this.state.processActive) {
+                this._launchOnboardingExercise(previewExercise);
             } else {
                 this._ensureEmptyChatSuggestion({
                     profileOverride: completedForm || this.state.onboardingProfile,
@@ -3474,6 +3476,53 @@ export class AiSidebar extends Component {
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingJustCompleted = false;
         }, ONBOARDING_TRANSITION_TIMING.chatRevealResetMs);
+    }
+
+    async _launchOnboardingExercise(previewExercise) {
+        const prompt = String(previewExercise?.prompt || "").trim();
+        if (!prompt) return;
+
+        this._ensureConversationVisible?.();
+        const segments = this.chatUiRef?.el?.querySelector(".nlux-chatSegments-container");
+        if (segments) {
+            const sentItem = this._buildManualSentItem(previewExercise.title || prompt);
+            segments.appendChild(sentItem);
+            requestAnimationFrame(() => this._scrollConversationToBottom?.());
+        }
+
+        try {
+            const replyText = await this.batchText(prompt);
+            const cleanReply = String(replyText || "").trim();
+            if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
+                if (
+                    shouldQueueTutorMessage({
+                        aiChat: this.aiChat,
+                        isSidebarOpen: this._isSidebarOpen(),
+                    })
+                ) {
+                    this._queueTutorMessage(cleanReply, new Date().toISOString());
+                } else {
+                    const inserted = this._pushAssistantMessageToNlux(cleanReply);
+                    if (inserted) {
+                        this._lastInjectedTutorText = cleanReply;
+                        this._lastInjectedTutorAt = Date.now();
+                    }
+                }
+            }
+
+            // If the backend matched the exercise and is awaiting "Yes" confirmation,
+            // auto-confirm immediately since the user already clicked "Start learning ->".
+            if (this.state.exerciseChoicePending && this.state.exerciseId) {
+                await this._handleExerciseChoice({
+                    exerciseId: this.state.exerciseId,
+                    answer: "Yes",
+                    action: "start",
+                });
+            }
+        } catch (error) {
+            console.warn("[AiSidebar] Could not launch onboarding exercise:", error);
+            this._ensureEmptyChatSuggestion({ refresh: true });
+        }
     }
 
     _playOnboardingCompletionTransition(completedForm = null) {
