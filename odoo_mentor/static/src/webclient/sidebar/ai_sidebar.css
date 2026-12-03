@@ -335,7 +335,7 @@
     left: 20px;
     right: 20px;
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     z-index: 1001;
     pointer-events: none;
     transition: bottom var(--tutor-motion-base);
@@ -1292,6 +1292,8 @@
 }
 
 #chat-ui-container .nlux-comp-chatItem {
+    display: flex;
+    width: 100%;
     margin-bottom: 26px;
     gap: 12px;
 }
@@ -1320,7 +1322,7 @@
 
 #chat-ui-container .nlux-comp-chatItem--sent > .nlux-comp-message {
     align-items: flex-end;
-    margin-right: 28px !important;
+    margin-right: 46px !important;
 }
 
 #chat-ui-container .nlux-comp-chatItem > .nlux-comp-chatItem-participantInfo {
@@ -3028,7 +3030,7 @@
     }
 
     #chat-ui-container .nlux-comp-chatItem--sent > .nlux-comp-message {
-        margin-right: 34px !important;
+        margin-right: 46px !important;
     }
 
     #chat-ui-container .nlux-composer-container {

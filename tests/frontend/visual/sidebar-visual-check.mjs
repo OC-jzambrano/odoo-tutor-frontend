@@ -271,16 +271,12 @@ function buildFloatingHintHoverHtml({ viewportWidth = 1280, viewportHeight = 760
       <div class="ai-owl-preview-tail"></div>
     </div>
 
-    <div class="ai-owl-hint-hover" role="button" tabindex="0" aria-label="Open hint in chat">
+    <div class="ai-owl-hint-hover" role="note" aria-label="New hint">
       <div class="ai-owl-hint-hover-header">
         <span class="ai-owl-hint-hover-icon" aria-hidden="true">💡</span>
         New hint
       </div>
       <div class="ai-owl-hint-hover-text">Look at the top-left purple button bar right above the customer field.</div>
-      <div class="ai-owl-hint-hover-cta">
-        Open in chat
-        <span class="ai-owl-hint-hover-arrow" aria-hidden="true">→</span>
-      </div>
     </div>
 
     <button class="ai-owl-trigger" type="button" aria-label="Open Odoo Tutor">

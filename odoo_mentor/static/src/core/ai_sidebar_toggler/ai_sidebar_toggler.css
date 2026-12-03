@@ -379,24 +379,6 @@
     overflow: hidden;
 }
 
-.ai-owl-hint-hover-cta {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--tutor-float-accent-strong);
-}
-
-.ai-owl-hint-hover-arrow {
-    display: inline-block;
-    transition: transform 0.18s ease;
-}
-
-.ai-owl-hint-hover:hover .ai-owl-hint-hover-arrow {
-    transform: translateX(3px);
-}
-
 @keyframes tutorHintCardIn {
     0% {
         opacity: 0;

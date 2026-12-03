@@ -372,16 +372,13 @@
                 <t t-if="this.hintHoverCardVisible">
                     <div
                         class="ai-owl-hint-hover"
-                        role="button"
-                        tabindex="0"
+                        role="note"
                         data-ai-tutor-ignore-event="true"
-                        t-att-aria-label="this.translate('Open hint in chat')"
+                        t-att-aria-label="this.translate('New hint')"
                         t-on-mouseenter="this.onHintBadgeEnter"
                         t-on-mouseleave="this.onHintBadgeLeave"
                         t-on-mousedown.stop.prevent="this.noop"
                         t-on-touchstart.stop.prevent="this.noop"
-                        t-on-click.stop.prevent="this.onOpenHintInChat"
-                        t-on-keydown="this.onHintCardKeydown"
                     >
                         <div class="ai-owl-hint-hover-header">
                             <span class="ai-owl-hint-hover-icon" aria-hidden="true">
@@ -390,10 +387,6 @@
                             <t t-out="this.translate('New hint')"/>
                         </div>
                         <div t-if="this.state.hintPreviewText" class="ai-owl-hint-hover-text" t-out="this.state.hintPreviewText"/>
-                        <div class="ai-owl-hint-hover-cta">
-                            <t t-out="this.translate('Open in chat')"/>
-                            <span class="ai-owl-hint-hover-arrow" aria-hidden="true">→</span>
-                        </div>
                     </div>
                 </t>
 

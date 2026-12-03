@@ -801,19 +801,6 @@ class AiFloatingButton extends Component {
             }
         };
 
-        this.onHintCardKeydown = (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-                ev.preventDefault();
-                ev.stopPropagation();
-                this.onOpenHintInChat();
-            } else if (ev.key === "Escape") {
-                ev.preventDefault();
-                ev.stopPropagation();
-                this._clearHintHoverCloseTimer();
-                this.state.hintHoverOpen = false;
-            }
-        };
-
         this._onTutorHintForBadge = (ev) => {
             const msg = ev?.kind ? ev.data : ev;
             if (!msg || typeof msg !== "object") return;
