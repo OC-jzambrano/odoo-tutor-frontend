@@ -1316,6 +1316,19 @@
     position: relative;
 }
 
+/* Empty-chat suggestions are a compact onboarding panel, so give the carousel
+   the full message column instead of constraining it like a chat bubble. */
+#chat-ui-container .ai-quest-chat-item > .nlux-comp-message {
+    width: calc(100% - 46px) !important;
+    max-width: none !important;
+    flex: 1 1 auto !important;
+}
+
+#chat-ui-container .ai-quest-chat-item .nlux-markdown-container.ai-quest-card {
+    display: flex !important;
+    width: 100% !important;
+}
+
 #chat-ui-container .nlux-comp-chatItem--received > .nlux-comp-message {
     align-items: flex-start;
 }
@@ -3609,6 +3622,12 @@
 /* Keep Odoo's muted utilities and select indicator legible in dark recorder views. */
 #offcanvasAiSidebar.is-dark-theme .o_ai_recorder_panel .text-muted {
     color: var(--tutor-text-muted) !important;
+}
+#offcanvasAiSidebar .o_ai_rec_author_meta,
+#offcanvasAiSidebar .o_ai_rec_ex_author {
+    font-size: 11.5px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 #offcanvasAiSidebar.is-dark-theme .o_ai_rec_explorer .form-select {
     appearance: none;

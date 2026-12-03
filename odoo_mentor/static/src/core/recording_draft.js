@@ -2385,6 +2385,10 @@ export function normalizeExerciseExplorerItem(raw = {}, { source = "exercise" } 
     const optionalCount = steps.filter((s) => s?.is_optional === true).length;
     const version = trimText(raw.odoo_version || raw.version || draft.odoo_version || "", 32) || null;
     const authorId = raw.author_id ?? draft.author_id ?? null;
+    const authorName =
+        trimText(raw.author_name || draft.author_name || raw.created_by_name || "", 160) || null;
+    const authorLogin =
+        trimText(raw.author_login || draft.author_login || raw.created_by_login || "", 160) || null;
     const updatedAt = trimText(raw.updated_at || raw.created_at || "", 64) || null;
     const rawScope = trimText(raw.scope || "", 32).toLowerCase();
     const scope = rawScope === "global" ? "global" : "tenant";
@@ -2405,6 +2409,8 @@ export function normalizeExerciseExplorerItem(raw = {}, { source = "exercise" } 
         stepCount,
         optionalCount,
         authorId,
+        authorName,
+        authorLogin,
         updatedAt,
         steps,
         source,
@@ -2446,6 +2452,8 @@ export function filterExercisesForExplorer(
         if (!cleanQuery) return true;
         if ((item.title || "").toLowerCase().includes(cleanQuery)) return true;
         if ((item.module || "").toLowerCase().includes(cleanQuery)) return true;
+        if ((item.authorName || "").toLowerCase().includes(cleanQuery)) return true;
+        if ((item.authorLogin || "").toLowerCase().includes(cleanQuery)) return true;
         if (Array.isArray(item.steps)) {
             return item.steps.some((step) =>
                 (step?.instruction || "").toLowerCase().includes(cleanQuery)

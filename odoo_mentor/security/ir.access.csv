@@ -1,2 +1,5 @@
 id,name,model_id,group_id/id,operation,domain
 access_ai_chat_feedback_user,ai.chat.feedback user,ai.chat.feedback,base.group_user,cr,
+access_ai_exercise_completion_user,ai.exercise.completion user,ai.exercise.completion,base.group_user,cr,"[('user_id', '=', user.id)]"
+access_ai_exercise_completion_expert,ai.exercise.completion expert,ai.exercise.completion,odoo_mentor.group_odoo_tutor_expert,r,
+access_ai_exercise_completion_system,ai.exercise.completion system,ai.exercise.completion,base.group_system,crud,

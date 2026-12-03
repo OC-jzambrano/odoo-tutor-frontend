@@ -33,6 +33,7 @@ Watch the full 1080p HD demo video: https://youtu.be/Ki0tSjDGM0k
     "data": [
         "security/odoo_tutor_security.xml",
         "security/ir.access.csv",
+        "views/ai_exercise_completion_views.xml",
         "views/odoo_tutor_menus.xml",
         "views/res_config_settings_views.xml",
     ],

@@ -1604,4 +1604,24 @@ describe("recording_draft helpers", () => {
             })
         ).toEqual({ matchedIndex: 0, nextIndex: 1, skippedOptionalCount: 0 });
     });
+
+    it("preserves author metadata and allows filtering exercises by creator", () => {
+        const item = normalizeExerciseExplorerItem({
+            exercise_id: "ex-custom-1",
+            title: "Create vendor bill",
+            module: "accounting",
+            status: "published",
+            author_id: 7,
+            author_name: "Ana Martinez",
+            author_login: "ana@example.com",
+            steps: [{ id: "s1", instruction: "Open Accounting" }],
+        });
+        expect(item.authorId).toBe(7);
+        expect(item.authorName).toBe("Ana Martinez");
+        expect(item.authorLogin).toBe("ana@example.com");
+
+        expect(filterExercisesForExplorer([item], { query: "ana martinez" })).toHaveLength(1);
+        expect(filterExercisesForExplorer([item], { query: "ana@example.com" })).toHaveLength(1);
+        expect(filterExercisesForExplorer([item], { query: "someone else" })).toHaveLength(0);
+    });
 });

@@ -3179,46 +3179,34 @@ export class AiSidebar extends Component {
                         data-quest-id="${this._escapeHtml(entry.id)}"
                         data-quest-action="${this._escapeHtml(entry.action)}"
                     >
-                        <span class="ai-quest-num" aria-hidden="true">1</span>
+                        <span class="ai-quest-num" aria-hidden="true">${entry.id === "question" ? "?" : "☰"}</span>
                         <span class="ai-quest-copy">
+                            <span class="ai-quest-category">${this._escapeHtml(this.translate(entry.id === "question" ? "Question" : "Guided exercise"))}</span>
                             <span class="ai-quest-title">${this._escapeHtml(entry.title)}</span>
                             <span class="ai-quest-sub">${this._escapeHtml(entry.subtitle)}</span>
                         </span>
-                        <span class="ai-quest-cta">${this._escapeHtml(entry.ctaLabel)}</span>
+                        <span class="ai-quest-cta" aria-hidden="true">→</span>
                     </button>
                 `;
             };
-        const renderCarousel = (entries, type, label) => `
-            <section class="ai-quest-section" data-quest-carousel="${type}" aria-label="${this._escapeHtml(label)}">
-                <div class="ai-quest-section-heading">${this._escapeHtml(label)}</div>
-                <div class="ai-quest-list" role="group">${renderEntry(entries[0])}</div>
-                <div class="ai-quest-carousel-controls">
-                    <button type="button" class="ai-quest-nav" data-quest-direction="-1" aria-label="${this._escapeHtml(this.translate("Previous suggestion"))}">‹</button>
-                    <span class="ai-quest-slide-count">1 / ${entries.length}</span>
-                    <button type="button" class="ai-quest-nav" data-quest-direction="1" aria-label="${this._escapeHtml(this.translate("Next suggestion"))}">›</button>
+        const suggestions = [...quest.exerciseItems, ...quest.questionItems];
+        const renderCarousel = (entries) => `
+            <section class="ai-quest-section" data-quest-carousel aria-label="${this._escapeHtml(this.translate("Suggestions"))}">
+                <div class="ai-quest-list" role="group" aria-live="polite">${renderEntry(entries[0])}</div>
+                <div class="ai-quest-carousel-controls" aria-hidden="true">
+                    ${entries.map((_, index) => `<span class="ai-quest-indicator${index === 0 ? " is-active" : ""}"></span>`).join("")}
                 </div>
             </section>`;
 
         item.innerHTML = `
-            <div class="nlux-comp-chatItem-participantInfo">
-                <div class="nlux-comp-avatar">
-                    <div class="nlux-comp-avatarContainer">
-                        <div class="nlux-comp-avatarPicture" style="background-image: url('${TUTOR_ASSISTANT_AVATAR_URL}')"></div>
-                    </div>
-                </div>
-            </div>
             <div class="nlux-comp-message">
                 <div class="nlux-markdown-container ai-quest-card" role="region" aria-label="${this._escapeHtml(quest.eyebrow)}">
                     <div class="ai-quest-header">
                         <span class="ai-quest-kicker">${this._escapeHtml(quest.eyebrow)}</span>
                         <span class="ai-quest-progress-tag">${this._escapeHtml(quest.progressLabel)}</span>
                     </div>
-                    <div class="ai-quest-bar" aria-hidden="true">
-                        <div class="ai-quest-bar-fill" style="width: ${quest.progressPercent}%;"></div>
-                    </div>
                     <div class="ai-quest-lead">${renderInlineMarkdownHtml(quest.leadText)}</div>
-                    ${renderCarousel(quest.exerciseItems, "exercise", this.translate("Guided exercises"))}
-                    ${renderCarousel(quest.questionItems, "question", this.translate("Questions you can ask"))}
+                    ${renderCarousel(suggestions)}
                 </div>
             </div>
         `;
@@ -3227,24 +3215,24 @@ export class AiSidebar extends Component {
             if (!carousel || !entries?.length) return;
             let index = 0;
             const listEl = carousel.querySelector(".ai-quest-list");
-            const count = carousel.querySelector(".ai-quest-slide-count");
-            let rotationTimer = setInterval(() => {
-                if (!carousel.isConnected) {
-                    clearInterval(rotationTimer);
-                    return;
-                }
-                index = (index + 1) % entries.length;
-                paint();
-            }, 6500);
+            const indicators = [...carousel.querySelectorAll(".ai-quest-indicator")];
+            let rotationTimer = null;
             const stopRotation = () => {
                 if (rotationTimer) clearInterval(rotationTimer);
                 rotationTimer = null;
             };
-            carousel.addEventListener("mouseenter", stopRotation, { once: true });
-            carousel.addEventListener("focusin", stopRotation, { once: true });
+            const startRotation = () => {
+                stopRotation();
+                if (entries.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+                rotationTimer = setInterval(() => {
+                    if (!carousel.isConnected) return stopRotation();
+                    index = (index + 1) % entries.length;
+                    paint();
+                }, 5200);
+            };
             const paint = () => {
                 listEl.innerHTML = renderEntry(entries[index]);
-                count.textContent = `${index + 1} / ${entries.length}`;
+                indicators.forEach((indicator, i) => indicator.classList.toggle("is-active", i === index));
                 listEl.querySelector("button.ai-quest-item")?.addEventListener("click", (ev) => {
                     ev.preventDefault();
                     ev.stopPropagation();
@@ -3252,19 +3240,18 @@ export class AiSidebar extends Component {
                     this._handleFeatureQuestAction(entries[index], listEl);
                 });
             };
-            carousel.querySelectorAll(".ai-quest-nav").forEach((button) => {
-                button.addEventListener("click", (ev) => {
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                    stopRotation();
-                    index = (index + Number(button.dataset.questDirection) + entries.length) % entries.length;
-                    paint();
-                });
+            carousel.addEventListener("mouseenter", stopRotation);
+            carousel.addEventListener("mouseleave", startRotation);
+            carousel.addEventListener("focusin", stopRotation);
+            carousel.addEventListener("focusout", (ev) => {
+                if (!carousel.contains(ev.relatedTarget)) startRotation();
             });
+            carousel.addEventListener("touchstart", stopRotation, { passive: true });
+            carousel.addEventListener("touchend", startRotation, { passive: true });
             paint();
+            startRotation();
         };
-        bindCarousel(item.querySelector('[data-quest-carousel="exercise"]'), quest.exerciseItems);
-        bindCarousel(item.querySelector('[data-quest-carousel="question"]'), quest.questionItems);
+        bindCarousel(item.querySelector("[data-quest-carousel]"), suggestions);
 
         return item;
     }
@@ -7150,6 +7137,12 @@ export class AiSidebar extends Component {
                 duration_seconds: completedDurationSeconds,
                 completed_total: summary.completedCount,
             });
+            if (completedExerciseId) {
+                this._persistExerciseCompletion({
+                    exerciseId: completedExerciseId,
+                    durationSeconds: completedDurationSeconds,
+                });
+            }
         }
         if (this.state.timerInterval) {
             clearInterval(this.state.timerInterval);
@@ -7190,6 +7183,46 @@ export class AiSidebar extends Component {
             completed: false,
         };
         window.dispatchEvent(new CustomEvent("ai:preview_reset"));
+    }
+
+    formatAuthorDisplay(authorName, authorId, authorLogin = null) {
+        const cleanName = String(authorName || "").trim();
+        if (cleanName) return cleanName;
+        const cleanLogin = String(authorLogin || "").trim();
+        if (cleanLogin) return cleanLogin;
+        const cleanId = String(authorId ?? "").trim();
+        if (cleanId) return this.translate("User #%s", cleanId);
+        return "";
+    }
+
+    _resolveExerciseMetaForCompletion(exerciseId) {
+        const key = String(exerciseId || "").trim();
+        if (!key) return { title: null, module: null };
+        for (const topic of this.onboardingCatalog || []) {
+            for (const ex of topic?.exercises || []) {
+                if (ex?.code === key) {
+                    return {
+                        title: ex.title || null,
+                        module: topic.module || topic.id || null,
+                    };
+                }
+            }
+        }
+        return { title: null, module: null };
+    }
+
+    _persistExerciseCompletion({ exerciseId, durationSeconds = null } = {}) {
+        const cleanId = this._normalizeExerciseId(exerciseId);
+        if (!cleanId) return;
+        const meta = this._resolveExerciseMetaForCompletion(cleanId);
+        rpc("/ai_chat/exercise_completion", {
+            exercise_id: cleanId,
+            exercise_title: meta.title,
+            module: meta.module,
+            duration_seconds: durationSeconds,
+        }).catch((err) => {
+            console.warn("[AiSidebar] Could not persist exercise completion:", err);
+        });
     }
 
     async showResultModal() {

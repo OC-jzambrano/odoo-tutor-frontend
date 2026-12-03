@@ -4,7 +4,7 @@ import os
 import time
 import uuid
 import requests
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 from odoo import http
 from odoo.http import request
 
@@ -327,9 +327,82 @@ class AiChatController(http.Controller):
             "Authorization": "Bearer " + credential,
             "X-Odoo-Database": request.env.cr.dbname,
             "X-Odoo-User-Id": str(request.env.user.id),
+            "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
+            "X-Odoo-User-Name": self._safe_header_value(request.env.user.name),
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/recording-drafts"
         return None, (base_path, headers)
+
+    @staticmethod
+    def _safe_header_value(value, max_len=160):
+        cleaned = " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())[:max_len]
+        if not cleaned:
+            return ""
+        try:
+            cleaned.encode("ascii")
+            return cleaned
+        except UnicodeEncodeError:
+            return quote(cleaned, safe=" @._-+/,:;()[]'")
+
+    @staticmethod
+    def _parse_positive_int_id(raw_value):
+        if isinstance(raw_value, bool) or raw_value is None:
+            return None
+        if isinstance(raw_value, int):
+            return raw_value if raw_value > 0 else None
+        text = str(raw_value).strip()
+        if text.isdigit():
+            parsed = int(text)
+            return parsed if parsed > 0 else None
+        return None
+
+    def _enrich_author_metadata(self, payload):
+        """Resolve numeric Odoo author_id values in batch to author_name/author_login."""
+        if not payload:
+            return payload
+
+        targets = []
+        user_ids = set()
+
+        def _collect(node):
+            if isinstance(node, list):
+                for item in node:
+                    _collect(item)
+                return
+            if not isinstance(node, dict):
+                return
+            if "author_id" in node:
+                targets.append(node)
+                parsed_id = self._parse_positive_int_id(node.get("author_id"))
+                if parsed_id:
+                    user_ids.add(parsed_id)
+            for key in ("draft", "items", "exercises", "data"):
+                child = node.get(key)
+                if isinstance(child, (dict, list)):
+                    _collect(child)
+
+        _collect(payload)
+        if not user_ids:
+            return payload
+
+        users = request.env["res.users"].sudo().browse(sorted(user_ids)).exists()
+        user_map = {
+            user.id: {
+                "name": user.name or "",
+                "login": user.login or "",
+            }
+            for user in users
+        }
+        for node in targets:
+            parsed_id = self._parse_positive_int_id(node.get("author_id"))
+            info = user_map.get(parsed_id)
+            if not info:
+                continue
+            if not str(node.get("author_name") or "").strip() and info["name"]:
+                node["author_name"] = info["name"]
+            if not str(node.get("author_login") or "").strip() and info["login"]:
+                node["author_login"] = info["login"]
+        return payload
 
     def _exercises_proxy_context(self, required_group="odoo_mentor.group_odoo_tutor_expert"):
         err, ctx = self._recording_proxy_context(required_group)
@@ -530,7 +603,10 @@ class AiChatController(http.Controller):
                 timeout=(3, 10),
                 allow_redirects=False,
             )
-            return self._proxy_backend_response(response)
+            proxied = self._proxy_backend_response(response)
+            if proxied.get("ok"):
+                self._enrich_author_metadata(proxied.get("data"))
+            return proxied
         except (requests.RequestException, TypeError, ValueError):
             return {"error": "Recording service is unavailable", "status": 503}
 
@@ -551,7 +627,10 @@ class AiChatController(http.Controller):
                 timeout=(3, 10),
                 allow_redirects=False,
             )
-            return self._proxy_backend_response(response)
+            proxied = self._proxy_backend_response(response)
+            if proxied.get("ok"):
+                self._enrich_author_metadata(proxied.get("data"))
+            return proxied
         except requests.RequestException:
             return {"error": "Recording service is unavailable", "status": 503}
 
@@ -574,7 +653,10 @@ class AiChatController(http.Controller):
                 timeout=(3, 10),
                 allow_redirects=False,
             )
-            return self._proxy_backend_response(response)
+            proxied = self._proxy_backend_response(response)
+            if proxied.get("ok"):
+                self._enrich_author_metadata(proxied.get("data"))
+            return proxied
         except requests.RequestException:
             return {"error": "Recording service is unavailable", "status": 503}
 
@@ -661,7 +743,10 @@ class AiChatController(http.Controller):
                 timeout=(3, 10),
                 allow_redirects=False,
             )
-            return self._proxy_backend_response(response)
+            proxied = self._proxy_backend_response(response)
+            if proxied.get("ok"):
+                self._enrich_author_metadata(proxied.get("data"))
+            return proxied
         except (requests.RequestException, TypeError, ValueError):
             return {"error": "Exercise service is unavailable", "status": 503}
 
@@ -681,7 +766,10 @@ class AiChatController(http.Controller):
                 timeout=(3, 10),
                 allow_redirects=False,
             )
-            return self._proxy_backend_response(response)
+            proxied = self._proxy_backend_response(response)
+            if proxied.get("ok"):
+                self._enrich_author_metadata(proxied.get("data"))
+            return proxied
         except requests.RequestException:
             return {"error": "Exercise service is unavailable", "status": 503}
 
@@ -967,3 +1055,77 @@ class AiChatController(http.Controller):
             return self._proxy_backend_response(response)
         except requests.RequestException:
             return {"error": "Onboarding service is unavailable", "status": 503}
+
+    @http.route("/ai_chat/exercise_completion", type="jsonrpc", auth="user", methods=["POST"])
+    def record_exercise_completion(
+        self,
+        exercise_id=None,
+        exercise_title=None,
+        module=None,
+        duration_seconds=None,
+        **kwargs,
+    ):
+        """Persist an exercise completion in Odoo and best-effort forward to the Tutor backend."""
+        clean_exercise_id = self._sanitize_exercise_id(exercise_id)
+        if not clean_exercise_id:
+            return {"error": "Valid exercise_id is required", "status": 422}
+
+        clean_title = str(exercise_title or "").strip()[:240] or clean_exercise_id
+        clean_module = str(module or "").strip()[:120] or False
+
+        safe_duration = False
+        if duration_seconds is not None and not isinstance(duration_seconds, bool):
+            try:
+                parsed_duration = int(round(float(duration_seconds)))
+                if parsed_duration >= 0:
+                    safe_duration = parsed_duration
+            except (TypeError, ValueError):
+                safe_duration = False
+
+        rec = request.env["ai.exercise.completion"].sudo().create(
+            {
+                "user_id": request.env.user.id,
+                "exercise_id": clean_exercise_id,
+                "exercise_title": clean_title,
+                "module": clean_module,
+                "duration_seconds": safe_duration or 0,
+            }
+        )
+
+        backend_synced = False
+        err, ctx = self._onboarding_proxy_context()
+        if not err and ctx:
+            onboarding_base, headers, _origin = ctx
+            completions_url = onboarding_base.rsplit("/onboarding", 1)[0] + "/exercise-completions"
+            forward_headers = {
+                **headers,
+                "X-Odoo-User-Name": self._safe_header_value(request.env.user.name),
+            }
+            payload = {
+                "exercise_id": clean_exercise_id,
+                "exercise_title": clean_title,
+                "module": clean_module or None,
+                "duration_seconds": safe_duration if safe_duration is not False else None,
+                "user_id": request.env.user.id,
+                "user_login": request.env.user.login or "",
+                "user_name": request.env.user.name or "",
+                "database": request.env.cr.dbname,
+                "completed_at": rec.completed_at.isoformat() if rec.completed_at else None,
+            }
+            try:
+                response = requests.post(
+                    completions_url,
+                    json=payload,
+                    headers=forward_headers,
+                    timeout=(2, 5),
+                    allow_redirects=False,
+                )
+                backend_synced = response.status_code < 400
+            except requests.RequestException:
+                backend_synced = False
+
+        return {
+            "ok": True,
+            "id": rec.id,
+            "backend_synced": backend_synced,
+        }

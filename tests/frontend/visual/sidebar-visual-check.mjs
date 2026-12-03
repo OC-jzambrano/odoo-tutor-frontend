@@ -181,6 +181,33 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
 </html>`;
 }
 
+function buildFeatureQuestHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
+  const isDark = theme === "dark";
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: ${isDark ? "#0b101b" : "#f1f5f9"}; }
+  .d-flex { display:flex!important; } .flex-column { flex-direction:column!important; } .flex-grow-1 { flex-grow:1; } .h-100 { height:100%; } .position-relative { position:relative; }
+  .offcanvas { position:fixed; inset:0 0 0 auto; visibility:visible; transform:none; }
+  .nlux-comp-chatItem { display:flex; width:100%; align-items:flex-start; gap:12px; }
+  .nlux-comp-chatItem-participantInfo { flex:0 0 34px; }
+  .nlux-comp-avatar, .nlux-comp-avatarContainer { width:32px; height:32px; }
+  .nlux-comp-avatarPicture { width:100%; height:100%; background-size:cover; background-position:center; border-radius:50%; }
+  .nlux-comp-message { flex:0 1 auto; width:auto!important; max-width:min(calc(100% - 56px),520px)!important; min-width:0; }
+  .ai-quest-chat-item .nlux-markdown-container { display:inline-flex; flex-direction:column; width:auto!important; max-width:100%!important; padding:14px 16px!important; border:1px solid rgba(148,163,184,.16)!important; border-radius:20px!important; box-shadow:0 10px 24px rgba(15,23,42,.06); }
+  .ai-quest-chat-item > .nlux-comp-message { width:calc(100% - 46px)!important; max-width:none!important; flex:1 1 auto!important; }
+  .ai-quest-chat-item .nlux-markdown-container.ai-quest-card { width:100%!important; }
+  ${novaCss}
+  ${sidebarCss}
+  ${onboardingCss}
+</style></head>
+<body><div class="offcanvas offcanvas-end d-flex flex-column show ${isDark ? "is-dark-theme" : "is-light-theme"}" id="offcanvasAiSidebar" style="width:${sidebarWidth}">
+  <div class="offcanvas-header ai-sidebar-header"><div class="ai-sidebar-header-main"><div class="ai-sidebar-brand"><span class="ai-sidebar-brand-mark">💬</span><div class="ai-sidebar-brand-copy"><h5 class="offcanvas-title" style="margin:0">Odoo Tutor</h5><div class="ai-sidebar-subtitle">Quotations / New</div></div></div></div><div class="ai-sidebar-header-actions"><a class="ai-sidebar-upgrade">Upgrade</a><button type="button" class="btn ai-sidebar-recorder-toggle">Record an exercise</button><button type="button" class="btn ai-sidebar-reset">↻</button></div></div>
+  <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column h-100"><div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100"><div class="ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative"><div id="chat-ui-container" class="h-100"><div class="nlux-AiChat-root nlux-theme-nova"><div class="nlux-chatRoom-container"><div class="nlux-conversation-container"><div class="nlux-chatSegments-container"><div class="nlux-chatSegment"><div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item"><div class="nlux-comp-chatItem-participantInfo"><div class="nlux-comp-avatar"><div class="nlux-comp-avatarContainer"><div class="nlux-comp-avatarPicture" style="background-image:url('${avatarDataUrl}')"></div></div></div></div><div class="nlux-comp-message"><div class="nlux-markdown-container ai-quest-card" role="region"><div class="ai-quest-header"><span class="ai-quest-kicker">Explore Odoo Tutor</span><span class="ai-quest-progress-tag">0 / 2 tried</span></div><div class="ai-quest-lead"><p>Hi <strong>Juan</strong>! Try a feature below to get the most out of your workspace:</p></div><section class="ai-quest-section" data-quest-carousel><div class="ai-quest-list" role="group" aria-live="polite"><button class="ai-quest-item is-featured"><span class="ai-quest-num">1</span><span class="ai-quest-copy"><span class="ai-quest-title">Run a guided Sales exercise</span><span class="ai-quest-sub">Structure a quotation using section and note lines alongside product lines, then confirm it</span></span><span class="ai-quest-cta">Start</span></button></div><div class="ai-quest-carousel-controls" aria-hidden="true"><span class="ai-quest-indicator is-active"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span></div></section></div></div></div></div></div></div></div></div></div>
+</div></body></html>`;
+}
+
 function buildFloatingBubbleHtml({ viewportWidth = 1280, viewportHeight = 760 } = {}) {
   const dragX = Math.max(16, viewportWidth - 116);
   const dragY = Math.max(240, viewportHeight - 120);
@@ -711,6 +738,20 @@ const SCENARIOS = [
     sidebarWidth: "100%",
   },
   {
+    name: "feature-quest-light",
+    kind: "feature_quest",
+    theme: "light",
+    viewport: { width: 1280, height: 760 },
+    sidebarWidth: "420px",
+  },
+  {
+    name: "feature-quest-dark",
+    kind: "feature_quest",
+    theme: "dark",
+    viewport: { width: 1280, height: 760 },
+    sidebarWidth: "420px",
+  },
+  {
     name: "floating-bubble-desktop",
     kind: "floating",
     viewport: { width: 1280, height: 760 },
@@ -1022,7 +1063,9 @@ async function run() {
                 viewportWidth: scenario.viewport.width,
                 viewportHeight: scenario.viewport.height,
               })
-          : scenario.kind === "spotlight"
+          : scenario.kind === "feature_quest"
+            ? buildFeatureQuestHtml(scenario)
+            : scenario.kind === "spotlight"
             ? buildSpotlightHtml()
             : scenario.kind === "recorder"
               ? buildRecorderPanelHtml(scenario)
@@ -1135,6 +1178,30 @@ async function run() {
             horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
           };
         });
+      } else if (scenario.kind === "feature_quest") {
+        await page.locator("#offcanvasAiSidebar").screenshot({ path: screenshotPath });
+        metrics = await page.evaluate(() => {
+          const sidebar = document.querySelector("#offcanvasAiSidebar");
+          const card = document.querySelector(".ai-quest-card");
+          const item = document.querySelector(".ai-quest-item");
+          const cardRect = card.getBoundingClientRect();
+          const itemRect = item.getBoundingClientRect();
+          const arrows = card.querySelectorAll(".ai-quest-nav").length;
+          const sections = card.querySelectorAll("[data-quest-carousel]").length;
+          const dots = card.querySelectorAll(".ai-quest-indicator").length;
+          return {
+            cardHeight: Math.round(cardRect.height),
+            itemHeight: Math.round(itemRect.height),
+            arrows,
+            sections,
+            dots,
+            horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
+          };
+        });
+        if (metrics.arrows !== 0 || metrics.sections !== 1 || metrics.dots < 2) {
+          failures.push(`${scenario.name}: expected one automatic carousel with dot indicators and no arrow controls`);
+        }
+        if (metrics.horizontalOverflow) failures.push(`${scenario.name}: sidebar has horizontal overflow`);
       } else if (scenario.kind === "onboarding") {
         await page.locator("#offcanvasAiSidebar").screenshot({ path: screenshotPath });
         metrics = await page.evaluate(() => {
@@ -1333,6 +1400,11 @@ async function run() {
         screenshot: path.relative(ROOT, screenshotPath),
         metrics,
       });
+
+      if (scenario.kind === "feature_quest") {
+        await page.close();
+        continue;
+      }
 
       if (metrics.quotaBtn.color !== "rgb(255, 255, 255)") {
         failures.push(`${scenario.name}: quotaBtn text color is ${metrics.quotaBtn.color}, expected rgb(255, 255, 255)`);

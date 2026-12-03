@@ -1134,8 +1134,8 @@
 #offcanvasAiSidebar .ai-quest-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 2px 0;
+    gap: 12px;
+    padding: 4px 2px;
 }
 
 #offcanvasAiSidebar .ai-quest-header {
@@ -1146,46 +1146,26 @@
 }
 
 #offcanvasAiSidebar .ai-quest-kicker {
-    font-size: 10.6px;
-    font-weight: 750;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--tutor-accent-strong, #714b67);
 }
 
 #offcanvasAiSidebar .ai-quest-progress-tag {
     font-size: 11px;
-    font-weight: 700;
-    color: var(--tutor-accent-strong, #714b67);
-    background-color: #efe4ed;
-    padding: 2px 8px;
-    border-radius: 999px;
+    font-weight: 600;
+    color: var(--tutor-text-muted, #64748b);
+    background: transparent;
+    padding: 2px 0 2px 8px;
     white-space: nowrap;
-}
-
-#offcanvasAiSidebar .ai-quest-bar {
-    display: block;
-    height: 5px;
-    width: 100%;
-    border-radius: 999px;
-    background-color: #e2e8f0;
-    overflow: hidden;
-}
-
-#offcanvasAiSidebar .ai-quest-bar-fill {
-    display: block;
-    height: 100%;
-    min-height: 5px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #714b67 0%, #a9759b 100%);
-    transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #offcanvasAiSidebar .ai-quest-lead {
     margin: 0;
-    font-size: 13.2px;
-    line-height: 1.46;
-    color: var(--tutor-text, #0f172a);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--tutor-text-muted, #64748b);
 }
 
 #offcanvasAiSidebar .ai-quest-lead p {
@@ -1201,48 +1181,28 @@
 #offcanvasAiSidebar .ai-quest-section {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-}
-
-#offcanvasAiSidebar .ai-quest-section-heading {
-    font-size: 10px;
-    font-weight: 750;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--tutor-text-muted, #64748b);
+    gap: 8px;
 }
 
 #offcanvasAiSidebar .ai-quest-carousel-controls {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: -1px;
-}
-
-#offcanvasAiSidebar .ai-quest-nav {
-    display: inline-flex;
-    align-items: center;
     justify-content: center;
-    width: 25px;
-    height: 25px;
-    padding: 0;
-    border: 1px solid var(--tutor-border, #d8dadd);
-    border-radius: 50%;
-    background: var(--tutor-surface, #fff);
-    color: var(--tutor-accent-strong, #714b67);
-    font: inherit;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
+    gap: 5px;
+    min-height: 8px;
 }
 
-#offcanvasAiSidebar .ai-quest-slide-count {
-    min-width: 34px;
-    text-align: center;
-    color: var(--tutor-text-muted, #64748b);
-    font-size: 10px;
-    font-weight: 650;
+#offcanvasAiSidebar .ai-quest-indicator {
+    width: 5px;
+    height: 5px;
+    border-radius: 99px;
+    background: #cbd5e1;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+#offcanvasAiSidebar .ai-quest-indicator.is-active {
+    width: 16px;
+    background: var(--tutor-accent-strong, #714b67);
 }
 
 #offcanvasAiSidebar .ai-quest-item {
@@ -1251,11 +1211,11 @@
     text-align: left;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 11px;
-    border-radius: 11px;
-    border: 1px solid #dde4ee;
-    background-color: #ffffff;
+    gap: 11px;
+    padding: 13px 14px;
+    border-radius: 13px;
+    border: 1px solid var(--tutor-border, #e2e8f0);
+    background-color: var(--tutor-surface, #ffffff);
     color: var(--tutor-text, #0f172a);
     font: inherit;
     cursor: pointer;
@@ -1268,9 +1228,8 @@
 
 #offcanvasAiSidebar .ai-quest-item:hover:not(:disabled) {
     border-color: #b785ab;
-    background-color: #fdf9fc;
-    transform: translateY(-1px);
-    box-shadow: 0 5px 14px rgba(113, 75, 103, 0.1);
+    background-color: #fdfbfc;
+    box-shadow: 0 4px 12px rgba(113, 75, 103, 0.07);
 }
 
 #offcanvasAiSidebar .ai-quest-item:focus-visible {
@@ -1279,29 +1238,28 @@
 }
 
 #offcanvasAiSidebar .ai-quest-item.is-featured {
-    border-color: #c79abb;
-    background-color: #fdf8fc;
+    border-color: #e3d6e0;
+    background-color: #fff;
 }
 
 #offcanvasAiSidebar .ai-quest-num {
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
     flex: 0 0 auto;
     border-radius: 50%;
-    border: 1.5px solid #cbd5e1;
+    border: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
-    color: #64748b;
-    background-color: transparent;
+    color: #714b67;
+    background-color: #f5eef4;
 }
 
 #offcanvasAiSidebar .ai-quest-item.is-featured .ai-quest-num {
-    border-color: #714b67;
-    background-color: #714b67;
-    color: #ffffff;
+    background-color: #f5eef4;
+    color: #714b67;
 }
 
 #offcanvasAiSidebar .ai-quest-item.is-done .ai-quest-num {
@@ -1326,15 +1284,15 @@
 }
 
 #offcanvasAiSidebar .ai-quest-title {
-    font-size: 12.8px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.25;
     color: inherit;
 }
 
 #offcanvasAiSidebar .ai-quest-sub {
-    font-size: 11.4px;
-    line-height: 1.3;
+    font-size: 12px;
+    line-height: 1.4;
     color: var(--tutor-text-muted, #64748b);
 }
 
@@ -1355,9 +1313,9 @@
     flex: 0 0 auto;
     font-size: 11.2px;
     font-weight: 700;
-    padding: 4px 9px;
-    border-radius: 7px;
-    background-color: #f7f1f6;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background-color: #f5eef4;
     color: #714b67;
     white-space: nowrap;
 }
@@ -1365,6 +1323,10 @@
 #offcanvasAiSidebar .ai-quest-item.is-featured .ai-quest-cta {
     background-color: #714b67;
     color: #ffffff !important;
+}
+
+#offcanvasAiSidebar .ai-quest-section[data-quest-carousel] {
+    padding-top: 2px;
 }
 
 #offcanvasAiSidebar .nlux-composer-container.ai-quest-composer-pulse {
@@ -1398,13 +1360,21 @@
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-featured {
-    background-color: rgba(113, 75, 103, 0.24);
-    border-color: #a9759b;
+    background-color: rgba(113, 75, 103, 0.12);
+    border-color: rgba(183, 133, 171, 0.55);
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-num {
-    border-color: rgba(148, 163, 184, 0.42);
-    color: #cbd5e1;
+    background-color: rgba(183, 133, 171, 0.2);
+    color: #e4bdda;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-quest-indicator {
+    background-color: rgba(203, 213, 225, 0.35);
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-quest-indicator.is-active {
+    background-color: #d7accb;
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-sub {
