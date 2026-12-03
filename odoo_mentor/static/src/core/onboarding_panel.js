@@ -362,6 +362,41 @@ export function formatTopicList(topics, conjunction = "&") {
     return `${cleaned.slice(0, -1).join(", ")} ${conjunction} ${cleaned[cleaned.length - 1]}`;
 }
 
+export const ONBOARDING_TRANSITION_TIMING = Object.freeze({
+    cssFoldMs: 300,
+    cssIrisMs: 720,
+    cssRailMs: 720,
+    cssCurtainMs: 620,
+    cssChatRevealMs: 680,
+    foldMs: 320,
+    step1HoldMs: 1050,
+    step2HoldMs: 1150,
+    step3HoldMs: 1050,
+    completeHoldMs: 550,
+    curtainLiftMs: 680,
+    chatRevealResetMs: 780,
+    skipFoldMs: 320,
+});
+
+export function buildOnboardingTransitionSchedule(timing = ONBOARDING_TRANSITION_TIMING) {
+    const t = { ...ONBOARDING_TRANSITION_TIMING, ...(timing || {}) };
+    const enterStageMs = t.foldMs;
+    const step2Ms = enterStageMs + t.step1HoldMs;
+    const step3Ms = step2Ms + t.step2HoldMs;
+    const allDoneMs = step3Ms + t.step3HoldMs;
+    const exitMs = allDoneMs + t.completeHoldMs;
+    const revealMs = exitMs + t.curtainLiftMs;
+
+    return [
+        { delayMs: enterStageMs, phase: "transition", step: 1, progress: 28 },
+        { delayMs: step2Ms, phase: "transition", step: 2, progress: 68 },
+        { delayMs: step3Ms, phase: "transition", step: 3, progress: 100 },
+        { delayMs: allDoneMs, phase: "transition", step: 4, progress: 100 },
+        { delayMs: exitMs, phase: "exiting", step: 4, progress: 100 },
+        { delayMs: revealMs, reveal: true },
+    ];
+}
+
 export function buildOnboardingPrepStepLabel(topics, translate = (text) => text) {
     const cleaned = normalizeSelectedTopics(topics);
     if (!cleaned.length) {

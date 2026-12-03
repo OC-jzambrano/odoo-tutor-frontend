@@ -81,7 +81,9 @@ import {
     ONBOARDING_ROLES,
     ONBOARDING_TOPICS,
     ONBOARDING_TOPIC_META,
+    ONBOARDING_TRANSITION_TIMING,
     buildOnboardingPrepStepLabel,
+    buildOnboardingTransitionSchedule,
     buildOnboardingWelcomeSuggestion,
     createEmptyOnboardingForm,
     extractOnboardingFirstName,
@@ -3094,7 +3096,7 @@ export class AiSidebar extends Component {
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingJustCompleted = false;
-        }, 620);
+        }, ONBOARDING_TRANSITION_TIMING.chatRevealResetMs);
     }
 
     _playOnboardingCompletionTransition(completedForm = null) {
@@ -3115,30 +3117,23 @@ export class AiSidebar extends Component {
 
         this.state.onboardingPhase = "folding";
 
-        this._scheduleOnboardingTimer(() => {
-            this.state.onboardingPhase = "transition";
-            this.state.onboardingStep = 1;
-            this.state.onboardingProgress = 30;
-        }, 210);
-
-        this._scheduleOnboardingTimer(() => {
-            this.state.onboardingStep = 2;
-            this.state.onboardingProgress = 72;
-        }, 640);
-
-        this._scheduleOnboardingTimer(() => {
-            this.state.onboardingStep = 3;
-            this.state.onboardingProgress = 100;
-        }, 1120);
-
-        this._scheduleOnboardingTimer(() => {
-            this.state.onboardingStep = 4;
-            this.state.onboardingPhase = "exiting";
-        }, 1520);
-
-        this._scheduleOnboardingTimer(() => {
-            this._finishOnboardingReveal({ completedForm: formSnapshot });
-        }, 1920);
+        for (const beat of buildOnboardingTransitionSchedule()) {
+            this._scheduleOnboardingTimer(() => {
+                if (beat.reveal) {
+                    this._finishOnboardingReveal({ completedForm: formSnapshot });
+                    return;
+                }
+                if (beat.phase) {
+                    this.state.onboardingPhase = beat.phase;
+                }
+                if (typeof beat.step === "number") {
+                    this.state.onboardingStep = beat.step;
+                }
+                if (typeof beat.progress === "number") {
+                    this.state.onboardingProgress = beat.progress;
+                }
+            }, beat.delayMs);
+        }
     }
 
     async onOnboardingSubmit() {
@@ -3201,7 +3196,7 @@ export class AiSidebar extends Component {
         this.state.onboardingPhase = "folding";
         this._scheduleOnboardingTimer(() => {
             this._finishOnboardingReveal();
-        }, 230);
+        }, ONBOARDING_TRANSITION_TIMING.skipFoldMs);
     }
 
     _afterHidden() {

@@ -1,9 +1,13 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
     ONBOARDING_TOPICS,
     ONBOARDING_TOPIC_META,
+    ONBOARDING_TRANSITION_TIMING,
     buildOnboardingPayload,
     buildOnboardingPrepStepLabel,
+    buildOnboardingTransitionSchedule,
     buildOnboardingWelcomeSuggestion,
     createEmptyOnboardingForm,
     extractOnboardingFirstName,
@@ -225,5 +229,50 @@ describe("onboarding_panel", () => {
                 variant: "secondary",
             },
         ]);
+    });
+
+    it("keeps onboarding transition beats comfortably paced and synchronized with CSS durations", () => {
+        const schedule = buildOnboardingTransitionSchedule();
+        expect(schedule).toHaveLength(6);
+
+        // Strictly monotonic beat delays
+        for (let i = 1; i < schedule.length; i += 1) {
+            expect(schedule[i].delayMs).toBeGreaterThan(schedule[i - 1].delayMs);
+        }
+
+        const [step1, step2, step3, allDone, exiting, reveal] = schedule;
+        expect(step1).toMatchObject({ phase: "transition", step: 1 });
+        expect(step2).toMatchObject({ phase: "transition", step: 2 });
+        expect(step3).toMatchObject({ phase: "transition", step: 3, progress: 100 });
+        expect(allDone).toMatchObject({ phase: "transition", step: 4, progress: 100 });
+        expect(exiting).toMatchObject({ phase: "exiting", step: 4, progress: 100 });
+        expect(reveal).toMatchObject({ reveal: true });
+
+        // Each checklist beat is comfortably readable and outlasts its CSS animation
+        const t = ONBOARDING_TRANSITION_TIMING;
+        expect(step1.delayMs).toBeGreaterThanOrEqual(t.cssFoldMs);
+        expect(step2.delayMs - step1.delayMs).toBeGreaterThan(t.cssIrisMs);
+        expect(step3.delayMs - step2.delayMs).toBeGreaterThanOrEqual(900);
+        expect(allDone.delayMs - step3.delayMs).toBeGreaterThanOrEqual(900);
+        expect(exiting.delayMs - allDone.delayMs).toBeGreaterThanOrEqual(400);
+        expect(reveal.delayMs - exiting.delayMs).toBeGreaterThan(t.cssCurtainMs);
+        expect(t.chatRevealResetMs).toBeGreaterThan(t.cssChatRevealMs);
+        expect(reveal.delayMs).toBeGreaterThanOrEqual(4000);
+
+        // Verify CSS custom properties stay aligned with JS timing constants
+        const cssPath = path.resolve(
+            process.cwd(),
+            "odoo_mentor/static/src/webclient/sidebar/ai_onboarding.css"
+        );
+        const css = fs.readFileSync(cssPath, "utf8");
+        const readCssMs = (prop) => {
+            const match = css.match(new RegExp(`${prop}:\\s*(\\d+)ms;`));
+            return match ? Number(match[1]) : null;
+        };
+        expect(readCssMs("--onboard-fold-duration")).toBe(t.cssFoldMs);
+        expect(readCssMs("--onboard-iris-duration")).toBe(t.cssIrisMs);
+        expect(readCssMs("--onboard-rail-duration")).toBe(t.cssRailMs);
+        expect(readCssMs("--onboard-curtain-duration")).toBe(t.cssCurtainMs);
+        expect(readCssMs("--onboard-chat-reveal-duration")).toBe(t.cssChatRevealMs);
     });
 });
