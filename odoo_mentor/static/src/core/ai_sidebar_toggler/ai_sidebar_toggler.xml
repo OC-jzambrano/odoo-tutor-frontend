@@ -11,7 +11,7 @@
                     'is-open': this.state.chatOpen,
                     'is-recording': this.state.recorderStatus === 'recording',
                     'is-recording-paused': this.state.recorderStatus === 'paused',
-                    'has-preview': (this.dryRunBubbleVisible || this.recordingBubbleVisible || (this.state.recorderStatus !== 'recording' &amp;&amp; this.state.previewVisible &amp;&amp; this.state.previewMessage)) &amp;&amp; !this.state.chatOpen &amp;&amp; !this.state.dragging,
+                    'has-preview': (this.dryRunBubbleVisible || this.recordingBubbleVisible || this.creatorNudgeVisible || (this.state.recorderStatus !== 'recording' &amp;&amp; this.state.previewVisible &amp;&amp; this.state.previewMessage)) &amp;&amp; !this.state.chatOpen &amp;&amp; !this.state.dragging,
                     'has-exercise-cta': this.launcherExerciseCtaVisible,
                     'has-attention': this.launcherHasAttention,
                     'is-fresh': this.isPreviewFresh,
@@ -330,6 +330,42 @@
                         </t>
 
                         <div class="ai-owl-preview-tail"/>
+                    </div>
+                </t>
+                <t t-elif="this.creatorNudgeVisible">
+                    <div
+                        class="ai-owl-preview ai-owl-creator-nudge"
+                        role="status"
+                        data-ai-tutor-ignore-event="true"
+                        t-on-mousedown.stop="this.noop"
+                        t-on-touchstart.stop="this.noop"
+                        t-on-click.stop="this.noop"
+                    >
+                        <button
+                            type="button"
+                            class="ai-owl-preview-close ai-owl-creator-nudge-close"
+                            t-on-mousedown.stop.prevent="this.noop"
+                            t-on-touchstart.stop.prevent="this.noop"
+                            t-on-click.stop.prevent="this.onDismissCreatorNudge"
+                            t-att-aria-label="this.translate('Dismiss suggestion')"
+                        >×</button>
+                        <div class="ai-owl-creator-nudge-row">
+                            <div class="ai-owl-creator-nudge-copy">
+                                <t t-out="this.translate(&quot;Let's create your first exercise! Record one workflow and get &quot;)"/>
+                                <strong t-out="this.translate('+15 extra days free')"/>.
+                            </div>
+                            <button
+                                type="button"
+                                class="ai-owl-creator-nudge-btn"
+                                t-on-mousedown.stop.prevent="this.noop"
+                                t-on-touchstart.stop.prevent="this.noop"
+                                t-on-click.stop.prevent="this.onAcceptCreatorNudge"
+                            >
+                                <t t-out="this.translate('Create')"/>
+                                <span aria-hidden="true"> →</span>
+                            </button>
+                        </div>
+                        <div class="ai-owl-preview-tail ai-owl-creator-nudge-tail"/>
                     </div>
                 </t>
 

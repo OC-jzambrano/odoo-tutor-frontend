@@ -791,6 +791,96 @@ msgid "Invoice tasks based on completed deliverables"
 msgstr "Facturar tareas según entregables completados"
 
 #. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Explore Odoo Tutor"
+msgstr "Explora Odoo Tutor"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "%s / %s tried"
+msgstr "%s / %s probadas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Hi **%s**! Try any feature below to get the most out of your workspace:"
+msgstr "¡Hola **%s**! Prueba cualquier función abajo para aprovechar al máximo tu espacio:"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Hi! Try any feature below to get the most out of your workspace:"
+msgstr "¡Hola! Prueba cualquier función abajo para aprovechar al máximo tu espacio:"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Run a guided %s exercise"
+msgstr "Haz un ejercicio guiado de %s"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Run a guided Odoo exercise"
+msgstr "Haz un ejercicio guiado de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Ask a question in context"
+msgstr "Haz una pregunta en contexto"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Learn directly on this screen"
+msgstr "Aprende directamente en esta pantalla"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Record a team exercise"
+msgstr "Graba un ejercicio para tu equipo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Create 1 exercise → %s days free"
+msgstr "Crea 1 ejercicio → %s días gratis"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "+%s days"
+msgstr "+%s días"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Ask"
+msgstr "Preguntar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Record"
+msgstr "Grabar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Again"
+msgstr "Repetir"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Let's create your first exercise! Record one workflow and get "
+msgstr "¡Creemos tu primer ejercicio! Graba un flujo y obtén "
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "+15 extra days free"
+msgstr "+15 días extra gratis"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Create"
+msgstr "Crear"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Dismiss suggestion"
+msgstr "Ocultar sugerencia"
+
+#. module: odoo_mentor
 #: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
 msgid "New hint"
 msgstr "Nueva pista"

@@ -10,7 +10,11 @@ from odoo.http import request
 
 _logger = logging.getLogger(__name__)
 
-from ..constants import DEFAULT_CHATBOT_WS_BASE_URL, default_chatbot_ws_base_url
+from ..constants import (
+    DEFAULT_CHATBOT_WS_BASE_URL,
+    default_chatbot_ws_base_url,
+    default_tutor_plans_url,
+)
 from ..services.tutor_service_config import (
     backend_api_base_from_ws_url,
     canonical_https_origin,
@@ -40,6 +44,17 @@ class AiChatController(http.Controller):
             return default
         return value.strip().lower() in {"1", "true", "yes", "on"}
 
+    @staticmethod
+    def _env_positive_int(name, default):
+        value = os.getenv(name)
+        if value is None:
+            return default
+        try:
+            parsed = int(value.strip())
+        except (TypeError, ValueError):
+            return default
+        return parsed if parsed > 0 else default
+
     def _get_ws_base_url(self):
         default_ws_url = default_chatbot_ws_base_url()
         ws_base_url = (
@@ -54,6 +69,10 @@ class AiChatController(http.Controller):
         return {
             "ws_base_url": self._get_ws_base_url(),
             "enable_skip_step": self._env_flag("ODOO_TUTOR_ENABLE_SKIP_STEP"),
+            "hint_badge_auto_hide_ms": self._env_positive_int(
+                "ODOO_TUTOR_HINT_BADGE_SECONDS", 30
+            ) * 1000,
+            "plans_url": default_tutor_plans_url(),
         }
 
     @http.route("/ai_chat/ws_ticket", type="jsonrpc", auth="user", methods=["POST"])

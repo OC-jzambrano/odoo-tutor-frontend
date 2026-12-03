@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Odoo Tutor — Zero-Message Welcome & Feature Nudge Mockups</title>
+<style>
+  :root {
+    --plum-900: #3c2135;
+    --plum-800: #53314b;
+    --plum-700: #714b67;
+    --plum-600: #875a7b;
+    --plum-100: #f7f1f6;
+    --plum-50: #fbf8fa;
+    --ink-900: #0f172a;
+    --ink-700: #334155;
+    --ink-500: #64748b;
+    --border: #e2e8f0;
+    --surface: #ffffff;
+    --bg: #f1f5f9;
+    --amber-bg: #fef3c7;
+    --amber-border: #fcd34d;
+    --amber-text: #92400e;
+    --green-bg: #ecfdf5;
+    --green-text: #047857;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 36px 28px 56px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
+    color: var(--ink-900);
+  }
+
+  .page-head {
+    max-width: 1420px;
+    margin: 0 auto 28px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .page-eyebrow {
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--plum-700);
+    margin-bottom: 6px;
+  }
+  .page-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+  }
+  .page-sub {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--ink-500);
+  }
+
+  .grid {
+    max-width: 1420px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    align-items: start;
+  }
+
+  .option-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .option-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .option-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--plum-700);
+    background: #ffffff;
+    border: 1px solid #e7d9e4;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .option-badge.is-rec {
+    background: var(--plum-700);
+    color: #ffffff;
+    border-color: var(--plum-700);
+  }
+  .option-caption {
+    font-size: 12.5px;
+    color: var(--ink-500);
+    padding: 0 4px;
+    line-height: 1.45;
+    min-height: 36px;
+  }
+
+  /* Simulated Odoo Tutor Sidebar Shell */
+  .sidebar {
+    background: #ffffff;
+    border: 1px solid #dbe2ea;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+    display: flex;
+    flex-direction: column;
+    height: 670px;
+  }
+
+  .sb-header {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #ffffff;
+  }
+  .sb-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--ink-900);
+  }
+  .sb-brand-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--plum-100);
+    border: 1px solid #e6d8e3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .sb-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sb-rec-pill {
+    font-size: 11.5px;
+    font-weight: 650;
+    color: #ffffff;
+    background: var(--plum-700);
+    border-radius: 8px;
+    padding: 5px 10px;
+  }
+  .sb-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-500);
+    font-size: 13px;
+  }
+
+  .sb-body {
+    flex: 1 1 auto;
+    padding: 18px 16px;
+    background: #fcfcfd;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+  }
+
+  .msg-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .owl-avatar {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #9b5de5 0%, #714b67 65%, #4a2545 100%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 15px;
+    box-shadow: 0 3px 8px rgba(113, 75, 103, 0.25);
+    margin-top: 2px;
+  }
+
+  .bubble {
+    flex: 1 1 auto;
+    background: #f1f4f9;
+    border: 1px solid #e4eaf2;
+    border-radius: 16px;
+    padding: 14px 15px;
+    font-size: 13.4px;
+    line-height: 1.48;
+    color: var(--ink-900);
+  }
+  .bubble-lead {
+    margin: 0 0 12px;
+    color: var(--ink-900);
+  }
+  .bubble-lead strong { font-weight: 700; }
+
+  /* Option 1: 3 Tactile Action Cards */
+  .action-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .action-card {
+    width: 100%;
+    text-align: left;
+    border: 1px solid #dce3ec;
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    font: inherit;
+  }
+  .action-card:hover {
+    transform: translateY(-1px);
+    border-color: #b785ab;
+    box-shadow: 0 6px 14px rgba(113, 75, 103, 0.12);
+  }
+  .action-card.is-primary {
+    background: linear-gradient(135deg, #714b67 0%, #5c3b54 100%);
+    border-color: #53314b;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(113, 75, 103, 0.22);
+  }
+  .action-card.is-reward {
+    background: linear-gradient(135deg, #fffdf7 0%, #fdf4fa 100%);
+    border-color: #d9b5cf;
+  }
+  .action-ico {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    background: var(--plum-100);
+    color: var(--plum-700);
+  }
+  .action-card.is-primary .action-ico {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+  }
+  .action-card.is-reward .action-ico {
+    background: #fef3c7;
+    color: #b45309;
+  }
+  .action-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .action-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .action-title {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .action-sub {
+    font-size: 11.4px;
+    color: var(--ink-500);
+    margin-top: 2px;
+    line-height: 1.3;
+  }
+  .action-card.is-primary .action-sub {
+    color: rgba(255, 255, 255, 0.82);
+  }
+  .action-arrow {
+    font-size: 14px;
+    font-weight: 700;
+    opacity: 0.65;
+  }
+  .reward-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10.2px;
+    font-weight: 750;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-text);
+    white-space: nowrap;
+  }
+
+  .sub-picks {
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px dashed #d5deea;
+  }
+  .sub-picks-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-500);
+    margin-bottom: 6px;
+  }
+  .pill-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mini-pill {
+    font-size: 11.4px;
+    font-weight: 600;
+    color: var(--ink-700);
+    background: #ffffff;
+    border: 1px solid #d7e0ec;
+    border-radius: 999px;
+    padding: 5px 10px;
+  }
+
+  /* Option 2: Feature Quest Checklist + Floating Owl Nudge */
+  .quest-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .quest-kicker {
+    font-size: 10.8px;
+    font-weight: 750;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--plum-700);
+  }
+  .quest-progress-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--plum-700);
+    background: #efe4ed;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .quest-bar {
+    height: 5px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .quest-bar-fill {
+    width: 14%;
+    height: 100%;
+    background: linear-gradient(90deg, #714b67, #a9759b);
+    border-radius: 999px;
+  }
+  .quest-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    border: 1px solid #dde4ee;
+    border-radius: 11px;
+    padding: 9px 11px;
+    margin-bottom: 7px;
+  }
+  .quest-item:last-child { margin-bottom: 0; }
+  .quest-item.is-featured {
+    border-color: #c79abb;
+    background: #fdf8fc;
+  }
+  .quest-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-500);
+    flex: 0 0 auto;
+  }
+  .quest-item.is-featured .quest-num {
+    border-color: var(--plum-700);
+    background: var(--plum-700);
+    color: #ffffff;
+  }
+  .quest-cta {
+    font-size: 11.2px;
+    font-weight: 700;
+    color: var(--plum-700);
+    background: var(--plum-100);
+    border-radius: 7px;
+    padding: 4px 8px;
+    white-space: nowrap;
+  }
+  .quest-item.is-featured .quest-cta {
+    background: var(--plum-700);
+    color: #ffffff;
+  }
+
+  /* Floating Owl Hint Nudge preview inside Option 2 bottom */
+  .floating-preview-box {
+    margin-top: auto;
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    border: 1px dashed #cbd5e1;
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .floating-preview-label {
+    font-size: 10px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-500);
+    margin-bottom: 8px;
+  }
+  .owl-hint-toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1e293b;
+    color: #ffffff;
+    border-radius: 13px;
+    padding: 10px 12px;
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.22);
+  }
+  .owl-hint-copy {
+    flex: 1 1 auto;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .owl-hint-copy strong {
+    color: #fde68a;
+  }
+  .owl-hint-btn {
+    background: #875a7b;
+    color: #ffffff;
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 11.4px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Option 3: Compact 3 Buttons + Dedicated Plum Reward Card */
+  .compact-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .pill-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 13px;
+    border-radius: 999px;
+    font-size: 12.6px;
+    font-weight: 650;
+    border: 1px solid #d6dfeb;
+    background: #ffffff;
+    color: var(--ink-900);
+  }
+  .pill-btn.is-primary {
+    background: var(--plum-700);
+    border-color: var(--plum-700);
+    color: #ffffff;
+  }
+
+  .reward-card {
+    margin-top: 2px;
+    border-radius: 15px;
+    padding: 15px 16px;
+    color: #ffffff;
+    background:
+      radial-gradient(circle at 92% 14%, rgba(253, 224, 71, 0.22), transparent 42%),
+      linear-gradient(145deg, #4b2842 0%, #714b67 60%, #875a7b 100%);
+    box-shadow: 0 12px 24px rgba(113, 75, 103, 0.26);
+    position: relative;
+    overflow: hidden;
+  }
+  .reward-card-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: rgba(254, 243, 199, 0.2);
+    border: 1px solid rgba(253, 224, 71, 0.45);
+    color: #fef08a;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 9px;
+  }
+  .reward-card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+  }
+  .reward-card-desc {
+    margin: 5px 0 12px;
+    font-size: 12.3px;
+    line-height: 1.42;
+    color: rgba(255, 255, 255, 0.86);
+  }
+  .reward-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .reward-card-cta {
+    background: #ffffff;
+    color: var(--plum-800);
+    font-size: 12.2px;
+    font-weight: 750;
+    padding: 8px 13px;
+    border-radius: 9px;
+    border: 0;
+  }
+  .reward-card-ghost {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 10px;
+    border: 0;
+  }
+
+  /* Composer bar */
+  .sb-composer {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sb-input {
+    flex: 1 1 auto;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid #d7dfe9;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    color: #94a3b8;
+    font-size: 13px;
+  }
+  .sb-send {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--plum-700);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+  }
+</style>
+</head>
+<body>
+  <div class="page-head">
+    <div>
+      <div class="page-eyebrow">Odoo Tutor · UX Mockups</div>
+      <h1 class="page-title">Zero-Message Welcome &amp; Feature Discovery Proposals</h1>
+      <p class="page-sub">Turning passive bullets into 3 actionable buttons + motivating users to record their first exercise (+15 days free).</p>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- OPTION 1 -->
+    <div class="option-col">
+      <div class="option-meta">
+        <span class="option-badge is-rec">Option A · Recommended</span>
+        <span style="font-size:12px;font-weight:650;color:#475569;">Action Hub + Inline Reward</span>
+      </div>
+      <div class="option-caption">All 3 capabilities become clickable cards inside the 0-message bubble. Replaces "Track your progress" with "Record an exercise (+15 days free)".</div>
+      <div class="sidebar">
+        <div class="sb-header">
+          <div class="sb-brand"><span class="sb-brand-icon">💬</span>Odoo Tutor</div>
+          <div class="sb-header-actions">
+            <span class="sb-rec-pill">Record an exercise</span>
+            <span class="sb-icon-btn">↻</span>
+          </div>
+        </div>
+        <div class="sb-body">
+          <div class="msg-row">
+            <div class="owl-avatar">🦉</div>
+            <div class="bubble">
+              <p class="bubble-lead">Welcome, <strong>Juan</strong>! What would you like to do first?</p>
+              <div class="action-stack">
+                <button class="action-card is-primary" type="button">
+                  <span class="action-ico">▶</span>
+                  <span class="action-copy">
+                    <span class="action-title-row"><span class="action-title">Practice a guided exercise</span></span>
+                    <div class="action-sub">Create a B2B sales quotation · 15 live steps</div>
+                  </span>
+                  <span class="action-arrow">→</span>
+                </button>
+                <button class="action-card" type="button">
+                  <span class="action-ico">💡</span>
+                  <span class="action-copy">
+                    <span class="action-title-row"><span class="action-title">Ask an Odoo question</span></span>
+                    <div class="action-sub">Instant answers tailored to your current screen</div>
+                  </span>
+                  <span class="action-arrow">→</span>
+                </button>
+                <button class="action-card is-reward" type="button">
+                  <span class="action-ico">🎬</span>
+                  <span class="action-copy">
+                    <span class="action-title-row">
+                      <span class="action-title">Create your own exercise</span>
+                      <span class="reward-pill">🎁 +15 days free</span>
+                    </span>
+                    <div class="action-sub">Record a workflow for your team &amp; unlock 15 extra days</div>
+                  </span>
+                  <span class="action-arrow">→</span>
+                </button>
+              </div>
+              <div class="sub-picks">
+                <div class="sub-picks-label">More Sales exercises ready</div>
+                <div class="pill-wrap">
+                  <span class="mini-pill">Separate delivery &amp; invoice addresses</span>
+                  <span class="mini-pill">Quotation line discounts</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sb-composer">
+          <div class="sb-input">How can I help you today?</div>
+          <div class="sb-send">➤</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION 2 -->
+    <div class="option-col">
+      <div class="option-meta">
+        <span class="option-badge">Option B</span>
+        <span style="font-size:12px;font-weight:650;color:#475569;">Feature Quest + Floating Owl Hint</span>
+      </div>
+      <div class="option-caption">Turns "Track your progress" into a real 3-step feature explorer + adds a proactive floating Owl hint nudge when the sidebar is closed.</div>
+      <div class="sidebar">
+        <div class="sb-header">
+          <div class="sb-brand"><span class="sb-brand-icon">💬</span>Odoo Tutor</div>
+          <div class="sb-header-actions">
+            <span class="sb-rec-pill">Record an exercise</span>
+            <span class="sb-icon-btn">↻</span>
+          </div>
+        </div>
+        <div class="sb-body">
+          <div class="msg-row">
+            <div class="owl-avatar">🦉</div>
+            <div class="bubble">
+              <div class="quest-header">
+                <span class="quest-kicker">Explore Odoo Tutor</span>
+                <span class="quest-progress-tag">0 / 3 tried</span>
+              </div>
+              <div class="quest-bar"><div class="quest-bar-fill"></div></div>
+              <p class="bubble-lead" style="margin-bottom:10px;">Hi <strong>Juan</strong>! Try any feature below to get the most out of your workspace:</p>
+              <div class="quest-item is-featured">
+                <span class="quest-num">1</span>
+                <div class="action-copy">
+                  <div class="action-title">Run a guided Sales exercise</div>
+                  <div class="action-sub">Create a B2B sales quotation</div>
+                </div>
+                <span class="quest-cta">Start</span>
+              </div>
+              <div class="quest-item">
+                <span class="quest-num">2</span>
+                <div class="action-copy">
+                  <div class="action-title">Ask a question in context</div>
+                  <div class="action-sub">Learn directly on this screen</div>
+                </div>
+                <span class="quest-cta">Ask</span>
+              </div>
+              <div class="quest-item">
+                <span class="quest-num">3</span>
+                <div class="action-copy">
+                  <div class="action-title-row">
+                    <span class="action-title">Record a team exercise</span>
+                    <span class="reward-pill">+15 days</span>
+                  </div>
+                  <div class="action-sub">Create 1 exercise → 15 days free</div>
+                </div>
+                <span class="quest-cta">Record</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="floating-preview-box">
+            <div class="floating-preview-label">Proactive Floating Owl Hint (when sidebar is closed)</div>
+            <div class="owl-hint-toast">
+              <div class="owl-avatar" style="width:28px;height:28px;font-size:14px;">🦉</div>
+              <div class="owl-hint-copy">
+                Let's create your first exercise! Record one workflow and get <strong>+15 extra days free</strong>.
+              </div>
+              <button class="owl-hint-btn" type="button">Create →</button>
+            </div>
+          </div>
+        </div>
+        <div class="sb-composer">
+          <div class="sb-input">How can I help you today?</div>
+          <div class="sb-send">➤</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION 3 -->
+    <div class="option-col">
+      <div class="option-meta">
+        <span class="option-badge">Option C</span>
+        <span style="font-size:12px;font-weight:650;color:#475569;">3 Quick Buttons + Spotlight Reward Card</span>
+      </div>
+      <div class="option-caption">Keeps the chat bubble ultra-clean with 3 pill buttons, paired with a high-contrast plum reward card specifically promoting exercise creation.</div>
+      <div class="sidebar">
+        <div class="sb-header">
+          <div class="sb-brand"><span class="sb-brand-icon">💬</span>Odoo Tutor</div>
+          <div class="sb-header-actions">
+            <span class="sb-rec-pill">Record an exercise</span>
+            <span class="sb-icon-btn">↻</span>
+          </div>
+        </div>
+        <div class="sb-body">
+          <div class="msg-row">
+            <div class="owl-avatar">🦉</div>
+            <div class="bubble">
+              <p class="bubble-lead">Welcome, <strong>Juan</strong>! Pick how you want to start in <strong>Sales</strong>:</p>
+              <div class="compact-btns">
+                <div class="pill-btn is-primary">
+                  <span>▶ Practice: Create a B2B sales quotation</span>
+                  <span>→</span>
+                </div>
+                <div class="pill-btn">
+                  <span>💬 Ask a question about this screen</span>
+                  <span>→</span>
+                </div>
+                <div class="pill-btn">
+                  <span>🎬 Record a custom exercise</span>
+                  <span class="reward-pill">+15 days</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="reward-card">
+            <div class="reward-card-tag">✨ Creator Bonus · +15 Days Free</div>
+            <h3 class="reward-card-title">Let's create your first exercise!</h3>
+            <p class="reward-card-desc">Record any Odoo process step-by-step for your team. Once you save your first exercise, we'll automatically add <strong>15 extra days</strong> to your workspace.</p>
+            <div class="reward-card-actions">
+              <button class="reward-card-cta" type="button">Record an exercise →</button>
+              <button class="reward-card-ghost" type="button">Maybe later</button>
+            </div>
+          </div>
+        </div>
+        <div class="sb-composer">
+          <div class="sb-input">How can I help you today?</div>
+          <div class="sb-send">➤</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,6 +1,18 @@
 /** @odoo-module **/
 
 export const OPEN_TUTOR_HINT_EVENT = "ai:open_tutor_hint";
+export const DEFAULT_HINT_BADGE_AUTO_HIDE_MS = 30000;
+
+export function resolveHintBadgeAutoHideMs(
+    value,
+    fallbackMs = DEFAULT_HINT_BADGE_AUTO_HIDE_MS,
+) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed) && parsed > 0) {
+        return Math.round(parsed);
+    }
+    return fallbackMs;
+}
 
 export function cleanHintPreviewText(text) {
     return (text || "")

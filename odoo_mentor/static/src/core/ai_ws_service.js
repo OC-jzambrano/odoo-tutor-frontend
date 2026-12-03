@@ -3,6 +3,8 @@
 
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
+import { resolveHintBadgeAutoHideMs } from "./hint_hover";
+import { resolveTutorPlansUrl } from "./settings_navigation";
 import {
   canonicalEventEnvelopeType,
   canonicalEventFingerprint,
@@ -245,6 +247,8 @@ async function getWsConfig() {
   return {
     wsBaseUrl,
     enableSkipStep: config?.enable_skip_step === true,
+    hintBadgeAutoHideMs: resolveHintBadgeAutoHideMs(config?.hint_badge_auto_hide_ms),
+    plansUrl: resolveTutorPlansUrl(config?.plans_url),
   };
 }
 
@@ -255,7 +259,7 @@ export const aiWsService = {
       return window.__AI_TUTOR_WS_API_SINGLETON;
     }
 
-    const { wsBaseUrl: baseUrl, enableSkipStep } = await getWsConfig();
+    const { wsBaseUrl: baseUrl, enableSkipStep, hintBadgeAutoHideMs, plansUrl } = await getWsConfig();
     const st = getState();
     st.recentEventFingerprints ||= new Map();
 
@@ -1048,6 +1052,8 @@ export const aiWsService = {
       },
       isOpen,
       enableSkipStep,
+      hintBadgeAutoHideMs,
+      plansUrl,
       get wsSessionId() {
         return st.wsSessionId;
       },

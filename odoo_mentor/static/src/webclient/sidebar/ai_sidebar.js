@@ -67,7 +67,7 @@ import {
     dismissStepSuspectWarning,
 } from "../../core/mistake_detection";
 import { normalizeDomEvent } from "../../core/normalize_event";
-import { TUTOR_PLANS_URL } from "../../core/settings_navigation";
+import { resolveTutorPlansUrl, TUTOR_PLANS_URL } from "../../core/settings_navigation";
 import { renderInlineMarkdownHtml } from "../../core/format_markdown";
 import {
     extractTargetHint,
@@ -82,7 +82,6 @@ import {
     ONBOARDING_ROLES,
     ONBOARDING_TOPIC_META,
     ONBOARDING_TRANSITION_TIMING,
-    buildEmptyChatWelcomeSuggestion,
     buildOnboardingPrepStepLabel,
     buildOnboardingTransitionSchedule,
     createEmptyOnboardingForm,
@@ -99,6 +98,18 @@ import {
     toggleOnboardingTopic,
     validateOnboardingForm,
 } from "../../core/onboarding_panel";
+import {
+    FEATURE_QUEST_UPDATED_EVENT,
+    OPEN_RECORDER_PANEL_EVENT,
+    RECORDER_CAPABILITY_EVENT,
+    buildFeatureQuestWelcome,
+    loadFeatureQuestState,
+    markFeatureQuestCompleted,
+} from "../../core/feature_quest";
+import {
+    recordCompletedExercise,
+    trackTutorEvent,
+} from "../../core/tutor_analytics";
 
 const TUTOR_PUSH_TYPES = new Set([
     "tutor_push",
@@ -887,6 +898,16 @@ export class AiSidebar extends Component {
 
             window.addEventListener(OPEN_TUTOR_HINT_EVENT, this._onOpenTutorHintEvent);
 
+            this._onOpenRecorderPanelEvent = () => {
+                this.openRecorderPanel({ openSidebar: true });
+            };
+            window.addEventListener(OPEN_RECORDER_PANEL_EVENT, this._onOpenRecorderPanelEvent);
+
+            this._onFeatureQuestUpdatedEvent = () => {
+                this._ensureEmptyChatSuggestion?.({ refresh: true });
+            };
+            window.addEventListener(FEATURE_QUEST_UPDATED_EVENT, this._onFeatureQuestUpdatedEvent);
+
             this._onExerciseChoiceEvent = (e) => {
                 const detail = e?.detail || {};
                 const action = detail.action === "cancel" ? "cancel" : "start";
@@ -984,6 +1005,19 @@ export class AiSidebar extends Component {
             if (this._onOpenTutorHintEvent) {
                 window.removeEventListener(OPEN_TUTOR_HINT_EVENT, this._onOpenTutorHintEvent);
                 this._onOpenTutorHintEvent = null;
+            }
+
+            if (this._onOpenRecorderPanelEvent) {
+                window.removeEventListener(OPEN_RECORDER_PANEL_EVENT, this._onOpenRecorderPanelEvent);
+                this._onOpenRecorderPanelEvent = null;
+            }
+
+            if (this._onFeatureQuestUpdatedEvent) {
+                window.removeEventListener(
+                    FEATURE_QUEST_UPDATED_EVENT,
+                    this._onFeatureQuestUpdatedEvent
+                );
+                this._onFeatureQuestUpdatedEvent = null;
             }
 
             if (this._onExerciseChoiceEvent) {
@@ -1470,7 +1504,7 @@ export class AiSidebar extends Component {
     }
 
     get plansUrl() {
-        return TUTOR_PLANS_URL;
+        return resolveTutorPlansUrl(this.aiWs?.plansUrl, TUTOR_PLANS_URL);
     }
 
     get assistantAvatarUrl() {
@@ -2145,7 +2179,7 @@ export class AiSidebar extends Component {
         actions.className = "ai-quota-actions";
         const planLink = document.createElement("a");
         planLink.className = "ai-quota-plan-btn";
-        planLink.href = TUTOR_PLANS_URL;
+        planLink.href = this.plansUrl;
         planLink.target = "_blank";
         planLink.rel = "noopener noreferrer";
         planLink.setAttribute("aria-label", _t("Get a subscription"));
@@ -3116,13 +3150,160 @@ export class AiSidebar extends Component {
     _clearEmptyChatSuggestionActions() {
         const root = this.chatUiRef?.el;
         if (!root) return;
-        root.querySelectorAll('[data-ai-empty-chat-suggestion="true"] .ai-quick-replies').forEach(
-            (container) => {
-                if (container.dataset.status !== "sending") {
-                    container.remove();
-                }
+        root.querySelectorAll(
+            '[data-ai-empty-chat-suggestion="true"] .ai-quick-replies, [data-ai-empty-chat-suggestion="true"] .ai-quest-list'
+        ).forEach((container) => {
+            if (container.dataset.status !== "sending") {
+                container.remove();
             }
-        );
+        });
+    }
+
+    _buildFeatureQuestItem(quest) {
+        const item = document.createElement("div");
+        item.className = "nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item";
+        item.dataset.aiEmptyChatSuggestion = "true";
+
+        const renderEntry = (entry) => {
+                const stateClass = [
+                    "ai-quest-item",
+                    entry.featured ? "is-featured" : "",
+                    entry.completed ? "is-done" : "",
+                ]
+                    .filter(Boolean)
+                    .join(" ");
+                return `
+                    <button
+                        type="button"
+                        class="${stateClass}"
+                        data-quest-id="${this._escapeHtml(entry.id)}"
+                        data-quest-action="${this._escapeHtml(entry.action)}"
+                    >
+                        <span class="ai-quest-num" aria-hidden="true">1</span>
+                        <span class="ai-quest-copy">
+                            <span class="ai-quest-title">${this._escapeHtml(entry.title)}</span>
+                            <span class="ai-quest-sub">${this._escapeHtml(entry.subtitle)}</span>
+                        </span>
+                        <span class="ai-quest-cta">${this._escapeHtml(entry.ctaLabel)}</span>
+                    </button>
+                `;
+            };
+        const renderCarousel = (entries, type, label) => `
+            <section class="ai-quest-section" data-quest-carousel="${type}" aria-label="${this._escapeHtml(label)}">
+                <div class="ai-quest-section-heading">${this._escapeHtml(label)}</div>
+                <div class="ai-quest-list" role="group">${renderEntry(entries[0])}</div>
+                <div class="ai-quest-carousel-controls">
+                    <button type="button" class="ai-quest-nav" data-quest-direction="-1" aria-label="${this._escapeHtml(this.translate("Previous suggestion"))}">‹</button>
+                    <span class="ai-quest-slide-count">1 / ${entries.length}</span>
+                    <button type="button" class="ai-quest-nav" data-quest-direction="1" aria-label="${this._escapeHtml(this.translate("Next suggestion"))}">›</button>
+                </div>
+            </section>`;
+
+        item.innerHTML = `
+            <div class="nlux-comp-chatItem-participantInfo">
+                <div class="nlux-comp-avatar">
+                    <div class="nlux-comp-avatarContainer">
+                        <div class="nlux-comp-avatarPicture" style="background-image: url('${TUTOR_ASSISTANT_AVATAR_URL}')"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="nlux-comp-message">
+                <div class="nlux-markdown-container ai-quest-card" role="region" aria-label="${this._escapeHtml(quest.eyebrow)}">
+                    <div class="ai-quest-header">
+                        <span class="ai-quest-kicker">${this._escapeHtml(quest.eyebrow)}</span>
+                        <span class="ai-quest-progress-tag">${this._escapeHtml(quest.progressLabel)}</span>
+                    </div>
+                    <div class="ai-quest-bar" aria-hidden="true">
+                        <div class="ai-quest-bar-fill" style="width: ${quest.progressPercent}%;"></div>
+                    </div>
+                    <div class="ai-quest-lead">${renderInlineMarkdownHtml(quest.leadText)}</div>
+                    ${renderCarousel(quest.exerciseItems, "exercise", this.translate("Guided exercises"))}
+                    ${renderCarousel(quest.questionItems, "question", this.translate("Questions you can ask"))}
+                </div>
+            </div>
+        `;
+
+        const bindCarousel = (carousel, entries) => {
+            if (!carousel || !entries?.length) return;
+            let index = 0;
+            const listEl = carousel.querySelector(".ai-quest-list");
+            const count = carousel.querySelector(".ai-quest-slide-count");
+            let rotationTimer = setInterval(() => {
+                if (!carousel.isConnected) {
+                    clearInterval(rotationTimer);
+                    return;
+                }
+                index = (index + 1) % entries.length;
+                paint();
+            }, 6500);
+            const stopRotation = () => {
+                if (rotationTimer) clearInterval(rotationTimer);
+                rotationTimer = null;
+            };
+            carousel.addEventListener("mouseenter", stopRotation, { once: true });
+            carousel.addEventListener("focusin", stopRotation, { once: true });
+            const paint = () => {
+                listEl.innerHTML = renderEntry(entries[index]);
+                count.textContent = `${index + 1} / ${entries.length}`;
+                listEl.querySelector("button.ai-quest-item")?.addEventListener("click", (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    stopRotation();
+                    this._handleFeatureQuestAction(entries[index], listEl);
+                });
+            };
+            carousel.querySelectorAll(".ai-quest-nav").forEach((button) => {
+                button.addEventListener("click", (ev) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    stopRotation();
+                    index = (index + Number(button.dataset.questDirection) + entries.length) % entries.length;
+                    paint();
+                });
+            });
+            paint();
+        };
+        bindCarousel(item.querySelector('[data-quest-carousel="exercise"]'), quest.exerciseItems);
+        bindCarousel(item.querySelector('[data-quest-carousel="question"]'), quest.questionItems);
+
+        return item;
+    }
+
+    async _handleFeatureQuestAction(entry, listEl) {
+        if (!entry) return;
+        trackTutorEvent("feature_quest_clicked", {
+            quest_id: entry.id,
+            action: entry.action,
+            exercise_code: entry.exerciseCode || null,
+        });
+        if (entry.action === "open_recorder") {
+            this.openRecorderPanel({ openSidebar: true });
+            return;
+        }
+        if (entry.action === "focus_question") {
+            const composerInput = this.chatUiRef?.el?.querySelector(
+                ".nlux-composer-container textarea, .nlux-composer-container input"
+            );
+            const composerBox = this.chatUiRef?.el?.querySelector(".nlux-composer-container");
+            if (composerBox) {
+                composerBox.classList.remove("ai-quest-composer-pulse");
+                void composerBox.offsetWidth;
+                composerBox.classList.add("ai-quest-composer-pulse");
+                setTimeout(() => composerBox.classList.remove("ai-quest-composer-pulse"), 1100);
+            }
+            composerInput?.focus?.();
+            return;
+        }
+        if (entry.action === "start_exercise" || entry.action === "ask_recorder" || entry.action === "ask_question") {
+            await this._handleQuickReplyClick({
+                item: {
+                    id: `quest_${entry.id}`,
+                    label: entry.subtitle || entry.title,
+                    message: entry.prompt,
+                },
+                container: listEl,
+            });
+        }
     }
 
     _ensureEmptyChatSuggestion({ profileOverride = null, refresh = false, attempts = 25 } = {}) {
@@ -3141,12 +3322,17 @@ export class AiSidebar extends Component {
         if (!allowed) return false;
 
         const profile = profileOverride || this.state.onboardingProfile || null;
-        const suggestion = buildEmptyChatWelcomeSuggestion(
+        const questState = loadFeatureQuestState();
+        const quest = buildFeatureQuestWelcome(
             profile,
             (text) => this.translate(text),
-            { catalog: this.onboardingTopicCards }
+            {
+                catalog: this.onboardingTopicCards,
+                questState,
+                canRecord: Boolean(this.state.canSeeRecorderToggle),
+            }
         );
-        if (!suggestion) return false;
+        if (!quest) return false;
 
         if (!this.state.isChatInitialized && this.chatUiRef?.el) {
             this.createAiChat();
@@ -3156,8 +3342,10 @@ export class AiSidebar extends Component {
         const root = this.chatUiRef?.el;
         const existing = root?.querySelector?.('[data-ai-empty-chat-suggestion="true"]');
         const signature = JSON.stringify({
-            text: suggestion.text,
-            ids: suggestion.quickReplies.map((r) => r.exerciseCode || r.id),
+            leadText: quest.leadText,
+            progressLabel: quest.progressLabel,
+            canRecord: Boolean(this.state.canSeeRecorderToggle),
+            items: quest.items.map((x) => [x.id, x.completed, x.exerciseCode, x.ctaLabel]),
         });
         if (existing) {
             if (!refresh || existing.dataset.aiSuggestionSignature === signature) {
@@ -3166,12 +3354,16 @@ export class AiSidebar extends Component {
             existing.remove();
         }
 
-        const item = this._injectAssistantToNlux(suggestion.text);
-        if (item) {
-            item.dataset.aiEmptyChatSuggestion = "true";
+        this._ensureConversationVisible();
+        const segments = root?.querySelector?.(".nlux-chatSegments-container");
+        if (segments) {
+            const item = this._buildFeatureQuestItem(quest);
             item.dataset.aiSuggestionSignature = signature;
-            this._attachQuickReplies(item, suggestion.quickReplies);
-            requestAnimationFrame(() => this._scrollConversationToBottom?.({ smooth: true }));
+            segments.appendChild(item);
+            requestAnimationFrame(() => {
+                window.dispatchEvent(new Event("resize"));
+                this._scrollConversationToBottom?.({ smooth: true });
+            });
             return true;
         }
 
@@ -3279,6 +3471,12 @@ export class AiSidebar extends Component {
 
         if (this._onboardingDebugPreview) {
             this.state.onboardingSubmitting = false;
+            trackTutorEvent("onboarding_completed", {
+                topics: payload.topics,
+                topic_count: payload.topics.length,
+                role: payload.role || null,
+                has_company: Boolean(payload.company),
+            });
             this._playOnboardingCompletionTransition(completedForm);
             return;
         }
@@ -3294,6 +3492,12 @@ export class AiSidebar extends Component {
                 return;
             }
             this.state.onboardingSubmitting = false;
+            trackTutorEvent("onboarding_completed", {
+                topics: payload.topics,
+                topic_count: payload.topics.length,
+                role: payload.role || null,
+                has_company: Boolean(payload.company),
+            });
             this._playOnboardingCompletionTransition(completedForm);
         } catch {
             this.state.onboardingSubmitError = _t("Could not save your profile. Please try again.");
@@ -3318,6 +3522,7 @@ export class AiSidebar extends Component {
         }
 
         this.state.onboardingPhase = "folding";
+        trackTutorEvent("onboarding_skipped", { can_skip: true });
         this._scheduleOnboardingTimer(() => {
             this._finishOnboardingReveal();
         }, ONBOARDING_TRANSITION_TIMING.skipFoldMs);
@@ -3448,6 +3653,13 @@ export class AiSidebar extends Component {
             ]);
             this.state.canSeeRecorderToggle = !!isExpert;
             this.state.canReviewRecordings = !!isReviewer;
+            window.__AI_TUTOR_CAN_RECORD__ = !!isExpert;
+            window.dispatchEvent(
+                new CustomEvent(RECORDER_CAPABILITY_EVENT, {
+                    detail: { canRecord: !!isExpert },
+                })
+            );
+            this._ensureEmptyChatSuggestion?.({ refresh: true });
             if (this.state.canSeeRecorderToggle && this.state.recorderStatus !== "idle") {
                 this.state.showRecorderPanel = true;
             } else if (!this.state.canSeeRecorderToggle && this.state.recorderStatus !== "idle") {
@@ -3473,6 +3685,23 @@ export class AiSidebar extends Component {
             }
         } catch (e) {
             this.state.recorderModuleOptions = buildRecorderModuleOptions();
+        }
+    }
+
+    async openRecorderPanel({ openSidebar = false } = {}) {
+        if (!this.state.canSeeRecorderToggle) {
+            if (openSidebar) {
+                await this.showSidebar();
+            }
+            return;
+        }
+        this.state.showRecorderPanel = true;
+        this.state.recorderTab = "record";
+        this.state.recorderReviewTab = false;
+        this._closeFeedbackPopover();
+        this._loadRecorderModuleOptions();
+        if (openSidebar) {
+            await this.showSidebar();
         }
     }
 
@@ -4892,6 +5121,12 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.recording_id || draft?.recording_id || null,
+                module: draft?.module || null,
+                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+            });
             if (supersededOldDraft && this.state.canReviewRecordings) {
                 try {
                     await rpc("/ai_chat/recording_drafts/review_decision", {
@@ -5234,6 +5469,12 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.recording_id || draft?.recording_id || null,
+                module: draft?.module || null,
+                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+            });
             this.state.explorerExercises = (this.state.explorerExercises || []).filter(
                 (ex) => ex.id !== item.id
             );
@@ -5264,6 +5505,12 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.recording_id || draft?.recording_id || null,
+                module: draft?.module || null,
+                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+            });
             const queue = Array.isArray(result?.data) ? result.data : [];
             this.state.reviewQueue = queue;
             const openId = this.state.reviewDetail?.draft?.recording_id;
@@ -5293,6 +5540,12 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.recording_id || draft?.recording_id || null,
+                module: draft?.module || null,
+                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+            });
             this.state.reviewDetail = result?.data || null;
             this.state.reviewComment = "";
         } catch (err) {
@@ -5320,6 +5573,12 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.recording_id || draft?.recording_id || null,
+                module: draft?.module || null,
+                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+            });
             if (decision === "approved") {
                 const publishStatus = String(result?.data?.publish_status || "").trim();
                 const publishError = String(result?.data?.publish_error || "").trim() || null;
@@ -5463,6 +5722,12 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.recording_id || draft?.recording_id || null,
+                module: draft?.module || null,
+                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+            });
             const publishStatus = String(result?.data?.publish_status || "").trim();
             const publishError = String(result?.data?.publish_error || "").trim() || null;
             if (publishStatus === "chroma_failed" || publishStatus === "publish_failed") {
@@ -5745,7 +6010,7 @@ export class AiSidebar extends Component {
         // Clear stale local exercise state if the backend session is no longer active.
         if (info.mode && info.mode !== "exercise_active") {
             if (this.state.processActive || this._readStoredActiveExercise()) {
-                this.completeProcess();
+                this.completeProcess({ recordCompletion: false });
             }
         }
 
@@ -6325,6 +6590,7 @@ export class AiSidebar extends Component {
 
     async sendMessage(message) {
         this._clearEmptyChatSuggestionActions();
+        markFeatureQuestCompleted("question");
         this._expectingAssistant = true;
         let data;
         const currentContext = this.state.currentContext || this.contextService?.getContext?.() || {};
@@ -6831,6 +7097,11 @@ export class AiSidebar extends Component {
             paused: false,
             elapsedSeconds: 0,
         });
+        if (!options.startedAt && normalizedExerciseId) {
+            trackTutorEvent("exercise_started", {
+                exercise_id: normalizedExerciseId,
+            });
+        }
     }
 
     cancelProcess() {
@@ -6859,7 +7130,27 @@ export class AiSidebar extends Component {
         window.dispatchEvent(new CustomEvent("ai:preview_reset"));
     }
 
-    completeProcess({ preservePreview = false, completedMessage = "" } = {}) {
+    completeProcess({
+        preservePreview = false,
+        completedMessage = "",
+        recordCompletion = true,
+    } = {}) {
+        const completedExerciseId = this._normalizeExerciseId(this.state.exerciseId);
+        const completedDurationSeconds = Number.isFinite(Number(this.state.timerSeconds))
+            ? Number(this.state.timerSeconds)
+            : null;
+        if (recordCompletion) {
+            const summary = recordCompletedExercise({
+                exerciseId: completedExerciseId,
+                durationSeconds: completedDurationSeconds,
+            });
+            markFeatureQuestCompleted("exercise");
+            trackTutorEvent("exercise_completed", {
+                exercise_id: completedExerciseId || null,
+                duration_seconds: completedDurationSeconds,
+                completed_total: summary.completedCount,
+            });
+        }
         if (this.state.timerInterval) {
             clearInterval(this.state.timerInterval);
         }

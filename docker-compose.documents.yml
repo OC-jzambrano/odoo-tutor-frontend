@@ -32,6 +32,7 @@ services:
       APP_ENV: "dev"
       ODOO_TUTOR_ENABLE_SKIP_STEP: "true"
       ODOO_TUTOR_HINT_BADGE_SECONDS: "${ODOO_TUTOR_HINT_BADGE_SECONDS:-30}"
+      ODOO_TUTOR_PLANS_URL: "${ODOO_TUTOR_PLANS_URL:-https://odoo-tutor.odoo.com/pricing}"
     command:
       - odoo
       - --proxy-mode

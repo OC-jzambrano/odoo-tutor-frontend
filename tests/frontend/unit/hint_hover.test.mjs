@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  DEFAULT_HINT_BADGE_AUTO_HIDE_MS,
   OPEN_TUTOR_HINT_EVENT,
   cleanHintPreviewText,
   extractTutorHintPayload,
+  resolveHintBadgeAutoHideMs,
   resolveHintCardPlacement,
 } from "../../../odoo_mentor/static/src/core/hint_hover.js";
 
@@ -69,5 +71,14 @@ describe("hint_hover helpers", () => {
         viewportWidth: 1280,
       }),
     ).toBe("right");
+  });
+
+  it("resolves hint badge auto-hide duration with a 30s fallback", () => {
+    expect(DEFAULT_HINT_BADGE_AUTO_HIDE_MS).toBe(30000);
+    expect(resolveHintBadgeAutoHideMs(45000)).toBe(45000);
+    expect(resolveHintBadgeAutoHideMs(0)).toBe(30000);
+    expect(resolveHintBadgeAutoHideMs(-500)).toBe(30000);
+    expect(resolveHintBadgeAutoHideMs("invalid")).toBe(30000);
+    expect(resolveHintBadgeAutoHideMs(undefined)).toBe(30000);
   });
 });

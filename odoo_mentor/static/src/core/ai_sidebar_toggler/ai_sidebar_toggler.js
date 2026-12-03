@@ -10,12 +10,33 @@ import { detectActiveViewType, normalizeDomEvent } from "../normalize_event";
 import { normalizePersistentRecordId } from "../record_id";
 import { buildCopySegments } from "../copy_targets";
 import { formatPreviewSegments } from "../format_markdown";
-import { openTutorPlans, openTutorSettings, TUTOR_PLANS_URL } from "../settings_navigation";
+import {
+    openTutorPlans,
+    openTutorSettings,
+    resolveTutorPlansUrl,
+    TUTOR_PLANS_URL,
+} from "../settings_navigation";
 import {
     OPEN_TUTOR_HINT_EVENT,
     extractTutorHintPayload,
+    resolveHintBadgeAutoHideMs,
     resolveHintCardPlacement,
 } from "../hint_hover";
+import {
+    isGenericIdleWelcomeText,
+    isOnlyGenericWelcomeHistory,
+} from "../onboarding_panel";
+import {
+    CREATOR_NUDGE_DELAY_MS,
+    CREATOR_REWARD_DAYS,
+    FEATURE_QUEST_UPDATED_EVENT,
+    OPEN_RECORDER_PANEL_EVENT,
+    RECORDER_CAPABILITY_EVENT,
+    dismissCreatorNudgeHint,
+    loadFeatureQuestState,
+    shouldShowCreatorNudgeHint,
+} from "../feature_quest";
+import { trackTutorEvent } from "../tutor_analytics";
 // Helpers
 const TUTOR_PUSH_TYPES = new Set([
     "tutor_push",
@@ -472,6 +493,10 @@ class AiFloatingButton extends Component {
             recorderStepCount: 0,
             recorderBubbleDismissed: false,
             dryRun: window[DRY_RUN_STATE_KEY]?.active ? window[DRY_RUN_STATE_KEY] : null,
+            canRecordExercises: Boolean(window.__AI_TUTOR_CAN_RECORD__),
+            creatorNudgeReady: false,
+            creatorNudgeDismissed: false,
+            featureQuestState: loadFeatureQuestState(),
         });
 
         const previewState = getOwlPreviewState();
@@ -488,8 +513,11 @@ class AiFloatingButton extends Component {
         this.state.exerciseCtaVisible = !!exerciseCtaState.visible;
         this.state.exerciseCtaId = exerciseCtaState.exerciseId || null;
         this.state.exerciseCtaStatus = exerciseCtaState.status || "";
-        this.tutorPlansUrl = TUTOR_PLANS_URL;
-        this.onQuotaPlanClick = () => openTutorPlans();
+        this.tutorPlansUrl = resolveTutorPlansUrl(this.aiWs?.plansUrl, TUTOR_PLANS_URL);
+        this.onQuotaPlanClick = () => {
+            trackTutorEvent("upgrade_cta_clicked", { source: "floating_quota_cta" });
+            openTutorPlans(window, this.tutorPlansUrl);
+        };
 
         this._syncPreviewState = () => {
             previewState.message = this.state.previewMessage;
@@ -560,6 +588,7 @@ class AiFloatingButton extends Component {
             if (!historyData || typeof historyData !== "object") return;
             if (this.state.previewMessage || this._previewDismissed) return;
             const messages = Array.isArray(historyData.messages) ? historyData.messages : [];
+            if (isOnlyGenericWelcomeHistory(messages)) return;
             for (let i = messages.length - 1; i >= 0; i -= 1) {
                 const entry = messages[i];
                 if (!entry || entry.role === "user") continue;
@@ -637,7 +666,7 @@ class AiFloatingButton extends Component {
                         buttons: [
                             {
                                 name: _t("View Plans"),
-                                onClick: () => openTutorPlans(),
+                                onClick: () => openTutorPlans(window, this.tutorPlansUrl),
                             },
                             {
                                 name: _t("Open Settings"),
@@ -668,6 +697,13 @@ class AiFloatingButton extends Component {
             }
 
             if (TUTOR_PUSH_TYPES.has(msg.type)) {
+                if (
+                    msg.type === "welcome_push" &&
+                    !msg.exercise_id &&
+                    isGenericIdleWelcomeText(msg.response || "")
+                ) {
+                    return;
+                }
                 if (msg.type === "exercise_completed_push") {
                     this._setPreviewMessage(
                         msg.response || _t("Exercise completed! Great job."),
@@ -706,13 +742,17 @@ class AiFloatingButton extends Component {
 
         this._scheduleHintBadgeAutoHide = () => {
             this._clearHintBadgeAutoHideTimer();
+            const durationMs = resolveHintBadgeAutoHideMs(
+                this.aiWs?.hintBadgeAutoHideMs,
+                HINT_BADGE_AUTO_HIDE_MS
+            );
             this._hintBadgeAutoHideTimer = setTimeout(() => {
                 this._hintBadgeAutoHideTimer = null;
                 if (!this.state.hintHoverOpen) {
                     this.state.hintBadgeVisible = false;
                     this.state.hintHoverOpen = false;
                 }
-            }, HINT_BADGE_AUTO_HIDE_MS);
+            }, durationMs);
         };
 
         this._hideHintBadge = () => {
@@ -791,6 +831,26 @@ class AiFloatingButton extends Component {
             const data = e?.detail;
             if (!data) return;
             this._onTutorHintForBadge({ kind: "tutor_hint", data });
+        };
+
+        this._onRecorderCapabilityUpdate = (e) => {
+            this.state.canRecordExercises = Boolean(e?.detail?.canRecord);
+        };
+
+        this._onFeatureQuestUpdated = (e) => {
+            this.state.featureQuestState = e?.detail || loadFeatureQuestState();
+        };
+
+        this.onDismissCreatorNudge = () => {
+            dismissCreatorNudgeHint();
+            this.state.creatorNudgeDismissed = true;
+            trackTutorEvent("creator_nudge_dismissed", { reward_days: CREATOR_REWARD_DAYS });
+        };
+
+        this.onAcceptCreatorNudge = () => {
+            this.state.creatorNudgeDismissed = true;
+            trackTutorEvent("creator_nudge_clicked", { reward_days: CREATOR_REWARD_DAYS });
+            window.dispatchEvent(new CustomEvent(OPEN_RECORDER_PANEL_EVENT));
         };
 
         // Delegate skip requests to the sidebar so chat history and preview state stay synchronized.
@@ -911,6 +971,12 @@ class AiFloatingButton extends Component {
             this.aiWs?.subscribe?.(this._onPreviewMessage);
             this.aiWs?.subscribe?.(this._onTutorHintForBadge);
             window.addEventListener("ai:tutor_hint", this._onTutorHintEventForBadge);
+            window.addEventListener(RECORDER_CAPABILITY_EVENT, this._onRecorderCapabilityUpdate);
+            window.addEventListener(FEATURE_QUEST_UPDATED_EVENT, this._onFeatureQuestUpdated);
+            this._creatorNudgeTimer = setTimeout(() => {
+                this._creatorNudgeTimer = null;
+                this.state.creatorNudgeReady = true;
+            }, CREATOR_NUDGE_DELAY_MS);
 
             const syncRecorderBubbleState = () => {
                 const prevStatus = this.state.recorderStatus;
@@ -1966,6 +2032,24 @@ class AiFloatingButton extends Component {
         this.state.recorderBubbleDismissed = true;
     }
 
+    get creatorNudgeVisible() {
+        if (!this.state.creatorNudgeReady || this.state.creatorNudgeDismissed) {
+            return false;
+        }
+        return shouldShowCreatorNudgeHint({
+            canRecord: this.state.canRecordExercises,
+            chatOpen: this.state.chatOpen,
+            dragging: this.state.dragging,
+            dryRunVisible: this.dryRunBubbleVisible,
+            recordingVisible: this.recordingBubbleVisible,
+            previewVisible:
+                this.state.recorderStatus !== "recording" &&
+                Boolean(this.state.previewVisible && this.state.previewMessage),
+            hintHoverVisible: this.hintHoverCardVisible,
+            questState: this.state.featureQuestState,
+        });
+    }
+
     get launcherExerciseCtaVisible() {
         return (
             !!this.state.exerciseCtaVisible &&
@@ -2318,6 +2402,18 @@ class AiFloatingButton extends Component {
 
     onWillUnmount() {
         clearInterval(this._interval);
+        if (this._creatorNudgeTimer) {
+            clearTimeout(this._creatorNudgeTimer);
+            this._creatorNudgeTimer = null;
+        }
+        if (this._onRecorderCapabilityUpdate) {
+            window.removeEventListener(RECORDER_CAPABILITY_EVENT, this._onRecorderCapabilityUpdate);
+            this._onRecorderCapabilityUpdate = null;
+        }
+        if (this._onFeatureQuestUpdated) {
+            window.removeEventListener(FEATURE_QUEST_UPDATED_EVENT, this._onFeatureQuestUpdated);
+            this._onFeatureQuestUpdated = null;
+        }
 
         try {
             AI_DOC.removeEventListener("click", this._onDocClick, true);

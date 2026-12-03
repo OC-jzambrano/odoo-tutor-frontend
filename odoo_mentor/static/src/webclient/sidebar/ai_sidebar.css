@@ -1779,6 +1779,65 @@
     transform: translateX(1px) scale(1.08);
 }
 
+/* Keep the conversation as one open workspace and anchor a compact composer. */
+#offcanvasAiSidebar .ai-sidebar-body {
+    padding: 0;
+}
+
+#offcanvasAiSidebar .ai-sidebar-content,
+#offcanvasAiSidebar .ai-chat-panel,
+#chat-ui-container {
+    min-width: 0;
+    min-height: 0;
+}
+
+#chat-ui-container .nlux-AiChat-root {
+    --nlux-ChatRoom--Padding: 18px;
+    --nlux-ChatRoom--BorderRadius: 0;
+    --nlux-Composer--Gap: 10px;
+    --nlux-PromptInput--Height: 48px;
+    --nlux-PromptInput--BorderRadius: 12px;
+    --nlux-SubmitButton--Width: 48px;
+    --nlux-SubmitButton--BorderRadius: 12px;
+}
+
+#chat-ui-container .nlux-chatRoom-container {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: linear-gradient(180deg, #fff 0%, #fbfbfd 100%);
+}
+
+#chat-ui-container .nlux-chatRoom-container::before {
+    display: none;
+}
+
+#chat-ui-container .nlux-composer-container {
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+}
+
+#chat-ui-container .nlux-comp-composer > textarea {
+    padding: 12px 14px !important;
+}
+
+#chat-ui-container .nlux-comp-composer > button {
+    min-width: 48px;
+    border-radius: 12px;
+}
+
+@media (max-width: 600px) {
+    #chat-ui-container .nlux-AiChat-root {
+        --nlux-ChatRoom--Padding: 12px;
+    }
+
+    #chat-ui-container .nlux-composer-container {
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
 .ai-chat-panel .ai-skip-step-button {
     position: absolute;
     right: 86px;

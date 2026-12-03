@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   openTutorPlans,
   openTutorSettings,
+  resolveTutorPlansUrl,
   TRIAL_QUOTA_EXHAUSTED_MESSAGE,
   TUTOR_PLANS_URL,
   TUTOR_SETTINGS_ACTION,
@@ -30,6 +31,26 @@ describe("Tutor quota settings navigation", () => {
     );
     expect(fakeWindow.open).toHaveBeenCalledWith(
       TUTOR_PLANS_URL,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  });
+
+  it("resolves custom plans URLs and falls back on invalid or unsafe schemes", () => {
+    expect(resolveTutorPlansUrl("https://billing.example.com/plans")).toBe(
+      "https://billing.example.com/plans",
+    );
+    expect(resolveTutorPlansUrl("javascript:alert(1)")).toBe(TUTOR_PLANS_URL);
+    expect(resolveTutorPlansUrl("not-a-url")).toBe(TUTOR_PLANS_URL);
+    expect(resolveTutorPlansUrl("")).toBe(TUTOR_PLANS_URL);
+
+    const fakeWindow = {
+      open: vi.fn(),
+      aiWs: { plansUrl: "https://custom.example.com/pricing" },
+    };
+    openTutorPlans(fakeWindow);
+    expect(fakeWindow.open).toHaveBeenCalledWith(
+      "https://custom.example.com/pricing",
       "_blank",
       "noopener,noreferrer",
     );
