@@ -146,8 +146,10 @@ export function shouldShowCreatorNudgeHint({
     dryRunVisible = false,
     recordingVisible = false,
     previewVisible = false,
+    previewCompleted = false,
     hintHoverVisible = false,
     completedCount = 0,
+    questState = null,
     rewardClaimed = null,
     isDemo = false,
     now = Date.now(),
@@ -155,8 +157,13 @@ export function shouldShowCreatorNudgeHint({
 } = {}) {
     if (!canRecord) return false;
     if (chatOpen || dragging) return false;
-    if (dryRunVisible || recordingVisible || previewVisible || hintHoverVisible) return false;
-    if (isDemo || rewardClaimed !== false || completedCount < 1) return false;
+    if (dryRunVisible || recordingVisible || hintHoverVisible) return false;
+    if (previewVisible && !previewCompleted) return false;
+    const hasCompletedExercise =
+        Number(completedCount) >= 1 || questState?.exercise === true || previewCompleted === true;
+    if (isDemo || rewardClaimed === true || questState?.record === true || !hasCompletedExercise) {
+        return false;
+    }
     if (isCreatorNudgeDismissed({ now, storage })) return false;
     return true;
 }

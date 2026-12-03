@@ -291,19 +291,21 @@ function buildFloatingHintHoverHtml({ viewportWidth = 1280, viewportHeight = 760
     class="ai-floating-button has-preview is-hint-hovered is-hint-right-edge"
     style="transform: translate3d(${dragX}px, ${dragY}px, 0);"
   >
-    <div class="ai-owl-preview" role="button" tabindex="0">
-      <button type="button" class="ai-owl-preview-close" aria-label="Close preview">×</button>
-      <div class="ai-owl-preview-time">Just now</div>
-      <div class="ai-owl-preview-text">Click <strong>Confirm</strong> to convert this quotation into a Sales Order.</div>
-      <div class="ai-owl-preview-tail"></div>
-    </div>
-
-    <div class="ai-owl-hint-hover" role="note" aria-label="New hint">
-      <div class="ai-owl-hint-hover-header">
-        <span class="ai-owl-hint-hover-icon" aria-hidden="true">💡</span>
-        New hint
+    <div class="ai-owl-bubble-stack">
+      <div class="ai-owl-hint-hover" role="note" aria-label="New hint">
+        <div class="ai-owl-hint-hover-header">
+          <span class="ai-owl-hint-hover-icon" aria-hidden="true">💡</span>
+          New hint
+        </div>
+        <div class="ai-owl-hint-hover-text">Look at the top-left purple button bar right above the customer field.</div>
       </div>
-      <div class="ai-owl-hint-hover-text">Look at the top-left purple button bar right above the customer field.</div>
+
+      <div class="ai-owl-preview" role="button" tabindex="0">
+        <button type="button" class="ai-owl-preview-close" aria-label="Close preview">×</button>
+        <div class="ai-owl-preview-time">Just now</div>
+        <div class="ai-owl-preview-text">Click <strong>Confirm</strong> to convert this quotation into a Sales Order.</div>
+        <div class="ai-owl-preview-tail"></div>
+      </div>
     </div>
 
     <button class="ai-owl-trigger" type="button" aria-label="Open Odoo Tutor">
@@ -1148,9 +1150,12 @@ async function run() {
               whiteSpace: "normal",
               height: Math.round(bulbRect.height),
               width: Math.round(bulbRect.width),
-              fitsBubble: hintRect.left >= previewRect.right - 1,
+              fitsBubble:
+                hintRect.bottom <= previewRect.top + 1 &&
+                Math.abs(hintRect.right - previewRect.right) <= 4,
               fitsSidebar:
                 previewRect.left >= 0 &&
+                hintRect.left >= 0 &&
                 hintRect.right <= window.innerWidth + 1,
             },
             horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,

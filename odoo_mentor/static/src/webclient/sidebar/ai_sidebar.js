@@ -3178,7 +3178,48 @@ export class AiSidebar extends Component {
     }
 
     _publishCreatorPromo(creatorPromo) {
+        if (creatorPromo && typeof creatorPromo.rewardClaimed === "boolean") {
+            this._creatorRewardClaimed = creatorPromo.rewardClaimed;
+        }
         window.dispatchEvent(new CustomEvent(FEATURE_QUEST_UPDATED_EVENT, { detail: { creatorPromo } }));
+    }
+
+    _appendCreatorRewardRecommendationMessage() {
+        if (!this.state.canSeeRecorderToggle || this._creatorRewardClaimed === true) return;
+        const questState = loadFeatureQuestState();
+        if (questState?.record) return;
+
+        const root = this.chatUiRef?.el;
+        const segments = root?.querySelector?.(".nlux-chatSegments-container");
+        if (!segments) return;
+        if (segments.querySelector('[data-ai-creator-reward-nudge="true"]')) return;
+
+        const item = document.createElement("div");
+        item.className = "nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item";
+        item.dataset.aiCreatorRewardNudge = "true";
+        item.innerHTML = `
+            <div class="nlux-comp-message">
+                <div class="nlux-markdown-container ai-quest-card" role="region">
+                    <div class="ai-quest-lead">
+                        ${this._escapeHtml(this.translate("Nice work completing an exercise! Record 1 workflow for your team and unlock"))}
+                        <strong>${this._escapeHtml(this.translate("+15 extra days free"))}</strong>.
+                    </div>
+                    <div class="mt-2">
+                        <button type="button" class="ai-quest-item is-featured" data-ai-open-recorder-nudge="1">
+                            <span class="ai-quest-cta">${this._escapeHtml(this.translate("Record an exercise"))} →</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        item.querySelector("[data-ai-open-recorder-nudge]")?.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this.openRecorderPanel({ openSidebar: true });
+        });
+        this._ensureConversationVisible?.();
+        segments.appendChild(item);
+        requestAnimationFrame(() => this._scrollConversationToBottom?.({ smooth: true }));
     }
 
     _buildFeatureQuestItem(quest) {
@@ -3507,6 +3548,8 @@ export class AiSidebar extends Component {
                     answer: "Yes",
                     action: "start",
                 });
+                // Close sidebar so the user immediately sees the classic floating owl bubble for each instruction.
+                await this.onCloseSidebar();
                 return;
             }
 
@@ -3526,6 +3569,9 @@ export class AiSidebar extends Component {
                         this._lastInjectedTutorAt = Date.now();
                     }
                 }
+            }
+            if (this.state.processActive) {
+                await this.onCloseSidebar();
             }
         } catch (error) {
             console.warn("[AiSidebar] Could not launch onboarding exercise:", error);
@@ -7282,6 +7328,7 @@ export class AiSidebar extends Component {
                     durationSeconds: completedDurationSeconds,
                 });
             }
+            this._appendCreatorRewardRecommendationMessage();
         }
         if (this.state.timerInterval) {
             clearInterval(this.state.timerInterval);

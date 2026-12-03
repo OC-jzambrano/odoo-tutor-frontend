@@ -2874,7 +2874,9 @@
 #chat-ui-container .nlux-comp-chatItem--received .ai-quick-reply-btn--primary,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quota-plan-btn,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-quota-plan-btn,
-#chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn {
+#chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quest-cta,
+#chat-ui-container .nlux-comp-chatItem--received .ai-quest-cta {
     color: #fff !important;
 }
 

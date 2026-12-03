@@ -1034,6 +1034,11 @@ class AiFloatingButton extends Component {
 
             this._onExerciseCompletedPreview = (e) => {
                 const detail = e?.detail || {};
+                this.state.creatorNudgeReady = true;
+                this.state.creatorPromo = {
+                    ...(this.state.creatorPromo || {}),
+                    completedCount: Math.max(1, Number(this.state.creatorPromo?.completedCount) || 0),
+                };
                 this._setPreviewMessage(
                     detail.message || _t("Exercise completed! Great job."),
                     detail.timestamp || new Date().toISOString(),
@@ -2040,7 +2045,9 @@ class AiFloatingButton extends Component {
             previewVisible:
                 this.state.recorderStatus !== "recording" &&
                 Boolean(this.state.previewVisible && this.state.previewMessage),
+            previewCompleted: Boolean(this.state.previewCompleted),
             hintHoverVisible: this.hintHoverCardVisible,
+            questState: this.state.featureQuestState,
             ...this.state.creatorPromo,
         });
     }
