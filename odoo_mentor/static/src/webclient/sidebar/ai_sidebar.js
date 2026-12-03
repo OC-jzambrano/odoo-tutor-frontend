@@ -3492,6 +3492,24 @@ export class AiSidebar extends Component {
 
         try {
             const replyText = await this.batchText(prompt);
+            // Capture pending confirmation state BEFORE any DOM injection can reset it.
+            const pendingExerciseId =
+                this.state.exerciseChoicePending && this.state.exerciseId
+                    ? this.state.exerciseId
+                    : null;
+
+            if (pendingExerciseId) {
+                // User already clicked "Start learning ->" in onboarding; auto-confirm
+                // immediately so Step 1 starts without asking "Do you want step-by-step instructions?".
+                this._cancelPendingExerciseActions();
+                await this._handleExerciseChoice({
+                    exerciseId: pendingExerciseId,
+                    answer: "Yes",
+                    action: "start",
+                });
+                return;
+            }
+
             const cleanReply = String(replyText || "").trim();
             if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
                 if (
@@ -3508,16 +3526,6 @@ export class AiSidebar extends Component {
                         this._lastInjectedTutorAt = Date.now();
                     }
                 }
-            }
-
-            // If the backend matched the exercise and is awaiting "Yes" confirmation,
-            // auto-confirm immediately since the user already clicked "Start learning ->".
-            if (this.state.exerciseChoicePending && this.state.exerciseId) {
-                await this._handleExerciseChoice({
-                    exerciseId: this.state.exerciseId,
-                    answer: "Yes",
-                    action: "start",
-                });
             }
         } catch (error) {
             console.warn("[AiSidebar] Could not launch onboarding exercise:", error);
