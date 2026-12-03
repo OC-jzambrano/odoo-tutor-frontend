@@ -3,10 +3,12 @@ import {
     ONBOARDING_TOPICS,
     buildOnboardingPayload,
     buildOnboardingPrepStepLabel,
+    buildOnboardingWelcomeSuggestion,
     createEmptyOnboardingForm,
     extractOnboardingFirstName,
     formatTopicList,
     getOnboardingPreviewExercise,
+    isOnboardingFormReady,
     normalizeOnboardingStatusResponse,
     toggleOnboardingTopic,
     validateOnboardingForm,
@@ -128,10 +130,38 @@ describe("onboarding_panel", () => {
         expect(getOnboardingPreviewExercise(["Sales", "Inventory", "CRM"])).toEqual({
             topic: "Sales",
             title: "Create a B2B sales quotation from scratch",
+            prompt: "How to create a sales quotation from scratch for a new B2B customer?",
             steps: 6,
             extraCount: 2,
         });
         expect(extractOnboardingFirstName("  Alex   Rivera ")).toBe("Alex");
         expect(extractOnboardingFirstName("")).toBe("");
+    });
+
+    it("builds real post-onboarding welcome message and clickable exercise quick replies", () => {
+        expect(buildOnboardingWelcomeSuggestion({ topics: [] })).toBeNull();
+        expect(isOnboardingFormReady({ email: "", topics: ["Sales"] })).toBe(false);
+        expect(isOnboardingFormReady({ email: "alex@acme.io", topics: ["Sales"] })).toBe(true);
+
+        const suggestion = buildOnboardingWelcomeSuggestion({
+            fullName: "Alex Rivera",
+            topics: ["Sales", "Inventory"],
+        });
+        expect(suggestion.text).toContain("Welcome, **Alex**!");
+        expect(suggestion.text).toContain("**Sales & Inventory**");
+        expect(suggestion.quickReplies).toEqual([
+            {
+                id: "onboarding_sa_0",
+                label: "Create a B2B sales quotation from scratch",
+                message: "How to create a sales quotation from scratch for a new B2B customer?",
+                variant: "primary",
+            },
+            {
+                id: "onboarding_in_1",
+                label: "Adjust stock with an inventory count",
+                message: "How to adjust stock with an inventory count?",
+                variant: "secondary",
+            },
+        ]);
     });
 });

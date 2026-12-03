@@ -699,3 +699,38 @@ msgstr "LdM y órdenes"
 #: odoo_mentor/static/src/core/onboarding_panel.js:1
 msgid "Custom flows"
 msgstr "Flujos propios"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "First suggested exercise in chat"
+msgstr "Primer ejercicio sugerido en el chat"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "+%s more queued in chat"
+msgstr "+%s más listos en el chat"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Pick any module above — we will suggest its first guided exercise right in your chat."
+msgstr "Elige cualquier módulo arriba — te sugeriremos su primer ejercicio guiado directamente en el chat."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "First exercise queued in chat"
+msgstr "Primer ejercicio listo en el chat"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Welcome, **%s**!"
+msgstr "¡Bienvenido, **%s**!"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Your workspace is ready!"
+msgstr "¡Tu espacio está listo!"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Here is your first suggested guided exercise for **%s** — click below to start right away, or ask me anything in Odoo:"
+msgstr "Aquí tienes tu primer ejercicio guiado sugerido para **%s** — haz clic abajo para empezar ahora mismo, o pregúntame cualquier cosa en Odoo:"

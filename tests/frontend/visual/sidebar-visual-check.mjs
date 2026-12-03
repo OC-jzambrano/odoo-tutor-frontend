@@ -763,6 +763,7 @@ function buildOnboardingPanelHtml({
           <div class="ai-onboard-stage-grid"></div>
           <div class="ai-onboard-stage-inner">
             <div class="ai-onboard-medallion-wrap">
+              <span class="ai-onboard-ring ai-onboard-ring-ticks"></span>
               <span class="ai-onboard-ring ai-onboard-ring-outer"></span>
               <span class="ai-onboard-ring ai-onboard-ring-inner"></span>
               <div class="ai-onboard-medallion"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
@@ -778,7 +779,7 @@ function buildOnboardingPanelHtml({
             <ul class="ai-onboard-stage-steps">
               <li class="ai-onboard-stage-step is-done"><span class="ai-onboard-stage-step-dot">✓</span><span>Profile saved</span></li>
               <li class="ai-onboard-stage-step is-active"><span class="ai-onboard-stage-step-dot">2</span><span>Loading Sales &amp; Inventory guides</span></li>
-              <li class="ai-onboard-stage-step"><span class="ai-onboard-stage-step-dot">3</span><span>Interactive spotlights ready</span></li>
+              <li class="ai-onboard-stage-step"><span class="ai-onboard-stage-step-dot">3</span><span>First exercise queued in chat</span></li>
             </ul>
           </div>
         </div>`
@@ -833,16 +834,18 @@ function buildOnboardingPanelHtml({
             </div>
             ${empty
               ? `<div class="ai-onboard-preview">
-              <div class="ai-onboard-preview-head"><span class="ai-onboard-preview-kicker">Up first in your workspace</span></div>
-              <div class="ai-onboard-preview-empty">Pick any module above to preview your first hands-on Odoo session.</div>
+              <div class="ai-onboard-preview-head"><span class="ai-onboard-preview-kicker">First suggested exercise in chat</span></div>
+              <div class="ai-onboard-preview-empty">Pick any module above — we will suggest its first guided exercise right in your chat.</div>
             </div>`
               : `<div class="ai-onboard-preview is-active">
               <div class="ai-onboard-preview-head">
-                <span class="ai-onboard-preview-kicker">Up first in your workspace</span>
+                <span class="ai-onboard-preview-kicker">First suggested exercise in chat</span>
                 <span class="ai-onboard-preview-tag">Sales</span>
               </div>
-              <div class="ai-onboard-preview-title">Create a B2B sales quotation from scratch</div>
-              <div class="ai-onboard-preview-meta">6 guided steps · +1 more focus area queued</div>
+              <div class="ai-onboard-preview-body">
+                <div class="ai-onboard-preview-title">Create a B2B sales quotation from scratch</div>
+                <div class="ai-onboard-preview-meta">6 guided steps · +1 more queued in chat</div>
+              </div>
             </div>`}
           </div>
           <div class="ai-onboard-footer">
