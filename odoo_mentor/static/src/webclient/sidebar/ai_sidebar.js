@@ -14,6 +14,7 @@ import {
     buildSkipStepRequest,
     getVisibleSkipResponse,
 } from "../../core/skip_step";
+import { OPEN_TUTOR_HINT_EVENT } from "../../core/hint_hover";
 import {
     extractQuickReplies,
     getQuickReplyVariantClass,
@@ -79,20 +80,22 @@ import {
 } from "../../core/target_hint_overlay";
 import {
     ONBOARDING_ROLES,
-    ONBOARDING_TOPICS,
     ONBOARDING_TOPIC_META,
     ONBOARDING_TRANSITION_TIMING,
+    buildEmptyChatWelcomeSuggestion,
     buildOnboardingPrepStepLabel,
     buildOnboardingTransitionSchedule,
-    buildOnboardingWelcomeSuggestion,
     createEmptyOnboardingForm,
     extractOnboardingFirstName,
     getOnboardingPreviewExercise,
     getOrCreateOnboardingVisitorId,
     isOnboardingFormReady,
     isOnboardingOverlayVisible,
+    isOnlyGenericWelcomeHistory,
     normalizeOnboardingStatusResponse,
+    resolveOnboardingTopicCatalog,
     shouldDeferOnboardingForActiveSession,
+    shouldShowEmptyChatSuggestion,
     toggleOnboardingTopic,
     validateOnboardingForm,
 } from "../../core/onboarding_panel";
@@ -449,6 +452,8 @@ export class AiSidebar extends Component {
             onboardingSubmitting: false,
             onboardingSubmitError: "",
             onboardingForm: createEmptyOnboardingForm(),
+            onboardingProfile: null,
+            onboardingCatalog: ONBOARDING_TOPIC_META,
             onboardingErrors: { email: "", topics: "" },
             onboardingStep: 1,
             onboardingProgress: 0,
@@ -864,6 +869,24 @@ export class AiSidebar extends Component {
 
             window.addEventListener("ai:tutor_hint", this._onTutorHintEvent);
 
+            this._onOpenTutorHintEvent = (e) => {
+                const detail = e?.detail;
+                if (!detail || typeof detail !== "object") return;
+                const text = String(detail.text || this.state.hintMessage || "").trim();
+                if (!text) return;
+                const hintTarget =
+                    extractTargetHint({ target: detail.target }) ||
+                    (detail.target && typeof detail.target === "object" ? detail.target : null) ||
+                    this.state.hintTarget ||
+                    null;
+                if (hintTarget) {
+                    this.state.activeStepTarget = hintTarget;
+                }
+                this._setInlineHint(text, detail.timestamp || this.state.hintTimestamp, hintTarget);
+            };
+
+            window.addEventListener(OPEN_TUTOR_HINT_EVENT, this._onOpenTutorHintEvent);
+
             this._onExerciseChoiceEvent = (e) => {
                 const detail = e?.detail || {};
                 const action = detail.action === "cancel" ? "cancel" : "start";
@@ -956,6 +979,11 @@ export class AiSidebar extends Component {
             if (this._onTutorHintEvent) {
                 window.removeEventListener("ai:tutor_hint", this._onTutorHintEvent);
                 this._onTutorHintEvent = null;
+            }
+
+            if (this._onOpenTutorHintEvent) {
+                window.removeEventListener(OPEN_TUTOR_HINT_EVENT, this._onOpenTutorHintEvent);
+                this._onOpenTutorHintEvent = null;
             }
 
             if (this._onExerciseChoiceEvent) {
@@ -1175,6 +1203,7 @@ export class AiSidebar extends Component {
         this._syncMessageSequenceClasses(items);
 
         items.forEach((itemEl) => {
+            if (itemEl.dataset.aiEmptyChatSuggestion === "true") return;
             const messageHost = this._getMessageHost(itemEl);
             if (!messageHost) return;
 
@@ -1449,11 +1478,11 @@ export class AiSidebar extends Component {
     }
 
     get onboardingTopicOptions() {
-        return ONBOARDING_TOPICS;
+        return (this.state.onboardingCatalog || ONBOARDING_TOPIC_META).map((item) => item.id);
     }
 
     get onboardingTopicCards() {
-        return ONBOARDING_TOPIC_META;
+        return this.state.onboardingCatalog || ONBOARDING_TOPIC_META;
     }
 
     get onboardingRoleOptions() {
@@ -1461,11 +1490,14 @@ export class AiSidebar extends Component {
     }
 
     get onboardingPreviewExercise() {
-        return getOnboardingPreviewExercise(this.state.onboardingForm?.topics);
+        return getOnboardingPreviewExercise(
+            this.state.onboardingForm?.topics,
+            this.onboardingTopicCards
+        );
     }
 
     get onboardingFormReady() {
-        return isOnboardingFormReady(this.state.onboardingForm);
+        return isOnboardingFormReady(this.state.onboardingForm, this.onboardingTopicCards);
     }
 
     get isOnboardingDeferred() {
@@ -1498,7 +1530,8 @@ export class AiSidebar extends Component {
     get onboardingPrepStepLabel() {
         return buildOnboardingPrepStepLabel(
             this.state.onboardingForm?.topics,
-            (text) => this.translate(text)
+            (text) => this.translate(text),
+            this.onboardingTopicCards
         );
     }
 
@@ -2927,6 +2960,7 @@ export class AiSidebar extends Component {
         this._flushPendingHistory?.();
         this._flushPendingTutorMessages?.({ preserveScroll: false });
         if (!this.state.showRecorderPanel && !this.showOnboardingOverlay) {
+            this._ensureEmptyChatSuggestion?.();
             this._scrollToLatestMessageOnOpen?.();
         }
         this._scheduleConversationReadStateSync?.();
@@ -2972,6 +3006,12 @@ export class AiSidebar extends Component {
                 const status = normalizeOnboardingStatusResponse(response);
                 this.state.onboardingChecked = true;
                 this.state.onboardingCanSkip = status.canSkip;
+                this.state.onboardingCatalog = resolveOnboardingTopicCatalog(
+                    status.availableExercises
+                );
+                if (status.profile) {
+                    this.state.onboardingProfile = status.profile;
+                }
                 if (status.needsProfile) {
                     this.state.onboardingActive = true;
                     this.state.onboardingPhase = "form";
@@ -2989,6 +3029,7 @@ export class AiSidebar extends Component {
                     this.state.onboardingPhase = "idle";
                     if (this._isSidebarOpen?.() && !this.state.showRecorderPanel) {
                         requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+                        this._ensureEmptyChatSuggestion({ refresh: true });
                         this._scrollToLatestMessageOnOpen?.();
                         this._focusComposerInput();
                     }
@@ -2998,6 +3039,7 @@ export class AiSidebar extends Component {
                 this.state.onboardingActive = false;
                 this.state.onboardingPhase = "idle";
                 if (this._isSidebarOpen?.() && !this.state.showRecorderPanel) {
+                    this._ensureEmptyChatSuggestion();
                     this._focusComposerInput();
                 }
             } finally {
@@ -3029,7 +3071,8 @@ export class AiSidebar extends Component {
     onOnboardingToggleTopic(topic) {
         this.state.onboardingForm.topics = toggleOnboardingTopic(
             this.state.onboardingForm.topics,
-            topic
+            topic,
+            this.onboardingTopicCards
         );
         if (this.state.onboardingForm.topics.length && this.state.onboardingErrors.topics) {
             this.state.onboardingErrors.topics = "";
@@ -3050,30 +3093,98 @@ export class AiSidebar extends Component {
         card.style.setProperty("--my", `${y}px`);
     }
 
-    _injectOnboardingWelcomeSuggestion(completedForm, attempts = 25) {
-        const suggestion = buildOnboardingWelcomeSuggestion(
-            completedForm,
-            (text) => this.translate(text)
+    _hasRealChatMessages() {
+        const root = this.chatUiRef?.el;
+        if (!root) return false;
+        const segments = root.querySelector(".nlux-chatSegments-container");
+        if (!segments) return false;
+        return Boolean(
+            segments.querySelector(
+                '.nlux-comp-chatItem:not([data-ai-empty-chat-suggestion="true"])'
+            )
         );
-        if (!suggestion) return;
+    }
+
+    _removeEmptyChatSuggestion() {
+        const root = this.chatUiRef?.el;
+        if (!root) return;
+        root.querySelectorAll('[data-ai-empty-chat-suggestion="true"]').forEach((el) => {
+            el.remove();
+        });
+    }
+
+    _clearEmptyChatSuggestionActions() {
+        const root = this.chatUiRef?.el;
+        if (!root) return;
+        root.querySelectorAll('[data-ai-empty-chat-suggestion="true"] .ai-quick-replies').forEach(
+            (container) => {
+                if (container.dataset.status !== "sending") {
+                    container.remove();
+                }
+            }
+        );
+    }
+
+    _ensureEmptyChatSuggestion({ profileOverride = null, refresh = false, attempts = 25 } = {}) {
+        const hasPendingHistoryMessages =
+            Array.isArray(this._pendingHistory?.messages) &&
+            !isOnlyGenericWelcomeHistory(this._pendingHistory.messages);
+        const pendingTutorCount = getTutorPendingQueue().length;
+        const allowed = shouldShowEmptyChatSuggestion({
+            onboardingOverlayVisible: this.showOnboardingOverlay,
+            showRecorderPanel: this.state.showRecorderPanel,
+            processActive: this.state.processActive,
+            hasRealChatMessages: this._hasRealChatMessages(),
+            hasPendingHistoryMessages,
+            hasPendingTutorMessages: pendingTutorCount > 0,
+        });
+        if (!allowed) return false;
+
+        const profile = profileOverride || this.state.onboardingProfile || null;
+        const suggestion = buildEmptyChatWelcomeSuggestion(
+            profile,
+            (text) => this.translate(text),
+            { catalog: this.onboardingTopicCards }
+        );
+        if (!suggestion) return false;
 
         if (!this.state.isChatInitialized && this.chatUiRef?.el) {
             this.createAiChat();
             this.state.isChatInitialized = true;
         }
 
+        const root = this.chatUiRef?.el;
+        const existing = root?.querySelector?.('[data-ai-empty-chat-suggestion="true"]');
+        const signature = JSON.stringify({
+            text: suggestion.text,
+            ids: suggestion.quickReplies.map((r) => r.exerciseCode || r.id),
+        });
+        if (existing) {
+            if (!refresh || existing.dataset.aiSuggestionSignature === signature) {
+                return true;
+            }
+            existing.remove();
+        }
+
         const item = this._injectAssistantToNlux(suggestion.text);
         if (item) {
+            item.dataset.aiEmptyChatSuggestion = "true";
+            item.dataset.aiSuggestionSignature = signature;
             this._attachQuickReplies(item, suggestion.quickReplies);
             requestAnimationFrame(() => this._scrollConversationToBottom?.({ smooth: true }));
-            return;
+            return true;
         }
 
         if (attempts > 1) {
             this._scheduleOnboardingTimer(() => {
-                this._injectOnboardingWelcomeSuggestion(completedForm, attempts - 1);
+                this._ensureEmptyChatSuggestion({
+                    profileOverride,
+                    refresh,
+                    attempts: attempts - 1,
+                });
             }, 60);
         }
+        return false;
     }
 
     _finishOnboardingReveal({ completedForm = null } = {}) {
@@ -3084,11 +3195,21 @@ export class AiSidebar extends Component {
         this.state.onboardingSubmitting = false;
         this.state.onboardingJustCompleted = true;
 
+        if (completedForm) {
+            this.state.onboardingProfile = {
+                email: completedForm.email || "",
+                fullName: completedForm.fullName || completedForm.full_name || "",
+                topics: [...(completedForm.topics || [])],
+            };
+        }
+
         requestAnimationFrame(() => {
             window.dispatchEvent(new Event("resize"));
-            if (completedForm) {
-                this._injectOnboardingWelcomeSuggestion(completedForm);
-            } else {
+            this._ensureEmptyChatSuggestion({
+                profileOverride: completedForm || this.state.onboardingProfile,
+                refresh: true,
+            });
+            if (!completedForm) {
                 this._scrollToLatestMessageOnOpen?.();
             }
             this._focusComposerInput();
@@ -3139,7 +3260,10 @@ export class AiSidebar extends Component {
     async onOnboardingSubmit() {
         if (this.state.onboardingSubmitting) return;
 
-        const { valid, errors, payload } = validateOnboardingForm(this.state.onboardingForm);
+        const { valid, errors, payload } = validateOnboardingForm(
+            this.state.onboardingForm,
+            this.onboardingTopicCards
+        );
         this.state.onboardingErrors = { ...errors };
         if (!valid) {
             return;
@@ -5710,11 +5834,12 @@ export class AiSidebar extends Component {
             return true;
         }
 
-        if (!Array.isArray(messages) || messages.length === 0) {
+        if (isOnlyGenericWelcomeHistory(messages)) {
             this._historyRenderedForSessionId = sessionId;
             this._pendingHistory = null;
             this._resolveHistoryReady?.();
             this._resolveHistoryReady = null;
+            this._ensureEmptyChatSuggestion?.({ refresh: true });
             return true;
         }
 
@@ -5762,6 +5887,8 @@ export class AiSidebar extends Component {
         if (!segments) {
             return false;
         }
+
+        this._removeEmptyChatSuggestion();
 
         const firstExistingNode = segments.firstChild;
         const existingNormalizedTexts = new Set(
@@ -5909,6 +6036,23 @@ export class AiSidebar extends Component {
                 allowWhileActive: allowExercisePromptWhileActive,
             });
             const isWelcomePrompt = this._isWelcomePromptPayload(msg);
+
+            if (
+                isWelcomePrompt &&
+                !exerciseId &&
+                !allowExercisePromptWhileActive &&
+                !this.state.processActive &&
+                !this._hasRealChatMessages()
+            ) {
+                if (
+                    !this.showOnboardingOverlay &&
+                    !this.state.showRecorderPanel &&
+                    this._isSidebarOpen?.()
+                ) {
+                    this._ensureEmptyChatSuggestion({ refresh: true });
+                }
+                return;
+            }
 
             if (exerciseId && isWelcomePrompt) {
                 this._pauseExerciseTimer({ reason: "welcome" });
@@ -6180,6 +6324,7 @@ export class AiSidebar extends Component {
     }
 
     async sendMessage(message) {
+        this._clearEmptyChatSuggestionActions();
         this._expectingAssistant = true;
         let data;
         const currentContext = this.state.currentContext || this.contextService?.getContext?.() || {};
@@ -6260,6 +6405,7 @@ export class AiSidebar extends Component {
         requestAnimationFrame(() => {
             this._flushPendingHistory?.();
             this._flushPendingTutorMessages?.();
+            this._ensureEmptyChatSuggestion?.();
             this._startCopyButtonsObserver?.();
             this._installManualSelectionGuard?.();
             this._setupComposerOverflowTracking();
@@ -7150,6 +7296,7 @@ export class AiSidebar extends Component {
 
     _injectFeedbackBar(chatItemEl) {
         if (!(chatItemEl instanceof Element)) return;
+        if (chatItemEl.dataset.aiEmptyChatSuggestion === "true") return;
         if (!chatItemEl.classList.contains("nlux-comp-chatItem--received")) return;
         if (chatItemEl.querySelector(":scope .ai_feedback_bar")) return;
 

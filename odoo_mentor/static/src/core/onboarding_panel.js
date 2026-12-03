@@ -1,77 +1,230 @@
 /** @odoo-module **/
 
-export const ONBOARDING_TOPIC_META = [
+export const ONBOARDING_APP_DIRECTORY = [
     {
         id: "Sales",
+        module: "sales",
+        aliases: ["sales", "sale", "sale_management"],
         code: "SA",
         iconUrl: "/sale_management/static/description/icon.png",
         subtitle: "Quotes & orders",
-        sampleExercise: "Create a B2B sales quotation from scratch",
-        samplePrompt: "How to create a sales quotation from scratch for a new B2B customer?",
-        sampleSteps: 6,
     },
     {
         id: "CRM",
+        module: "crm",
+        aliases: ["crm"],
         code: "CR",
         iconUrl: "/crm/static/description/icon.png",
         subtitle: "Leads & pipeline",
-        sampleExercise: "Create and qualify a CRM opportunity",
-        samplePrompt: "How to manually create an opportunity in Odoo CRM?",
-        sampleSteps: 5,
     },
     {
         id: "Inventory",
+        module: "inventory",
+        aliases: ["inventory", "stock"],
         code: "IN",
         iconUrl: "/stock/static/description/icon.png",
         subtitle: "Stock & routes",
-        sampleExercise: "Adjust stock with an inventory count",
-        samplePrompt: "How to adjust stock with an inventory count?",
-        sampleSteps: 5,
     },
     {
         id: "Purchase",
+        module: "purchase",
+        aliases: ["purchase"],
         code: "PU",
         iconUrl: "/purchase/static/description/icon.png",
         subtitle: "RFQs & vendors",
-        sampleExercise: "Merge two RFQs into one purchase order",
-        samplePrompt: "How to merge two RFQs into one purchase order?",
-        sampleSteps: 5,
-    },
-    {
-        id: "Accounting",
-        code: "AC",
-        iconUrl: "/account/static/description/icon.png",
-        subtitle: "Invoices & bank",
-        sampleExercise: "Confirm a customer invoice and register payment",
-        samplePrompt: "How to confirm a customer invoice and register payment in Odoo Accounting?",
-        sampleSteps: 4,
     },
     {
         id: "Project",
+        module: "project_management",
+        aliases: ["project_management", "project"],
         code: "PR",
         iconUrl: "/project/static/description/icon.png",
         subtitle: "Tasks & stages",
-        sampleExercise: "Configure task dependencies in Odoo Project",
-        samplePrompt: "How to configure task dependencies in Odoo Project?",
-        sampleSteps: 5,
+    },
+    {
+        id: "Accounting",
+        module: "accounting",
+        aliases: ["accounting", "account", "account_accountant"],
+        code: "AC",
+        iconUrl: "/account/static/description/icon.png",
+        subtitle: "Invoices & bank",
     },
     {
         id: "Manufacturing",
+        module: "manufacturing",
+        aliases: ["manufacturing", "mrp"],
         code: "MF",
         iconUrl: "/mrp/static/description/icon.png",
         subtitle: "BOMs & orders",
-        sampleExercise: "Plan and complete a manufacturing order",
-        samplePrompt: "How to plan and complete a manufacturing order in Odoo Manufacturing?",
-        sampleSteps: 6,
     },
     {
         id: "Team Onboarding",
+        module: "hr",
+        aliases: ["hr", "team_onboarding"],
         code: "TO",
         iconUrl: "/hr/static/description/icon.png",
         subtitle: "Custom flows",
-        sampleExercise: "Record a custom guided walkthrough for your team",
-        samplePrompt: "How can I record a custom guided exercise for my team?",
-        sampleSteps: 4,
+    },
+];
+
+// Verified fallback catalog: strictly matches published exercises in the tutor DB.
+// When the backend supplies live `available_exercises`, `resolveOnboardingTopicCatalog`
+// dynamically builds the catalog from the database instead of this fallback.
+export const ONBOARDING_TOPIC_META = [
+    {
+        id: "Sales",
+        module: "sales",
+        code: "SA",
+        iconUrl: "/sale_management/static/description/icon.png",
+        subtitle: "Quotes & orders",
+        exerciseCode: "ex-sales-create-b2b-sales-quotation",
+        sampleExercise: "Create a B2B sales quotation from scratch",
+        samplePrompt: "How to create a sales quotation from scratch for a new B2B customer?",
+        sampleSteps: 15,
+        exercises: [
+            {
+                code: "ex-sales-create-b2b-sales-quotation",
+                title: "Create a B2B sales quotation from scratch",
+                prompt: "How to create a sales quotation from scratch for a new B2B customer?",
+                steps: 15,
+            },
+            {
+                code: "ex-sales-configure-customer-with-delivery-and-invoice-address",
+                title: "Configure separate delivery & invoice addresses",
+                prompt: "How to configure a customer with separate delivery and invoice addresses?",
+                steps: 15,
+            },
+            {
+                code: "ex-sales-create-quotation-with-line-discounts",
+                title: "Apply percentage discounts on quotation lines",
+                prompt: "How to enable line discounts in Sales settings and apply a percentage discount directly on quotation lines?",
+                steps: 12,
+            },
+        ],
+    },
+    {
+        id: "CRM",
+        module: "crm",
+        code: "CR",
+        iconUrl: "/crm/static/description/icon.png",
+        subtitle: "Leads & pipeline",
+        exerciseCode: "ex-crm-create-opportunity-manual",
+        sampleExercise: "Create and qualify a CRM opportunity",
+        samplePrompt: "How to manually create an opportunity in Odoo CRM?",
+        sampleSteps: 8,
+        exercises: [
+            {
+                code: "ex-crm-create-opportunity-manual",
+                title: "Create and qualify a CRM opportunity",
+                prompt: "How to manually create an opportunity in Odoo CRM?",
+                steps: 8,
+            },
+            {
+                code: "ex-crm-activities-management",
+                title: "Configure and manage activities in Odoo CRM",
+                prompt: "How to configure and manage activities in Odoo CRM?",
+                steps: 21,
+            },
+            {
+                code: "ex-crm-define-pipeline-stages",
+                title: "Define and configure CRM pipeline stages",
+                prompt: "How to define, configure, and validate pipeline stages in Odoo CRM?",
+                steps: 7,
+            },
+        ],
+    },
+    {
+        id: "Inventory",
+        module: "inventory",
+        code: "IN",
+        iconUrl: "/stock/static/description/icon.png",
+        subtitle: "Stock & routes",
+        exerciseCode: "ex-inventory-adjust-stock-with-inventory-count",
+        sampleExercise: "Adjust stock with an inventory count",
+        samplePrompt: "How to adjust stock with an inventory count?",
+        sampleSteps: 8,
+        exercises: [
+            {
+                code: "ex-inventory-adjust-stock-with-inventory-count",
+                title: "Adjust stock with an inventory count",
+                prompt: "How to adjust stock with an inventory count?",
+                steps: 8,
+            },
+            {
+                code: "ex-inventory-configure-replenishment-manufacture",
+                title: "Create a replenishment rule",
+                prompt: "How to create a replenishment rule?",
+                steps: 5,
+            },
+            {
+                code: "ex-inventory-create-storable-product",
+                title: "Create a storable product with price & cost",
+                prompt: "How to create a product configured as inventory-tracked goods, with a sales price and a cost?",
+                steps: 8,
+            },
+        ],
+    },
+    {
+        id: "Purchase",
+        module: "purchase",
+        code: "PU",
+        iconUrl: "/purchase/static/description/icon.png",
+        subtitle: "RFQs & vendors",
+        exerciseCode: "ex-purchase-merge-rfqs",
+        sampleExercise: "Merge two RFQs into one purchase order",
+        samplePrompt: "How to merge two RFQs into one purchase order?",
+        sampleSteps: 18,
+        exercises: [
+            {
+                code: "ex-purchase-merge-rfqs",
+                title: "Merge two RFQs into one purchase order",
+                prompt: "How to merge two RFQs into one purchase order?",
+                steps: 18,
+            },
+            {
+                code: "ex-purchase-configure-product-warnings",
+                title: "Configure purchase warnings on products",
+                prompt: "How to configure purchase warnings on products?",
+                steps: 14,
+            },
+            {
+                code: "ex-purchase-blanket-order",
+                title: "Create a vendor blanket order and RFQ",
+                prompt: "How to create a blanket order with a vendor, set validity dates and product lines, then generate and confirm an RFQ from it?",
+                steps: 15,
+            },
+        ],
+    },
+    {
+        id: "Project",
+        module: "project_management",
+        code: "PR",
+        iconUrl: "/project/static/description/icon.png",
+        subtitle: "Tasks & stages",
+        exerciseCode: "ex-project-configure-task-dependencies",
+        sampleExercise: "Configure task dependencies in Odoo Project",
+        samplePrompt: "How to configure task dependencies in Odoo Project?",
+        sampleSteps: 11,
+        exercises: [
+            {
+                code: "ex-project-configure-task-dependencies",
+                title: "Configure task dependencies in Odoo Project",
+                prompt: "How to configure task dependencies in Odoo Project?",
+                steps: 11,
+            },
+            {
+                code: "project_management-ex-project-view-and-filter-all-tasks-by-01",
+                title: "View and filter tasks by stage & assignee",
+                prompt: "How to view and filter all tasks by stage and assignee in Odoo Project?",
+                steps: 30,
+            },
+            {
+                code: "project_management-ex-project-learn-how-to-invoice-tasks-based-02",
+                title: "Invoice tasks based on completed deliverables",
+                prompt: "How to invoice tasks based on objectives with completed deliverables?",
+                steps: 47,
+            },
+        ],
     },
 ];
 
@@ -90,9 +243,16 @@ export const ONBOARDING_ROLES = [
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VISITOR_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const ONBOARDING_VISITOR_STORAGE_KEY = "odoo_tutor.onboarding_visitor_id";
-const ALLOWED_TOPICS = new Set(ONBOARDING_TOPICS);
-const TOPIC_META_BY_ID = new Map(ONBOARDING_TOPIC_META.map((item) => [item.id, item]));
 const ALLOWED_ROLES = new Set(ONBOARDING_ROLES.map((item) => item.value));
+const APP_BY_ALIAS = new Map();
+for (const app of ONBOARDING_APP_DIRECTORY) {
+    APP_BY_ALIAS.set(app.id.toLowerCase(), app);
+    APP_BY_ALIAS.set(app.module.toLowerCase(), app);
+    for (const alias of app.aliases || []) {
+        APP_BY_ALIAS.set(String(alias).toLowerCase(), app);
+    }
+}
+const STATIC_META_BY_ID = new Map(ONBOARDING_TOPIC_META.map((item) => [item.id, item]));
 
 function generateVisitorToken() {
     try {
@@ -140,6 +300,113 @@ function cleanField(value, maxLength = 160) {
         .slice(0, maxLength);
 }
 
+function normalizePromptFromExercise(raw) {
+    const explicitPrompt = cleanField(raw?.prompt, 240);
+    if (explicitPrompt) return explicitPrompt;
+    const goal = cleanField(raw?.goal || raw?.title, 220);
+    if (!goal) return "";
+    const capitalized = goal.charAt(0).toUpperCase() + goal.slice(1);
+    return capitalized.endsWith("?") ? capitalized : `${capitalized}?`;
+}
+
+function normalizeTitleFromExercise(raw) {
+    const title = cleanField(raw?.title, 120);
+    if (title) return title;
+    const goal = cleanField(raw?.goal, 120).replace(/^how to\s+/i, "");
+    if (!goal) return "";
+    return goal.charAt(0).toUpperCase() + goal.slice(1);
+}
+
+function getEffectiveCatalog(catalog) {
+    return Array.isArray(catalog) && catalog.length ? catalog : ONBOARDING_TOPIC_META;
+}
+
+function getCatalogIndex(catalog) {
+    const effective = getEffectiveCatalog(catalog);
+    const byId = new Map();
+    for (const item of effective) {
+        if (item?.id) byId.set(item.id, item);
+    }
+    return { list: effective, byId };
+}
+
+export function resolveOnboardingTopicCatalog(availableExercises = null) {
+    if (!Array.isArray(availableExercises) || !availableExercises.length) {
+        return ONBOARDING_TOPIC_META;
+    }
+
+    const grouped = new Map();
+    for (const raw of availableExercises) {
+        if (!raw || typeof raw !== "object") continue;
+        const moduleKey = cleanField(raw.module || raw.topic, 80).toLowerCase();
+        const app = APP_BY_ALIAS.get(moduleKey);
+        if (!app) continue;
+
+        const code = cleanField(raw.exercise_code || raw.code || raw.import_exercise_id, 120);
+        const prompt = normalizePromptFromExercise(raw);
+        const title = normalizeTitleFromExercise(raw);
+        if (!title || !prompt) continue;
+
+        const rawSteps = Number(raw.step_count ?? raw.steps);
+        const steps = Number.isFinite(rawSteps) && rawSteps > 0 ? Math.round(rawSteps) : 1;
+
+        if (!grouped.has(app.id)) {
+            grouped.set(app.id, { app, exercises: [], seenCodes: new Set() });
+        }
+        const bucket = grouped.get(app.id);
+        const dedupeKey = code || title.toLowerCase();
+        if (bucket.seenCodes.has(dedupeKey)) continue;
+        bucket.seenCodes.add(dedupeKey);
+
+        // Prefer curated concise title/prompt when the live DB exercise matches a known code.
+        const staticTopic = STATIC_META_BY_ID.get(app.id);
+        const curated = code
+            ? (staticTopic?.exercises || []).find((ex) => ex.code === code)
+            : null;
+
+        bucket.exercises.push({
+            code: code || dedupeKey,
+            title: curated?.title || title,
+            prompt: curated?.prompt || prompt,
+            steps,
+        });
+    }
+
+    const resolved = [];
+    for (const app of ONBOARDING_APP_DIRECTORY) {
+        const bucket = grouped.get(app.id);
+        if (!bucket || !bucket.exercises.length) continue;
+
+        // Keep curated starter exercise first when present in the live DB list.
+        const staticTopic = STATIC_META_BY_ID.get(app.id);
+        const preferredOrder = new Map(
+            (staticTopic?.exercises || []).map((ex, idx) => [ex.code, idx])
+        );
+        bucket.exercises.sort((a, b) => {
+            const rankA = preferredOrder.has(a.code) ? preferredOrder.get(a.code) : 999;
+            const rankB = preferredOrder.has(b.code) ? preferredOrder.get(b.code) : 999;
+            if (rankA !== rankB) return rankA - rankB;
+            return a.steps - b.steps;
+        });
+
+        const primary = bucket.exercises[0];
+        resolved.push({
+            id: app.id,
+            module: app.module,
+            code: app.code,
+            iconUrl: app.iconUrl,
+            subtitle: app.subtitle,
+            exerciseCode: primary.code,
+            sampleExercise: primary.title,
+            samplePrompt: primary.prompt,
+            sampleSteps: primary.steps,
+            exercises: bucket.exercises.slice(0, 5),
+        });
+    }
+
+    return resolved.length ? resolved : ONBOARDING_TOPIC_META;
+}
+
 export function createEmptyOnboardingForm() {
     return {
         email: "",
@@ -151,35 +418,39 @@ export function createEmptyOnboardingForm() {
     };
 }
 
-export function normalizeSelectedTopics(topics) {
+export function normalizeSelectedTopics(topics, catalog = ONBOARDING_TOPIC_META) {
     if (!Array.isArray(topics)) return [];
+    const { byId } = getCatalogIndex(catalog);
     const seen = new Set();
     const cleaned = [];
     for (const raw of topics) {
         const topic = cleanField(raw, 80);
-        if (!topic || !ALLOWED_TOPICS.has(topic) || seen.has(topic)) continue;
+        if (!topic || !byId.has(topic) || seen.has(topic)) continue;
         seen.add(topic);
         cleaned.push(topic);
     }
     return cleaned;
 }
 
-export function toggleOnboardingTopic(topics, topic) {
-    const current = normalizeSelectedTopics(topics);
-    if (!ALLOWED_TOPICS.has(topic)) return current;
+export function toggleOnboardingTopic(topics, topic, catalog = ONBOARDING_TOPIC_META) {
+    const { byId } = getCatalogIndex(catalog);
+    const current = normalizeSelectedTopics(topics, catalog);
+    if (!byId.has(topic)) return current;
     if (current.includes(topic)) {
         return current.filter((item) => item !== topic);
     }
     return [...current, topic];
 }
 
-export function getOnboardingPreviewExercise(topics) {
-    const cleaned = normalizeSelectedTopics(topics);
+export function getOnboardingPreviewExercise(topics, catalog = ONBOARDING_TOPIC_META) {
+    const { byId } = getCatalogIndex(catalog);
+    const cleaned = normalizeSelectedTopics(topics, catalog);
     if (!cleaned.length) return null;
-    const primary = TOPIC_META_BY_ID.get(cleaned[0]);
+    const primary = byId.get(cleaned[0]);
     if (!primary) return null;
     return {
         topic: primary.id,
+        exerciseCode: primary.exerciseCode || primary.exercises?.[0]?.code || "",
         title: primary.sampleExercise,
         prompt: primary.samplePrompt,
         steps: primary.sampleSteps,
@@ -193,47 +464,166 @@ export function extractOnboardingFirstName(fullName) {
     return cleaned.split(" ")[0].slice(0, 40);
 }
 
-export function buildOnboardingWelcomeSuggestion(form, translate = (text) => text) {
+function getTopicExercises(meta) {
+    if (!meta) return [];
+    if (Array.isArray(meta.exercises) && meta.exercises.length) {
+        return meta.exercises;
+    }
+    if (meta.sampleExercise && meta.samplePrompt) {
+        return [
+            {
+                code: meta.exerciseCode || meta.id.toLowerCase(),
+                title: meta.sampleExercise,
+                prompt: meta.samplePrompt,
+                steps: meta.sampleSteps || 1,
+            },
+        ];
+    }
+    return [];
+}
+
+export function buildOnboardingWelcomeSuggestion(
+    form,
+    translate = (text) => text,
+    { catalog = ONBOARDING_TOPIC_META, allowGenericFallback = false, maxSuggestions = 3 } = {}
+) {
     const source = form && typeof form === "object" ? form : {};
-    const topics = normalizeSelectedTopics(source.topics);
-    if (!topics.length) return null;
+    const { list, byId } = getCatalogIndex(catalog);
+    const topics = normalizeSelectedTopics(source.topics, list);
+    if (!topics.length && !allowGenericFallback) return null;
 
     const firstName = extractOnboardingFirstName(source.fullName ?? source.full_name);
-    const topicSummary = formatTopicList(
-        topics.slice(0, 3).map((topic) => translate(topic))
-    );
-
     const greeting = firstName
         ? translate("Welcome, **%s**!").replace("%s", firstName)
         : translate("Your workspace is ready!");
-    const promptLine = translate(
-        "Here is your first suggested guided exercise for **%s** — click below to start right away, or ask me anything in Odoo:"
-    ).replace("%s", topicSummary);
 
-    const quickReplies = topics
-        .slice(0, 3)
-        .map((topic, index) => {
-            const meta = TOPIC_META_BY_ID.get(topic);
-            if (!meta) return null;
-            return {
-                id: `onboarding_${meta.code.toLowerCase()}_${index}`,
-                label: translate(meta.sampleExercise),
-                message: meta.samplePrompt,
-                variant: index === 0 ? "primary" : "secondary",
-            };
-        })
-        .filter(Boolean);
+    const limit = Math.max(1, Math.min(5, Number(maxSuggestions) || 3));
+    const chosenEntries = [];
+    const seenCodes = new Set();
+
+    const pushExercise = (meta, ex) => {
+        if (!meta || !ex || chosenEntries.length >= limit) return;
+        const code = ex.code || ex.title;
+        if (seenCodes.has(code)) return;
+        seenCodes.add(code);
+        chosenEntries.push({ meta, ex });
+    };
+
+    if (topics.length) {
+        // First pass: primary real DB exercise for each selected topic.
+        for (const topic of topics) {
+            const meta = byId.get(topic);
+            const listForTopic = getTopicExercises(meta);
+            if (listForTopic.length) pushExercise(meta, listForTopic[0]);
+        }
+        // Second pass: if user selected fewer topics than `limit` (e.g. 1 topic),
+        // fill remaining slots with additional real DB exercises from those same topics.
+        for (const topic of topics) {
+            if (chosenEntries.length >= limit) break;
+            const meta = byId.get(topic);
+            for (const ex of getTopicExercises(meta).slice(1)) {
+                pushExercise(meta, ex);
+            }
+        }
+    } else {
+        // Zero-message empty chat without onboarding topics: suggest top verified DB starters.
+        for (const meta of list) {
+            if (chosenEntries.length >= limit) break;
+            const listForTopic = getTopicExercises(meta);
+            if (listForTopic.length) pushExercise(meta, listForTopic[0]);
+        }
+    }
+
+    const quickReplies = chosenEntries.map(({ meta, ex }, index) => ({
+        id: `onboarding_${String(meta.code || meta.id).toLowerCase()}_${index}`,
+        exerciseCode: ex.code,
+        label: translate(ex.title),
+        message: ex.prompt,
+        variant: index === 0 ? "primary" : "secondary",
+    }));
 
     if (!quickReplies.length) return null;
+
+    const promptLine = topics.length
+        ? translate(
+              "Here is your first suggested guided exercise for **%s** — click below to start right away, or ask me anything in Odoo:"
+          ).replace("%s", formatTopicList(topics.slice(0, 3).map((topic) => translate(topic))))
+        : translate(
+              "Here are some guided exercises you can try right now — click below to start right away, or ask me anything in Odoo:"
+          );
 
     return {
         text: `${greeting} ${promptLine}`,
         quickReplies,
+        personalized: topics.length > 0,
     };
 }
 
-export function isOnboardingFormReady(form) {
-    return validateOnboardingForm(form).valid;
+export function buildEmptyChatWelcomeSuggestion(
+    profile,
+    translate = (text) => text,
+    { catalog = ONBOARDING_TOPIC_META, maxSuggestions = 3 } = {}
+) {
+    return buildOnboardingWelcomeSuggestion(profile, translate, {
+        catalog,
+        allowGenericFallback: true,
+        maxSuggestions,
+    });
+}
+
+export function isGenericIdleWelcomeText(text) {
+    const normalized = String(text || "")
+        .replace(/[’‘`]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    if (!normalized) return false;
+    return (
+        (normalized.includes("hi, i'm odoo tutor") &&
+            normalized.includes("what would you like to do first?")) ||
+        (normalized.includes("hola, soy odoo tutor") &&
+            normalized.includes("qué te gustaría hacer primero?")) ||
+        normalized ===
+            "welcome back. do you want to continue where you left off or start something new?" ||
+        normalized ===
+            "bienvenido de nuevo. ¿quieres continuar donde lo dejaste o empezar algo nuevo?"
+    );
+}
+
+export function isOnlyGenericWelcomeHistory(messages) {
+    if (!Array.isArray(messages) || messages.length === 0) return true;
+    let sawNonEmpty = false;
+    for (const entry of messages) {
+        if (!entry || typeof entry !== "object") continue;
+        const text = String(entry.text || "").trim();
+        if (!text) continue;
+        sawNonEmpty = true;
+        if (entry.role === "user") return false;
+        if (!isGenericIdleWelcomeText(text)) return false;
+    }
+    return sawNonEmpty || messages.length === 0;
+}
+
+export function shouldShowEmptyChatSuggestion({
+    onboardingOverlayVisible = false,
+    showRecorderPanel = false,
+    processActive = false,
+    hasRealChatMessages = false,
+    hasPendingHistoryMessages = false,
+    hasPendingTutorMessages = false,
+} = {}) {
+    return (
+        !onboardingOverlayVisible &&
+        !showRecorderPanel &&
+        !processActive &&
+        !hasRealChatMessages &&
+        !hasPendingHistoryMessages &&
+        !hasPendingTutorMessages
+    );
+}
+
+export function isOnboardingFormReady(form, catalog = ONBOARDING_TOPIC_META) {
+    return validateOnboardingForm(form, catalog).valid;
 }
 
 export function shouldDeferOnboardingForActiveSession({
@@ -267,7 +657,7 @@ export function isOnboardingOverlayVisible({
     });
 }
 
-export function buildOnboardingPayload(form) {
+export function buildOnboardingPayload(form, catalog = ONBOARDING_TOPIC_META) {
     const source = form && typeof form === "object" ? form : {};
     const email = cleanField(source.email, 254).toLowerCase();
     const fullName = cleanField(source.fullName ?? source.full_name, 160);
@@ -275,7 +665,7 @@ export function buildOnboardingPayload(form) {
     const company = cleanField(source.company, 160);
     const rawRole = cleanField(source.role, 64).toLowerCase();
     const role = ALLOWED_ROLES.has(rawRole) ? rawRole : "";
-    const topics = normalizeSelectedTopics(source.topics);
+    const topics = normalizeSelectedTopics(source.topics, catalog);
 
     const payload = {
         email,
@@ -289,8 +679,8 @@ export function buildOnboardingPayload(form) {
     return payload;
 }
 
-export function validateOnboardingForm(form) {
-    const payload = buildOnboardingPayload(form);
+export function validateOnboardingForm(form, catalog = ONBOARDING_TOPIC_META) {
+    const payload = buildOnboardingPayload(form, catalog);
     const errors = {
         email: "",
         topics: "",
@@ -313,6 +703,21 @@ export function validateOnboardingForm(form) {
     };
 }
 
+function normalizeOnboardingProfile(rawProfile) {
+    if (!rawProfile || typeof rawProfile !== "object") return null;
+    const fullName = cleanField(rawProfile.fullName ?? rawProfile.full_name, 160);
+    const email = cleanField(rawProfile.email, 254).toLowerCase();
+    const topics = Array.isArray(rawProfile.topics)
+        ? rawProfile.topics.map((t) => cleanField(t, 80)).filter(Boolean)
+        : [];
+    if (!fullName && !email && !topics.length) return null;
+    return {
+        email,
+        fullName,
+        topics,
+    };
+}
+
 export function normalizeOnboardingStatusResponse(response) {
     if (!response || typeof response !== "object") {
         return {
@@ -321,6 +726,8 @@ export function normalizeOnboardingStatusResponse(response) {
             canSkip: false,
             autoOpen: false,
             unsupported: true,
+            profile: null,
+            availableExercises: null,
         };
     }
 
@@ -331,6 +738,8 @@ export function normalizeOnboardingStatusResponse(response) {
             canSkip: false,
             autoOpen: false,
             unsupported: true,
+            profile: null,
+            availableExercises: null,
         };
     }
 
@@ -342,6 +751,8 @@ export function normalizeOnboardingStatusResponse(response) {
             autoOpen: false,
             unsupported: false,
             error: String(response.error),
+            profile: null,
+            availableExercises: null,
         };
     }
 
@@ -351,6 +762,10 @@ export function normalizeOnboardingStatusResponse(response) {
         canSkip: response.can_skip === true,
         autoOpen: response.auto_open === true,
         unsupported: false,
+        profile: normalizeOnboardingProfile(response.profile),
+        availableExercises: Array.isArray(response.available_exercises)
+            ? response.available_exercises
+            : null,
     };
 }
 
@@ -397,8 +812,8 @@ export function buildOnboardingTransitionSchedule(timing = ONBOARDING_TRANSITION
     ];
 }
 
-export function buildOnboardingPrepStepLabel(topics, translate = (text) => text) {
-    const cleaned = normalizeSelectedTopics(topics);
+export function buildOnboardingPrepStepLabel(topics, translate = (text) => text, catalog = ONBOARDING_TOPIC_META) {
+    const cleaned = normalizeSelectedTopics(topics, catalog);
     if (!cleaned.length) {
         return translate("Loading guided Odoo exercises");
     }

@@ -38,6 +38,7 @@ def test_onboarding_status_proxy_degrades_gracefully_for_unupgraded_backends():
     assert "response.status_code in (404, 405, 501)" in status_route
     assert '"needs_profile": False' in status_route
     assert '"unsupported": True' in status_route
+    assert '"available_exercises": available_exercises' in status_route
 
 
 def test_onboarding_profile_sanitization_validates_required_and_optional_fields():

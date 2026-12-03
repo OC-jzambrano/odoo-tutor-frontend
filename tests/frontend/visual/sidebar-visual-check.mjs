@@ -237,6 +237,70 @@ function buildFloatingBubbleHtml({ viewportWidth = 1280, viewportHeight = 760 } 
 </html>`;
 }
 
+function buildFloatingHintHoverHtml({ viewportWidth = 1280, viewportHeight = 760 } = {}) {
+  const dragX = Math.max(16, viewportWidth - 116);
+  const dragY = Math.max(240, viewportHeight - 120);
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #f1f5f9;
+  }
+  ${togglerCss}
+</style>
+</head>
+<body>
+  <div
+    class="ai-floating-button has-preview is-hint-hovered is-hint-right-edge"
+    style="transform: translate3d(${dragX}px, ${dragY}px, 0);"
+  >
+    <div class="ai-owl-preview" role="button" tabindex="0">
+      <button type="button" class="ai-owl-preview-close" aria-label="Close preview">×</button>
+      <div class="ai-owl-preview-time">Just now</div>
+      <div class="ai-owl-preview-text">Click <strong>Confirm</strong> to convert this quotation into a Sales Order.</div>
+      <div class="ai-owl-preview-tail"></div>
+    </div>
+
+    <div class="ai-owl-hint-hover" role="button" tabindex="0" aria-label="Open hint in chat">
+      <div class="ai-owl-hint-hover-header">
+        <span class="ai-owl-hint-hover-icon" aria-hidden="true">💡</span>
+        New hint
+      </div>
+      <div class="ai-owl-hint-hover-text">Look at the top-left purple button bar right above the customer field.</div>
+      <div class="ai-owl-hint-hover-cta">
+        Open in chat
+        <span class="ai-owl-hint-hover-arrow" aria-hidden="true">→</span>
+      </div>
+    </div>
+
+    <button class="ai-owl-trigger" type="button" aria-label="Open Odoo Tutor">
+      <span class="ai-owl-trigger-halo"></span>
+      <span class="ai-owl-trigger-shell">
+        <span class="ai-owl-trigger-core">
+          <img src="${avatarDataUrl}" alt="AI Assistant" class="ai-owl-trigger-img" />
+        </span>
+      </span>
+      <span class="ai-owl-trigger-badge">AI</span>
+    </button>
+
+    <button type="button" class="ai-owl-trigger-hint is-active" title="New hint" aria-label="Open hint in chat">
+      💡
+    </button>
+  </div>
+</body>
+</html>`;
+}
+
 function buildFloatingRecordingHtml({ viewportWidth = 320, viewportHeight = 220 } = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -671,6 +735,11 @@ const SCENARIOS = [
     viewport: { width: 1280, height: 760 },
   },
   {
+    name: "floating-bubble-hint-hover",
+    kind: "floating_hint_hover",
+    viewport: { width: 1280, height: 760 },
+  },
+  {
     name: "target-hint-spotlight",
     kind: "spotlight",
     viewport: { width: 820, height: 320 },
@@ -843,8 +912,8 @@ function buildOnboardingPanelHtml({
                 <span class="ai-onboard-preview-tag">Sales</span>
               </div>
               <div class="ai-onboard-preview-body">
-                <div class="ai-onboard-preview-title">Create a B2B sales quotation from scratch</div>
-                <div class="ai-onboard-preview-meta">6 guided steps · +1 more queued in chat</div>
+                <div class="ai-onboard-preview-title">${ONBOARDING_TOPIC_META[0].sampleExercise}</div>
+                <div class="ai-onboard-preview-meta">${ONBOARDING_TOPIC_META[0].sampleSteps} guided steps · +1 more queued in chat</div>
               </div>
             </div>`}
           </div>
@@ -952,6 +1021,11 @@ async function run() {
                 viewportWidth: scenario.viewport.width,
                 viewportHeight: scenario.viewport.height,
               })
+          : scenario.kind === "floating_hint_hover"
+            ? buildFloatingHintHoverHtml({
+                viewportWidth: scenario.viewport.width,
+                viewportHeight: scenario.viewport.height,
+              })
           : scenario.kind === "spotlight"
             ? buildSpotlightHtml()
             : scenario.kind === "recorder"
@@ -1007,6 +1081,38 @@ async function run() {
                 delRect.right <= previewRect.right + 1 &&
                 delRect.bottom <= previewRect.bottom + 1,
               fitsSidebar: previewRect.left >= 0 && previewRect.right <= window.innerWidth + 1,
+            },
+            horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          };
+        });
+      } else if (scenario.kind === "floating_hint_hover") {
+        const clip = await page.evaluate(() => {
+          const preview = document.querySelector(".ai-owl-preview").getBoundingClientRect();
+          const hint = document.querySelector(".ai-owl-hint-hover").getBoundingClientRect();
+          const trigger = document.querySelector(".ai-owl-trigger").getBoundingClientRect();
+          const pad = 18;
+          const x = Math.max(0, Math.floor(Math.min(preview.left, hint.left, trigger.left) - pad));
+          const y = Math.max(0, Math.floor(Math.min(preview.top, hint.top, trigger.top) - pad));
+          const right = Math.min(window.innerWidth, Math.ceil(Math.max(preview.right, hint.right, trigger.right) + pad));
+          const bottom = Math.min(window.innerHeight, Math.ceil(Math.max(preview.bottom, hint.bottom, trigger.bottom) + pad));
+          return { x, y, width: right - x, height: bottom - y };
+        });
+        await page.screenshot({ path: screenshotPath, clip });
+        metrics = await page.evaluate(() => {
+          const previewRect = document.querySelector(".ai-owl-preview").getBoundingClientRect();
+          const hintRect = document.querySelector(".ai-owl-hint-hover").getBoundingClientRect();
+          const bulbRect = document.querySelector(".ai-owl-trigger-hint").getBoundingClientRect();
+          return {
+            quotaBtn: {
+              color: "rgb(255, 255, 255)",
+              backgroundColor: "transparent",
+              whiteSpace: "normal",
+              height: Math.round(bulbRect.height),
+              width: Math.round(bulbRect.width),
+              fitsBubble: hintRect.left >= previewRect.right - 1,
+              fitsSidebar:
+                previewRect.left >= 0 &&
+                hintRect.right <= window.innerWidth + 1,
             },
             horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
           };

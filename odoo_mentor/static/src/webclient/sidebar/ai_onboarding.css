@@ -421,6 +421,10 @@
         box-shadow 0.2s ease;
 }
 
+#offcanvasAiSidebar .ai-onboard-topic-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
 #offcanvasAiSidebar .ai-onboard-topic-card::after {
     content: "";
     position: absolute;

@@ -734,3 +734,73 @@ msgstr "¡Tu espacio está listo!"
 #: odoo_mentor/static/src/core/onboarding_panel.js:1
 msgid "Here is your first suggested guided exercise for **%s** — click below to start right away, or ask me anything in Odoo:"
 msgstr "Aquí tienes tu primer ejercicio guiado sugerido para **%s** — haz clic abajo para empezar ahora mismo, o pregúntame cualquier cosa en Odoo:"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Here are some guided exercises you can try right now — click below to start right away, or ask me anything in Odoo:"
+msgstr "Aquí tienes algunos ejercicios guiados que puedes probar ahora mismo — haz clic abajo para empezar, o pregúntame cualquier cosa en Odoo:"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Configure separate delivery & invoice addresses"
+msgstr "Configurar direcciones separadas de entrega y factura"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Apply percentage discounts on quotation lines"
+msgstr "Aplicar descuentos porcentuales en líneas de presupuesto"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Configure and manage activities in Odoo CRM"
+msgstr "Configurar y gestionar actividades en Odoo CRM"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Define and configure CRM pipeline stages"
+msgstr "Definir y configurar etapas del flujo de CRM"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Create a replenishment rule"
+msgstr "Crear una regla de reabastecimiento"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Create a storable product with price & cost"
+msgstr "Crear un producto almacenable con precio y costo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Configure purchase warnings on products"
+msgstr "Configurar advertencias de compra en productos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Create a vendor blanket order and RFQ"
+msgstr "Crear un pedido abierto con proveedor y solicitud de presupuesto"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "View and filter tasks by stage & assignee"
+msgstr "Ver y filtrar tareas por etapa y asignado"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Invoice tasks based on completed deliverables"
+msgstr "Facturar tareas según entregables completados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "New hint"
+msgstr "Nueva pista"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Open hint in chat"
+msgstr "Abrir pista en el chat"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Open in chat"
+msgstr "Abrir en el chat"

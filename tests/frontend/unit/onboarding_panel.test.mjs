@@ -5,6 +5,7 @@ import {
     ONBOARDING_TOPICS,
     ONBOARDING_TOPIC_META,
     ONBOARDING_TRANSITION_TIMING,
+    buildEmptyChatWelcomeSuggestion,
     buildOnboardingPayload,
     buildOnboardingPrepStepLabel,
     buildOnboardingTransitionSchedule,
@@ -14,16 +15,80 @@ import {
     formatTopicList,
     getOnboardingPreviewExercise,
     getOrCreateOnboardingVisitorId,
+    isGenericIdleWelcomeText,
     isOnboardingFormReady,
     isOnboardingOverlayVisible,
+    isOnlyGenericWelcomeHistory,
     normalizeOnboardingStatusResponse,
+    resolveOnboardingTopicCatalog,
     shouldDeferOnboardingForActiveSession,
+    shouldShowEmptyChatSuggestion,
     toggleOnboardingTopic,
     validateOnboardingForm,
 } from "../../../odoo_mentor/static/src/core/onboarding_panel.js";
 
 describe("onboarding_panel", () => {
-    it("allows implicit optional fields and requires email + at least one topic", () => {
+    it("exposes only verified DB-backed topics and exercises in the static fallback catalog", () => {
+        expect(ONBOARDING_TOPICS).toEqual([
+            "Sales",
+            "CRM",
+            "Inventory",
+            "Purchase",
+            "Project",
+        ]);
+        expect(ONBOARDING_TOPICS).not.toContain("Accounting");
+        expect(ONBOARDING_TOPICS).not.toContain("Manufacturing");
+        expect(ONBOARDING_TOPICS).not.toContain("Team Onboarding");
+
+        for (const topic of ONBOARDING_TOPIC_META) {
+            expect(topic.module).toBeTruthy();
+            expect(topic.exerciseCode).toBeTruthy();
+            expect(topic.sampleSteps).toBeGreaterThan(0);
+            expect(Array.isArray(topic.exercises)).toBe(true);
+            expect(topic.exercises.length).toBeGreaterThanOrEqual(2);
+            for (const ex of topic.exercises) {
+                expect(ex.code).toBeTruthy();
+                expect(ex.title).toBeTruthy();
+                expect(ex.prompt).toBeTruthy();
+                expect(ex.steps).toBeGreaterThan(0);
+            }
+        }
+    });
+
+    it("dynamically resolves topics and exercises from live backend DB catalog", () => {
+        const dynamicCatalog = resolveOnboardingTopicCatalog([
+            {
+                exercise_code: "ex-accounting-customer-invoice",
+                module: "account",
+                title: "Confirm a customer invoice",
+                prompt: "How to confirm a customer invoice in Odoo Accounting?",
+                step_count: 9,
+            },
+            {
+                exercise_code: "ex-sales-create-b2b-sales-quotation",
+                module: "sales",
+                goal: "how to create a sales quotation from scratch for a new customer",
+                step_count: 15,
+            },
+        ]);
+
+        expect(dynamicCatalog.map((item) => item.id)).toEqual(["Sales", "Accounting"]);
+        expect(dynamicCatalog[0]).toMatchObject({
+            id: "Sales",
+            exerciseCode: "ex-sales-create-b2b-sales-quotation",
+            sampleExercise: "Create a B2B sales quotation from scratch",
+            sampleSteps: 15,
+        });
+        expect(dynamicCatalog[1]).toMatchObject({
+            id: "Accounting",
+            iconUrl: "/account/static/description/icon.png",
+            exerciseCode: "ex-accounting-customer-invoice",
+            sampleExercise: "Confirm a customer invoice",
+            sampleSteps: 9,
+        });
+    });
+
+    it("allows implicit optional fields and requires email + at least one DB-backed topic", () => {
         const empty = createEmptyOnboardingForm();
         const invalid = validateOnboardingForm(empty);
         expect(invalid.valid).toBe(false);
@@ -52,14 +117,14 @@ describe("onboarding_panel", () => {
         expect(res.errors.topics).toBe("");
     });
 
-    it("includes filled optional fields and filters unknown topics or roles", () => {
+    it("includes filled optional fields and filters unknown or unbacked topics/roles", () => {
         const payload = buildOnboardingPayload({
             email: "alex@acme.io",
             fullName: "  Alex   Rivera ",
             phone: " +34 600 000 000 ",
             company: " Acme Corp ",
             role: "sales",
-            topics: ["Sales", "UnknownModule", "Inventory", "Sales"],
+            topics: ["Sales", "Accounting", "UnknownModule", "Inventory", "Sales"],
         });
         expect(payload).toEqual({
             email: "alex@acme.io",
@@ -78,7 +143,7 @@ describe("onboarding_panel", () => {
         expect(unknownRolePayload.role).toBeUndefined();
     });
 
-    it("toggles valid topics cleanly and ignores unknown topics", () => {
+    it("toggles valid DB-backed topics cleanly and ignores unknown topics", () => {
         let topics = toggleOnboardingTopic([], "Sales");
         expect(topics).toEqual(["Sales"]);
         topics = toggleOnboardingTopic(topics, "Inventory");
@@ -87,16 +152,18 @@ describe("onboarding_panel", () => {
         expect(topics).toEqual(["Inventory"]);
         topics = toggleOnboardingTopic(topics, "InvalidTopic");
         expect(topics).toEqual(["Inventory"]);
-        expect(ONBOARDING_TOPICS).toContain("Team Onboarding");
+        expect(ONBOARDING_TOPICS).toContain("Project");
     });
 
-    it("gracefully degrades status normalization when backend onboarding is unsupported", () => {
+    it("gracefully degrades status normalization and preserves profile and available exercises", () => {
         expect(normalizeOnboardingStatusResponse(null)).toEqual({
             checked: true,
             needsProfile: false,
             canSkip: false,
             autoOpen: false,
             unsupported: true,
+            profile: null,
+            availableExercises: null,
         });
         expect(normalizeOnboardingStatusResponse({ status: 404 })).toEqual({
             checked: true,
@@ -104,6 +171,8 @@ describe("onboarding_panel", () => {
             canSkip: false,
             autoOpen: false,
             unsupported: true,
+            profile: null,
+            availableExercises: null,
         });
         expect(normalizeOnboardingStatusResponse({ unsupported: true })).toEqual({
             checked: true,
@@ -111,20 +180,34 @@ describe("onboarding_panel", () => {
             canSkip: false,
             autoOpen: false,
             unsupported: true,
+            profile: null,
+            availableExercises: null,
         });
         expect(
             normalizeOnboardingStatusResponse({
                 ok: true,
-                needs_profile: true,
+                needs_profile: false,
                 can_skip: false,
-                auto_open: true,
+                auto_open: false,
+                profile: {
+                    full_name: "Juan",
+                    email: "juan@example.com",
+                    topics: ["Sales", "Accounting"],
+                },
+                available_exercises: [{ exercise_code: "ex-1", module: "sales" }],
             })
         ).toEqual({
             checked: true,
-            needsProfile: true,
+            needsProfile: false,
             canSkip: false,
-            autoOpen: true,
+            autoOpen: false,
             unsupported: false,
+            profile: {
+                fullName: "Juan",
+                email: "juan@example.com",
+                topics: ["Sales", "Accounting"],
+            },
+            availableExercises: [{ exercise_code: "ex-1", module: "sales" }],
         });
     });
 
@@ -191,44 +274,119 @@ describe("onboarding_panel", () => {
         expect(buildOnboardingPrepStepLabel([])).toBe("Loading guided Odoo exercises");
     });
 
-    it("builds live exercise preview and extracts first name for transition greeting", () => {
+    it("builds live exercise preview with real DB step counts and extracts first name", () => {
         expect(getOnboardingPreviewExercise([])).toBeNull();
         expect(getOnboardingPreviewExercise(["Sales", "Inventory", "CRM"])).toEqual({
             topic: "Sales",
+            exerciseCode: "ex-sales-create-b2b-sales-quotation",
             title: "Create a B2B sales quotation from scratch",
             prompt: "How to create a sales quotation from scratch for a new B2B customer?",
-            steps: 6,
+            steps: 15,
             extraCount: 2,
         });
         expect(extractOnboardingFirstName("  Alex   Rivera ")).toBe("Alex");
         expect(extractOnboardingFirstName("")).toBe("");
     });
 
-    it("builds real post-onboarding welcome message and clickable exercise quick replies", () => {
+    it("builds DB-backed post-onboarding and zero-message chat recommendations", () => {
         expect(buildOnboardingWelcomeSuggestion({ topics: [] })).toBeNull();
         expect(isOnboardingFormReady({ email: "", topics: ["Sales"] })).toBe(false);
         expect(isOnboardingFormReady({ email: "alex@acme.io", topics: ["Sales"] })).toBe(true);
 
-        const suggestion = buildOnboardingWelcomeSuggestion({
+        // Two DB-backed topics: primary exercise from each + 3rd real exercise from first topic
+        const twoTopicSuggestion = buildOnboardingWelcomeSuggestion({
             fullName: "Alex Rivera",
             topics: ["Sales", "Inventory"],
         });
-        expect(suggestion.text).toContain("Welcome, **Alex**!");
-        expect(suggestion.text).toContain("**Sales & Inventory**");
-        expect(suggestion.quickReplies).toEqual([
+        expect(twoTopicSuggestion.text).toContain("Welcome, **Alex**!");
+        expect(twoTopicSuggestion.text).toContain("**Sales & Inventory**");
+        expect(twoTopicSuggestion.quickReplies).toEqual([
             {
                 id: "onboarding_sa_0",
+                exerciseCode: "ex-sales-create-b2b-sales-quotation",
                 label: "Create a B2B sales quotation from scratch",
                 message: "How to create a sales quotation from scratch for a new B2B customer?",
                 variant: "primary",
             },
             {
                 id: "onboarding_in_1",
+                exerciseCode: "ex-inventory-adjust-stock-with-inventory-count",
                 label: "Adjust stock with an inventory count",
                 message: "How to adjust stock with an inventory count?",
                 variant: "secondary",
             },
+            {
+                id: "onboarding_sa_2",
+                exerciseCode: "ex-sales-configure-customer-with-delivery-and-invoice-address",
+                label: "Configure separate delivery & invoice addresses",
+                message: "How to configure a customer with separate delivery and invoice addresses?",
+                variant: "secondary",
+            },
         ]);
+
+        // Legacy profile containing an unbacked topic ("Accounting") never suggests non-DB exercises
+        const legacyProfileSuggestion = buildEmptyChatWelcomeSuggestion({
+            full_name: "Juan",
+            topics: ["Sales", "Accounting"],
+        });
+        expect(legacyProfileSuggestion.text).toContain("Welcome, **Juan**!");
+        expect(legacyProfileSuggestion.text).toContain("**Sales**");
+        expect(legacyProfileSuggestion.text).not.toContain("Accounting");
+        expect(legacyProfileSuggestion.quickReplies).toHaveLength(3);
+        expect(
+            legacyProfileSuggestion.quickReplies.every((r) => r.exerciseCode.startsWith("ex-sales-"))
+        ).toBe(true);
+
+        // Zero-message empty chat with no profile still suggests real verified DB starters
+        const genericEmptySuggestion = buildEmptyChatWelcomeSuggestion(null);
+        expect(genericEmptySuggestion.text).toContain("Your workspace is ready!");
+        expect(genericEmptySuggestion.personalized).toBe(false);
+        expect(genericEmptySuggestion.quickReplies.map((r) => r.exerciseCode)).toEqual([
+            "ex-sales-create-b2b-sales-quotation",
+            "ex-crm-create-opportunity-manual",
+            "ex-inventory-adjust-stock-with-inventory-count",
+        ]);
+    });
+
+    it("gates zero-message empty-chat suggestions strictly on empty, unobstructed chat state", () => {
+        expect(shouldShowEmptyChatSuggestion()).toBe(true);
+        expect(shouldShowEmptyChatSuggestion({ onboardingOverlayVisible: true })).toBe(false);
+        expect(shouldShowEmptyChatSuggestion({ showRecorderPanel: true })).toBe(false);
+        expect(shouldShowEmptyChatSuggestion({ processActive: true })).toBe(false);
+        expect(shouldShowEmptyChatSuggestion({ hasRealChatMessages: true })).toBe(false);
+        expect(shouldShowEmptyChatSuggestion({ hasPendingHistoryMessages: true })).toBe(false);
+        expect(shouldShowEmptyChatSuggestion({ hasPendingTutorMessages: true })).toBe(false);
+    });
+
+    it("detects generic 0-user-message welcome history without suppressing real conversations", () => {
+        const genericEn =
+            "Hi, I’m Odoo Tutor.\nI can help you with:\n\n• Practice exercises\n• Answer questions\n• Track your progress\n\nWhat would you like to do first?";
+        const genericEs =
+            "Hola, soy Odoo Tutor.\nPuedo ayudarte con:\n• Ejercicios prácticos\n• Responder preguntas\n• Seguir tu progreso\n\n¿Qué te gustaría hacer primero?";
+        const welcomeBack =
+            "Welcome back. Do you want to continue where you left off or start something new?";
+
+        expect(isGenericIdleWelcomeText(genericEn)).toBe(true);
+        expect(isGenericIdleWelcomeText(genericEs)).toBe(true);
+        expect(isGenericIdleWelcomeText(welcomeBack)).toBe(true);
+        expect(
+            isGenericIdleWelcomeText("Do you want to continue the exercise? Yes / Later / Cancel")
+        ).toBe(false);
+
+        expect(isOnlyGenericWelcomeHistory([])).toBe(true);
+        expect(isOnlyGenericWelcomeHistory([{ role: "assistant", text: genericEn }])).toBe(true);
+        expect(isOnlyGenericWelcomeHistory([{ role: "assistant", text: genericEs }])).toBe(true);
+        expect(
+            isOnlyGenericWelcomeHistory([
+                { role: "assistant", text: genericEn },
+                { role: "user", text: "How do I create a sales quotation?" },
+            ])
+        ).toBe(false);
+        expect(
+            isOnlyGenericWelcomeHistory([
+                { role: "assistant", text: "Step 1: Open the Sales app." },
+            ])
+        ).toBe(false);
     });
 
     it("keeps onboarding transition beats comfortably paced and synchronized with CSS durations", () => {

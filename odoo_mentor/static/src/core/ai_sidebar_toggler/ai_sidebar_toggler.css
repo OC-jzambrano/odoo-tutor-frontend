@@ -250,22 +250,162 @@
 
 .ai-owl-trigger-hint {
     position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 22px;
-    height: 22px;
+    top: -5px;
+    right: 2px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: linear-gradient(135deg, #ffc94d 0%, #ff9f1c 100%);
+    background: linear-gradient(135deg, #ffd15c 0%, #ff9f1c 100%);
     color: #fff;
-    font-size: 12px;
+    font-size: 13px;
     border: 2px solid #fff;
     box-shadow: 0 6px 14px rgba(255, 159, 28, 0.45);
-    pointer-events: none;
-    z-index: 2;
-    animation: tutorInlineHintBadgeIn 0.22s ease-out;
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 4;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+    animation: tutorInlineHintBadgeIn 0.24s ease-out, tutorHintBulbPulse 2.4s ease-in-out 0.3s infinite;
+}
+
+.ai-owl-trigger-hint:hover,
+.ai-owl-trigger-hint.is-active {
+    transform: scale(1.14) translateY(-1px);
+    box-shadow: 0 10px 22px rgba(255, 159, 28, 0.58);
+    filter: brightness(1.04);
+}
+
+.ai-owl-trigger-hint:focus-visible {
+    outline: 3px solid rgba(245, 158, 11, 0.45);
+    outline-offset: 2px;
+}
+
+@keyframes tutorHintBulbPulse {
+    0%,
+    100% {
+        box-shadow:
+            0 6px 14px rgba(255, 159, 28, 0.45),
+            0 0 0 0 rgba(255, 180, 44, 0.45);
+    }
+    60% {
+        box-shadow:
+            0 6px 14px rgba(255, 159, 28, 0.45),
+            0 0 0 8px rgba(255, 180, 44, 0);
+    }
+}
+
+/* Lightbulb hint hover card — opens to the right of the main preview bubble. */
+.ai-owl-hint-hover {
+    position: absolute !important;
+    left: calc(100% + 12px) !important;
+    right: auto !important;
+    bottom: calc(100% + 12px) !important;
+    width: 224px !important;
+    max-width: min(224px, calc(100vw - 28px)) !important;
+    padding: 12px 14px !important;
+    border-radius: 20px !important;
+    background:
+        linear-gradient(180deg, rgba(255, 253, 245, 0.98) 0%, rgba(255, 247, 226, 0.98) 100%) !important;
+    border: 1px solid rgba(245, 158, 11, 0.44) !important;
+    box-shadow:
+        0 16px 36px rgba(217, 119, 6, 0.2),
+        0 4px 12px rgba(17, 24, 39, 0.08) !important;
+    color: #451a03 !important;
+    pointer-events: auto !important;
+    cursor: pointer !important;
+    backdrop-filter: blur(14px);
+    z-index: 4 !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    animation: tutorHintCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ai-floating-button.is-hint-right-edge .ai-owl-hint-hover {
+    left: auto !important;
+    right: 2px !important;
+}
+
+.ai-owl-hint-hover:hover {
+    transform: translateY(-2px);
+    border-color: rgba(217, 119, 6, 0.62) !important;
+    box-shadow:
+        0 20px 42px rgba(217, 119, 6, 0.26),
+        0 6px 16px rgba(17, 24, 39, 0.1) !important;
+}
+
+.ai-owl-hint-hover:focus-visible {
+    outline: 3px solid rgba(245, 158, 11, 0.45);
+    outline-offset: 2px;
+}
+
+.ai-owl-hint-hover-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #b45309;
+}
+
+.ai-owl-hint-hover-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #ffd15c 0%, #ff9f1c 100%);
+    color: #fff;
+    font-size: 10px;
+    flex-shrink: 0;
+}
+
+.ai-owl-hint-hover-text {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+    font-weight: 500 !important;
+    color: #451a03 !important;
+    margin-bottom: 8px;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.ai-owl-hint-hover-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--tutor-float-accent-strong);
+}
+
+.ai-owl-hint-hover-arrow {
+    display: inline-block;
+    transition: transform 0.18s ease;
+}
+
+.ai-owl-hint-hover:hover .ai-owl-hint-hover-arrow {
+    transform: translateX(3px);
+}
+
+@keyframes tutorHintCardIn {
+    0% {
+        opacity: 0;
+        transform: translate3d(8px, 6px, 0) scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
 }
 
 /* Match the floating skip button to the in-chat control. */
@@ -368,7 +508,12 @@
     pointer-events: auto !important;
     cursor: pointer !important;
     backdrop-filter: blur(14px);
-    animation: tutorPreviewIn 0.28s cubic-bezier(0.21, 1, 0.25, 1) both;
+    transition: translate 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    animation: tutorPreviewIn 0.28s cubic-bezier(0.21, 1, 0.25, 1);
+}
+
+.ai-floating-button.is-hint-hovered.is-hint-right-edge.has-preview .ai-owl-preview {
+    translate: -236px 0;
 }
 
 .ai-owl-preview:hover {
@@ -891,5 +1036,26 @@ body.ai-widget-dragging * {
 
     .ai-owl-quota-plan-btn {
         width: 100%;
+    }
+
+    .ai-floating-button.is-hint-hovered.is-hint-right-edge.has-preview .ai-owl-preview {
+        translate: 0 0;
+    }
+
+    .ai-owl-hint-hover {
+        left: auto !important;
+        right: 2px !important;
+        width: min(260px, calc(100vw - 24px)) !important;
+        max-width: min(260px, calc(100vw - 24px)) !important;
+        z-index: 6 !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ai-owl-trigger-hint,
+    .ai-owl-hint-hover,
+    .ai-owl-preview {
+        animation: none !important;
+        transition: none !important;
     }
 }

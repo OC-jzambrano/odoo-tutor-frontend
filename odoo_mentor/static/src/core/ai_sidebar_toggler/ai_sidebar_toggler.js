@@ -11,6 +11,11 @@ import { normalizePersistentRecordId } from "../record_id";
 import { buildCopySegments } from "../copy_targets";
 import { formatPreviewSegments } from "../format_markdown";
 import { openTutorPlans, openTutorSettings, TUTOR_PLANS_URL } from "../settings_navigation";
+import {
+    OPEN_TUTOR_HINT_EVENT,
+    extractTutorHintPayload,
+    resolveHintCardPlacement,
+} from "../hint_hover";
 // Helpers
 const TUTOR_PUSH_TYPES = new Set([
     "tutor_push",
@@ -31,7 +36,8 @@ const DRY_RUN_STATE_KEY = "__AI_TUTOR_DRY_RUN_STATE__";
 const DRY_RUN_UPDATE_EVENT = "ai:dry_run_update";
 const DRY_RUN_ACTION_EVENT = "ai:dry_run_action";
 const OWL_NAVIGATION_VISIBILITY_GRACE_MS = 1800;
-const HINT_BADGE_AUTO_HIDE_MS = 15000;
+const HINT_BADGE_AUTO_HIDE_MS = 30000;
+const HINT_HOVER_CLOSE_DELAY_MS = 160;
 
 function makeRef() {
     const ref = signal(null);
@@ -455,6 +461,9 @@ class AiFloatingButton extends Component {
             exerciseCtaId: null,
             exerciseCtaStatus: "",
             hintBadgeVisible: false,
+            hintHoverOpen: false,
+            hintPreviewText: "",
+            hintPayload: null,
             optionalStepVisible: false,
             optionalStepLoading: false,
             optionalStepExerciseId: null,
@@ -688,19 +697,81 @@ class AiFloatingButton extends Component {
             }
         };
 
-        this._hideHintBadge = () => {
-            this._clearHintBadgeAutoHideTimer();
-            this.state.hintBadgeVisible = false;
+        this._clearHintHoverCloseTimer = () => {
+            if (this._hintHoverCloseTimer) {
+                clearTimeout(this._hintHoverCloseTimer);
+                this._hintHoverCloseTimer = null;
+            }
         };
 
-        this._showHintBadge = () => {
-            if (this.state.optionalStepVisible) return;
-            this.state.hintBadgeVisible = true;
+        this._scheduleHintBadgeAutoHide = () => {
             this._clearHintBadgeAutoHideTimer();
             this._hintBadgeAutoHideTimer = setTimeout(() => {
                 this._hintBadgeAutoHideTimer = null;
-                this.state.hintBadgeVisible = false;
+                if (!this.state.hintHoverOpen) {
+                    this.state.hintBadgeVisible = false;
+                    this.state.hintHoverOpen = false;
+                }
             }, HINT_BADGE_AUTO_HIDE_MS);
+        };
+
+        this._hideHintBadge = () => {
+            this._clearHintBadgeAutoHideTimer();
+            this._clearHintHoverCloseTimer();
+            this.state.hintBadgeVisible = false;
+            this.state.hintHoverOpen = false;
+        };
+
+        this._showHintBadge = (payload = null) => {
+            if (this.state.optionalStepVisible) return;
+            if (payload) {
+                this.state.hintPayload = payload;
+                this.state.hintPreviewText = payload.text || "";
+            }
+            this.state.hintBadgeVisible = true;
+            this._scheduleHintBadgeAutoHide();
+        };
+
+        this.onHintBadgeEnter = () => {
+            if (!this.state.hintBadgeVisible || this.state.dragging || this.state.chatOpen) return;
+            this._clearHintHoverCloseTimer();
+            this._clearHintBadgeAutoHideTimer();
+            this.state.hintHoverOpen = true;
+        };
+
+        this.onHintBadgeLeave = () => {
+            this._clearHintHoverCloseTimer();
+            this._hintHoverCloseTimer = setTimeout(() => {
+                this._hintHoverCloseTimer = null;
+                this.state.hintHoverOpen = false;
+                if (this.state.hintBadgeVisible) {
+                    this._scheduleHintBadgeAutoHide();
+                }
+            }, HINT_HOVER_CLOSE_DELAY_MS);
+        };
+
+        this.onOpenHintInChat = () => {
+            const payload = this.state.hintPayload;
+            this._hideHintBadge();
+            this.toggleChat();
+            if (payload) {
+                window.dispatchEvent(new CustomEvent(OPEN_TUTOR_HINT_EVENT, {
+                    detail: payload,
+                }));
+            }
+        };
+
+        this.onHintCardKeydown = (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.onOpenHintInChat();
+            } else if (ev.key === "Escape") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._clearHintHoverCloseTimer();
+                this.state.hintHoverOpen = false;
+            }
         };
 
         this._onTutorHintForBadge = (ev) => {
@@ -712,7 +783,8 @@ class AiFloatingButton extends Component {
             const isChatOpen = this.state.chatOpen || !!offcanvasEl?.classList?.contains("show");
             if (isChatOpen) return;
 
-            this._showHintBadge();
+            const payload = extractTutorHintPayload(msg);
+            this._showHintBadge(payload);
         };
 
         this._onTutorHintEventForBadge = (e) => {
@@ -1492,6 +1564,8 @@ class AiFloatingButton extends Component {
         };
 
         this._suppressNextClick = false;
+        this._clearHintHoverCloseTimer?.();
+        this.state.hintHoverOpen = false;
         this.state.dragging = true;
         document.body.classList.add("ai-widget-dragging");
 
@@ -1843,6 +1917,28 @@ class AiFloatingButton extends Component {
                 !this._previewDismissed &&
                 this.isPreviewFresh
             )
+        );
+    }
+
+    get hintBadgeShown() {
+        return !!(
+            !this.state.optionalStepVisible &&
+            this.state.hintBadgeVisible &&
+            !this.state.chatOpen &&
+            !this.state.dragging
+        );
+    }
+
+    get hintHoverCardVisible() {
+        return !!(this.hintBadgeShown && this.state.hintHoverOpen);
+    }
+
+    get isHintNearRightEdge() {
+        return (
+            resolveHintCardPlacement({
+                dragX: this.state.dragX,
+                viewportWidth: window.innerWidth,
+            }) === "shift-left"
         );
     }
 
@@ -2274,6 +2370,7 @@ class AiFloatingButton extends Component {
         }
 
         this._clearHintBadgeAutoHideTimer?.();
+        this._clearHintHoverCloseTimer?.();
 
         if (this._bindOffcanvasEvents) {
             this._bindOffcanvasEvents = null;

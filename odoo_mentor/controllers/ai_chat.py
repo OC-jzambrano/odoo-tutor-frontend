@@ -879,12 +879,16 @@ class AiChatController(http.Controller):
             body = response.json() if response.content else {}
             if not isinstance(body, dict):
                 body = {}
+            available_exercises = body.get("available_exercises")
+            if not isinstance(available_exercises, list):
+                available_exercises = None
             return {
                 "ok": True,
                 "needs_profile": bool(body.get("needs_profile", False)),
                 "can_skip": bool(body.get("can_skip", False)),
                 "auto_open": bool(body.get("auto_open", False)),
                 "profile": body.get("profile") if isinstance(body.get("profile"), dict) else None,
+                "available_exercises": available_exercises,
             }
         except (requests.RequestException, ValueError, TypeError):
             return {"error": "Onboarding service is unavailable", "status": 503}

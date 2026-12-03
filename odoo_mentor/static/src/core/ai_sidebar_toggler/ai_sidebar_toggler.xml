@@ -15,6 +15,8 @@
                     'has-exercise-cta': this.launcherExerciseCtaVisible,
                     'has-attention': this.launcherHasAttention,
                     'is-fresh': this.isPreviewFresh,
+                    'is-hint-hovered': this.hintHoverCardVisible,
+                    'is-hint-right-edge': this.isHintNearRightEdge,
                 }"
                 t-att-style="
                     'transform: translate3d(' + this.state.dragX + 'px, ' + this.state.dragY + 'px, 0);' +
@@ -331,6 +333,34 @@
                     </div>
                 </t>
 
+                <t t-if="this.hintHoverCardVisible">
+                    <div
+                        class="ai-owl-hint-hover"
+                        role="button"
+                        tabindex="0"
+                        data-ai-tutor-ignore-event="true"
+                        t-att-aria-label="this.translate('Open hint in chat')"
+                        t-on-mouseenter="this.onHintBadgeEnter"
+                        t-on-mouseleave="this.onHintBadgeLeave"
+                        t-on-mousedown.stop.prevent="this.noop"
+                        t-on-touchstart.stop.prevent="this.noop"
+                        t-on-click.stop.prevent="this.onOpenHintInChat"
+                        t-on-keydown="this.onHintCardKeydown"
+                    >
+                        <div class="ai-owl-hint-hover-header">
+                            <span class="ai-owl-hint-hover-icon" aria-hidden="true">
+                                <i class="oi" data-icon="lightbulb"/>
+                            </span>
+                            <t t-out="this.translate('New hint')"/>
+                        </div>
+                        <div t-if="this.state.hintPreviewText" class="ai-owl-hint-hover-text" t-out="this.state.hintPreviewText"/>
+                        <div class="ai-owl-hint-hover-cta">
+                            <t t-out="this.translate('Open in chat')"/>
+                            <span class="ai-owl-hint-hover-arrow" aria-hidden="true">→</span>
+                        </div>
+                    </div>
+                </t>
+
                 <button
                     class="ai-owl-trigger"
                     type="button"
@@ -365,9 +395,23 @@
                         </span>
                         <t t-else="">AI</t>
                     </span>
-                    <span t-if="!this.state.optionalStepVisible and this.state.hintBadgeVisible" class="ai-owl-trigger-hint" title="Nueva pista">
-                        <i class="oi" data-icon="lightbulb"/>
-                    </span>
+                </button>
+                <button
+                    t-if="this.hintBadgeShown"
+                    type="button"
+                    class="ai-owl-trigger-hint"
+                    t-att-class="{ 'is-active': this.hintHoverCardVisible }"
+                    t-att-title="this.translate('New hint')"
+                    t-att-aria-label="this.translate('Open hint in chat')"
+                    t-on-mouseenter="this.onHintBadgeEnter"
+                    t-on-mouseleave="this.onHintBadgeLeave"
+                    t-on-focus="this.onHintBadgeEnter"
+                    t-on-blur="this.onHintBadgeLeave"
+                    t-on-mousedown.stop.prevent="this.noop"
+                    t-on-touchstart.stop.prevent="this.noop"
+                    t-on-click.stop.prevent="this.onOpenHintInChat"
+                >
+                    <i class="oi" data-icon="lightbulb"/>
                 </button>
                 <button
                     t-if="this.state.optionalStepVisible"
