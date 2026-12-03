@@ -1,6 +1,6 @@
 {
     "name": "Odoo Tutor",
-    "version": "20.0.1.0.3",
+    "version": "20.0.1.0.0",
     "category": "Extra Tools",
     "summary": "Learn Odoo 20 with contextual AI guidance, hands-on exercises, and custom exercise recording for your company.",
     "description": """

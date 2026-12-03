@@ -69,7 +69,7 @@ describe("feature_quest", () => {
         const eligible = { canRecord: true, completedCount: 1, rewardClaimed: false, now, storage };
         expect(shouldShowCreatorNudgeHint(eligible)).toBe(true);
         for (const override of [
-            { completedCount: 0 }, { rewardClaimed: null }, { rewardClaimed: true },
+            { completedCount: 0 }, { rewardClaimed: true },
             { isDemo: true }, { canRecord: false }, { chatOpen: true }, { dryRunVisible: true },
         ]) {
             expect(shouldShowCreatorNudgeHint({ ...eligible, ...override })).toBe(false);

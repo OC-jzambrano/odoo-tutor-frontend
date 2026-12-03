@@ -3357,12 +3357,29 @@ export class AiSidebar extends Component {
             return;
         }
         if (entry.action === "start_exercise") {
-            await this._handleExerciseChoice({
-                exerciseId: entry.exerciseCode,
-                answer: "Yes",
-                action: "start",
-                card: listEl,
-            });
+            const prompt = String(entry.prompt || entry.subtitle || entry.title || "").trim();
+            if (!prompt) return;
+            if (listEl?.dataset?.status === "sending") return;
+            if (listEl?.dataset) {
+                listEl.dataset.status = "sending";
+                listEl.querySelectorAll("button").forEach((btn) => {
+                    btn.disabled = true;
+                });
+            }
+            try {
+                await this._launchOnboardingExercise({
+                    title: entry.title,
+                    prompt,
+                    exerciseCode: entry.exerciseCode,
+                });
+            } finally {
+                if (listEl?.dataset) {
+                    listEl.dataset.status = "";
+                    listEl.querySelectorAll("button").forEach((btn) => {
+                        btn.disabled = false;
+                    });
+                }
+            }
             return;
         }
         if (entry.action === "ask_recorder" || entry.action === "ask_question") {
