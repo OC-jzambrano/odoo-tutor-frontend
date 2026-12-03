@@ -30,7 +30,7 @@
                         <div class="ai-sidebar-brand-copy">
                             <h5 class="offcanvas-title" id="offcanvasExampleLabel">Odoo Tutor</h5>
                             <div class="ai-sidebar-subtitle">
-                                <t t-if="this.state.onboardingActive" t-out="this.translate('Workspace setup')"/>
+                                <t t-if="this.showOnboardingOverlay" t-out="this.translate('Workspace setup')"/>
                                 <t t-elif="this.state.showRecorderPanel" t-out="this.translate('Recorder workspace for guided flows')"/>
                                 <t t-else="" t-out="this.currentRouteLabel"/>
                             </div>
@@ -39,10 +39,10 @@
                 </div>
 
                 <div class="ai-sidebar-header-actions">
-                    <a t-if="!this.state.showRecorderPanel and !this.state.onboardingActive" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
+                    <a t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
 
                     <button
-                        t-if="this.state.canSeeRecorderToggle and !this.state.onboardingActive"
+                        t-if="this.state.canSeeRecorderToggle and !this.showOnboardingOverlay"
                         type="button"
                         class="btn ai-sidebar-recorder-toggle"
                         t-on-click.stop.prevent="this.toggleRecorderPanel"
@@ -51,7 +51,7 @@
                         <t t-else="" t-out="this.translate('Record an exercise')"/>
                     </button>
                     <button
-                        t-if="!this.state.showRecorderPanel and !this.state.onboardingActive"
+                        t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay"
                         type="button"
                         class="btn rounded-circle p-1 btn-refresh ai-sidebar-reset"
                         t-att-aria-label="this.translate('Reset')"
@@ -61,7 +61,7 @@
                     </button>
 
                     <button
-                        t-if="this.state.onboardingActive"
+                        t-if="this.showOnboardingOverlay"
                         type="button"
                         class="btn ai-sidebar-close"
                         t-att-aria-label="this.translate('Close')"
@@ -70,7 +70,7 @@
                         <i class="oi" data-icon="close"/>
                     </button>
 
-                    <div t-if="this.state.processActive and !this.state.showRecorderPanel and !this.state.onboardingActive" class="d-flex align-items-center">
+                    <div t-if="this.state.processActive and !this.state.showRecorderPanel" class="d-flex align-items-center">
                         <button
                             type="button"
                             class="timer-display"
@@ -92,7 +92,7 @@
                 <div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100">
 
                     <!-- Keep the recorder panel mounted and hide it when inactive. -->
-                    <div t-att-class="(this.state.showRecorderPanel and !this.state.onboardingActive) ? 'flex-grow-1 d-flex flex-column h-100' : 'd-none'">
+                    <div t-att-class="this.state.showRecorderPanel ? 'flex-grow-1 d-flex flex-column h-100' : 'd-none'">
                         <div class="o_ai_recorder_panel" t-att-class="this.state.recorderStatus === 'recording' ? 'is-recording' : ''">
                             <div class="o_ai_recorder_header">
                                 <div class="o_ai_recorder_left">
@@ -956,7 +956,7 @@
                     </div>
 
                     <!-- Onboarding / Information panel shown before first chat session when required. -->
-                    <div t-if="this.state.onboardingActive"
+                    <div t-if="this.showOnboardingOverlay"
                          class="ai-onboarding-panel flex-grow-1 d-flex flex-column h-100"
                          t-att-class="{
                              'is-transitioning': this.state.onboardingPhase === 'transition',
@@ -1238,7 +1238,7 @@
                     </div>
 
                     <!-- Keep the chat panel mounted and hide it when inactive. -->
-                    <div t-att-class="(this.state.showRecorderPanel or this.state.onboardingActive) ? 'd-none' : {
+                    <div t-att-class="(this.state.showRecorderPanel or this.showOnboardingOverlay) ? 'd-none' : {
                         'ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative': true,
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,

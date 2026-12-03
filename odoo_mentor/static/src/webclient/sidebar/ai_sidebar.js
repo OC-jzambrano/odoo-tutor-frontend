@@ -88,7 +88,9 @@ import {
     getOnboardingPreviewExercise,
     getOrCreateOnboardingVisitorId,
     isOnboardingFormReady,
+    isOnboardingOverlayVisible,
     normalizeOnboardingStatusResponse,
+    shouldDeferOnboardingForActiveSession,
     toggleOnboardingTopic,
     validateOnboardingForm,
 } from "../../core/onboarding_panel";
@@ -534,6 +536,13 @@ export class AiSidebar extends Component {
             topics = [],
         } = {}) => {
             this._clearOnboardingTimers();
+            if (
+                this.state.recorderStatus === "idle" &&
+                !this.state.dryRunActive &&
+                !this.state.processActive
+            ) {
+                this.state.showRecorderPanel = false;
+            }
             this._onboardingDebugPreview = true;
             this.state.onboardingChecked = true;
             this.state.onboardingActive = true;
@@ -1455,6 +1464,25 @@ export class AiSidebar extends Component {
 
     get onboardingFormReady() {
         return isOnboardingFormReady(this.state.onboardingForm);
+    }
+
+    get isOnboardingDeferred() {
+        return shouldDeferOnboardingForActiveSession({
+            recorderStatus: this.state.recorderStatus,
+            showRecorderPanel: this.state.showRecorderPanel,
+            dryRunActive: this.state.dryRunActive,
+            processActive: this.state.processActive,
+        });
+    }
+
+    get showOnboardingOverlay() {
+        return isOnboardingOverlayVisible({
+            onboardingActive: this.state.onboardingActive,
+            recorderStatus: this.state.recorderStatus,
+            showRecorderPanel: this.state.showRecorderPanel,
+            dryRunActive: this.state.dryRunActive,
+            processActive: this.state.processActive,
+        });
     }
 
     get onboardingStageGreeting() {
@@ -2879,7 +2907,7 @@ export class AiSidebar extends Component {
             this._loadOnboardingStatus();
         }
 
-        if (!this.state.showRecorderPanel && !this.state.onboardingActive) {
+        if (!this.state.showRecorderPanel && !this.showOnboardingOverlay) {
             requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
         }
 
@@ -2896,14 +2924,14 @@ export class AiSidebar extends Component {
 
         this._flushPendingHistory?.();
         this._flushPendingTutorMessages?.({ preserveScroll: false });
-        if (!this.state.showRecorderPanel && !this.state.onboardingActive) {
+        if (!this.state.showRecorderPanel && !this.showOnboardingOverlay) {
             this._scrollToLatestMessageOnOpen?.();
         }
         this._scheduleConversationReadStateSync?.();
         if (this.state.hintVisible && this.state.hintMessage && !this.state.hintExiting) {
             this._scheduleInlineHintAutoHide?.();
         }
-        if (!this.state.onboardingActive) {
+        if (!this.showOnboardingOverlay) {
             this._focusComposerInput();
         }
     }
@@ -2928,7 +2956,7 @@ export class AiSidebar extends Component {
         if (this.state.onboardingChecked || this._onboardingStatusPromise) {
             return this._onboardingStatusPromise;
         }
-        if (!preload) {
+        if (!preload && !this.isOnboardingDeferred) {
             this.state.onboardingActive = true;
             this.state.onboardingPhase = "loading";
         }
@@ -2945,11 +2973,11 @@ export class AiSidebar extends Component {
                 if (status.needsProfile) {
                     this.state.onboardingActive = true;
                     this.state.onboardingPhase = "form";
-                    if (status.autoOpen && !this._isSidebarOpen?.()) {
+                    if (status.autoOpen && !this.isOnboardingDeferred && !this._isSidebarOpen?.()) {
                         this.showSidebar?.();
                     }
                     requestAnimationFrame(() => {
-                        if (this._isSidebarOpen?.()) {
+                        if (this.showOnboardingOverlay && this._isSidebarOpen?.()) {
                             const emailInput = this.containerRef?.el?.querySelector?.("#aiOnboardEmail");
                             emailInput?.focus?.();
                         }

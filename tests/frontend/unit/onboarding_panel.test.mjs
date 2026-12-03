@@ -11,7 +11,9 @@ import {
     getOnboardingPreviewExercise,
     getOrCreateOnboardingVisitorId,
     isOnboardingFormReady,
+    isOnboardingOverlayVisible,
     normalizeOnboardingStatusResponse,
+    shouldDeferOnboardingForActiveSession,
     toggleOnboardingTopic,
     validateOnboardingForm,
 } from "../../../odoo_mentor/static/src/core/onboarding_panel.js";
@@ -140,6 +142,39 @@ describe("onboarding_panel", () => {
         const regenerated = getOrCreateOnboardingVisitorId(storage);
         expect(regenerated).not.toBe("bad id!!");
         expect(regenerated).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    });
+
+    it("defers onboarding overlay while recording, paused, dry-running, or running an exercise", () => {
+        expect(shouldDeferOnboardingForActiveSession()).toBe(false);
+        expect(shouldDeferOnboardingForActiveSession({ recorderStatus: "recording" })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ recorderStatus: "paused" })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ showRecorderPanel: true })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ dryRunActive: true })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ processActive: true })).toBe(true);
+
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                recorderStatus: "recording",
+                showRecorderPanel: false,
+            })
+        ).toBe(false);
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                processActive: true,
+            })
+        ).toBe(false);
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                recorderStatus: "idle",
+                showRecorderPanel: false,
+                dryRunActive: false,
+                processActive: false,
+            })
+        ).toBe(true);
+        expect(isOnboardingOverlayVisible({ onboardingActive: false })).toBe(false);
     });
 
     it("formats topic lists and dynamic transition checklist copy", () => {

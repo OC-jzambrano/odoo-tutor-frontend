@@ -236,6 +236,37 @@ export function isOnboardingFormReady(form) {
     return validateOnboardingForm(form).valid;
 }
 
+export function shouldDeferOnboardingForActiveSession({
+    recorderStatus = "idle",
+    showRecorderPanel = false,
+    dryRunActive = false,
+    processActive = false,
+} = {}) {
+    return (
+        recorderStatus === "recording" ||
+        recorderStatus === "paused" ||
+        Boolean(showRecorderPanel) ||
+        Boolean(dryRunActive) ||
+        Boolean(processActive)
+    );
+}
+
+export function isOnboardingOverlayVisible({
+    onboardingActive = false,
+    recorderStatus = "idle",
+    showRecorderPanel = false,
+    dryRunActive = false,
+    processActive = false,
+} = {}) {
+    if (!onboardingActive) return false;
+    return !shouldDeferOnboardingForActiveSession({
+        recorderStatus,
+        showRecorderPanel,
+        dryRunActive,
+        processActive,
+    });
+}
+
 export function buildOnboardingPayload(form) {
     const source = form && typeof form === "object" ? form : {};
     const email = cleanField(source.email, 254).toLowerCase();

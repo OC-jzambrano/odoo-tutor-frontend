@@ -56,3 +56,22 @@ def test_onboarding_profile_sanitization_validates_required_and_optional_fields(
     assert '"role"' in sanitizer
     assert '"database": request.env.cr.dbname' in sanitizer
     assert '"user_id": request.env.user.id' in sanitizer
+
+
+def test_sidebar_template_never_hides_active_recorder_or_exercise_cancel_behind_onboarding():
+    template = (
+        ROOT / "odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml"
+    ).read_text(encoding="utf-8")
+
+    # Recorder workspace container and header exercise cancel button must never gate on onboarding.
+    assert (
+        '<div t-if="this.state.processActive and !this.state.showRecorderPanel" class="d-flex align-items-center">'
+        in template
+    )
+    assert (
+        '<div t-att-class="this.state.showRecorderPanel ? \'flex-grow-1 d-flex flex-column h-100\' : \'d-none\'">'
+        in template
+    )
+    # Onboarding overlay itself must use the deferred visibility getter, never raw onboardingActive.
+    assert 't-if="this.showOnboardingOverlay"' in template
+    assert "this.state.onboardingActive" not in template
