@@ -369,6 +369,7 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
             title: curated?.title || title,
             prompt: curated?.prompt || prompt,
             steps,
+            goal: cleanField(raw.goal || raw.description || raw.summary, 300),
         });
     }
 
@@ -819,4 +820,30 @@ export function buildOnboardingPrepStepLabel(topics, translate = (text) => text,
     }
     const summary = formatTopicList(cleaned.slice(0, 2).map((topic) => translate(topic)));
     return translate("Loading %s guides").replace("%s", summary);
+}
+
+const FORCE_ONBOARDING_TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
+
+export function readForceOnboardingUrlFlag(locationLike = null) {
+    const loc = locationLike || (typeof globalThis !== "undefined" ? globalThis.location : null);
+    if (!loc) return false;
+    try {
+        const searchParams = new URLSearchParams(String(loc.search || ""));
+        const fromSearch = String(searchParams.get("tutor_onboarding") || "").trim().toLowerCase();
+        if (FORCE_ONBOARDING_TRUTHY_VALUES.has(fromSearch)) {
+            return true;
+        }
+        const rawHash = String(loc.hash || "").replace(/^#/, "");
+        if (rawHash) {
+            const hashQuery = rawHash.includes("?") ? rawHash.split("?")[1] : rawHash;
+            const hashParams = new URLSearchParams(hashQuery);
+            const fromHash = String(hashParams.get("tutor_onboarding") || "").trim().toLowerCase();
+            if (FORCE_ONBOARDING_TRUTHY_VALUES.has(fromHash)) {
+                return true;
+            }
+        }
+    } catch {
+        return false;
+    }
+    return false;
 }

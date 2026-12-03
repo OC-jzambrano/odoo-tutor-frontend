@@ -204,7 +204,7 @@ function buildFeatureQuestHtml({ theme = "light", sidebarWidth = "420px" } = {})
 </style></head>
 <body><div class="offcanvas offcanvas-end d-flex flex-column show ${isDark ? "is-dark-theme" : "is-light-theme"}" id="offcanvasAiSidebar" style="width:${sidebarWidth}">
   <div class="offcanvas-header ai-sidebar-header"><div class="ai-sidebar-header-main"><div class="ai-sidebar-brand"><span class="ai-sidebar-brand-mark">💬</span><div class="ai-sidebar-brand-copy"><h5 class="offcanvas-title" style="margin:0">Odoo Tutor</h5><div class="ai-sidebar-subtitle">Quotations / New</div></div></div></div><div class="ai-sidebar-header-actions"><a class="ai-sidebar-upgrade">Upgrade</a><button type="button" class="btn ai-sidebar-recorder-toggle">Record an exercise</button><button type="button" class="btn ai-sidebar-reset">↻</button></div></div>
-  <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column h-100"><div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100"><div class="ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative"><div id="chat-ui-container" class="h-100"><div class="nlux-AiChat-root nlux-theme-nova"><div class="nlux-chatRoom-container"><div class="nlux-conversation-container"><div class="nlux-chatSegments-container"><div class="nlux-chatSegment"><div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item"><div class="nlux-comp-message"><div class="nlux-markdown-container ai-quest-card" role="region"><div class="ai-quest-header"><span class="ai-quest-kicker">Explore Odoo Tutor</span><span class="ai-quest-progress-tag">0 / 2 tried</span></div><div class="ai-quest-lead"><p>Hi <strong>Juan</strong>! Try a feature below to get the most out of your workspace:</p></div><section class="ai-quest-section" data-quest-carousel><div class="ai-quest-list" role="group" aria-live="polite"><button class="ai-quest-item is-featured"><span class="ai-quest-num">☰</span><span class="ai-quest-copy"><span class="ai-quest-category">Guided exercise</span><span class="ai-quest-title">Run a guided Sales exercise</span><span class="ai-quest-sub">Structure a quotation using section and note lines alongside product lines, then confirm it</span></span><span class="ai-quest-cta">→</span></button></div><div class="ai-quest-carousel-controls" aria-hidden="true"><span class="ai-quest-indicator is-active"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span></div></section></div></div></div></div></div></div></div></div></div>
+  <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column h-100"><div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100"><div class="ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative"><div id="chat-ui-container" class="h-100"><div class="nlux-AiChat-root nlux-theme-nova"><div class="nlux-chatRoom-container"><div class="nlux-conversation-container"><div class="nlux-chatSegments-container"><div class="nlux-chatSegment"><div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item"><div class="nlux-comp-message"><div class="nlux-markdown-container ai-quest-card" role="region"><div class="ai-quest-lead">Welcome, <strong>Juan</strong>! Learn Odoo by doing — start a live exercise below or ask any question about this screen.</div><section class="ai-quest-section" data-quest-carousel><h3 class="ai-quest-heading">Guided exercises</h3><div class="ai-quest-list" role="group" aria-live="polite"><button class="ai-quest-item is-featured"><span class="ai-quest-copy"><span class="ai-quest-category">Sales · 15 steps</span><span class="ai-quest-title">Create a sales quotation</span><span class="ai-quest-sub">Structure a quotation using section and note lines alongside product lines, then confirm it</span></span><span class="ai-quest-cta">Start →</span></button></div><div class="ai-quest-carousel-controls" aria-hidden="true"><span class="ai-quest-indicator is-active"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span></div></section><h3 class="ai-quest-heading">General questions to ask</h3><div class="ai-quest-questions"><button>How do pricelists and discounts work in Sales?</button><button>What can I do on this screen?</button><button>How do I set up CRM stages for my team?</button></div></div></div></div></div></div></div></div></div></div>
 </div></body></html>`;
 }
 
@@ -1255,6 +1255,9 @@ async function run() {
           const titleEl = document.querySelector(".ai-onboard-title");
           const subEl = document.querySelector(".ai-onboard-subtitle");
           const minContrast = Number(Math.min(contrastOf(titleEl), contrastOf(subEl)).toFixed(2));
+          const leftMarginPx = Math.round(rect.left - sidebarRect.left);
+          const rightMarginPx = Math.round(sidebarRect.right - rect.right);
+          const hasSideMargins = submitBtn ? leftMarginPx >= 14 && rightMarginPx >= 14 : true;
           return {
             quotaBtn: {
               color: style ? style.color : "rgb(255, 255, 255)",
@@ -1266,6 +1269,7 @@ async function run() {
                 selectNoRepeat &&
                 blankGapPx <= 160 &&
                 minContrast >= 4.5 &&
+                hasSideMargins &&
                 rect.left >= sidebarRect.left - 1 &&
                 rect.right <= sidebarRect.right + 1,
               fitsSidebar: rect.right <= sidebarRect.right + 1 && rect.bottom <= sidebarRect.bottom + 1,
@@ -1273,6 +1277,8 @@ async function run() {
             selectNoRepeat,
             blankGapPx,
             minContrast,
+            leftMarginPx,
+            rightMarginPx,
             horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
           };
         });

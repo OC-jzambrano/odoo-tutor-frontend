@@ -80,14 +80,27 @@
 
 @keyframes tutor-onboard-stage-iris {
     from {
-        opacity: 0.25;
-        clip-path: circle(8% at 50% 42%);
-        transform: scale(0.97);
+        opacity: 0;
+        clip-path: circle(12% at 50% 42%);
+        transform: scale(0.98);
     }
     to {
         opacity: 1;
         clip-path: circle(135% at 50% 42%);
         transform: scale(1);
+    }
+}
+
+@keyframes tutor-onboard-curtain-lift {
+    from {
+        clip-path: inset(0 0 0 0);
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        clip-path: inset(0 0 100% 0);
+        opacity: 0;
+        transform: translateY(-14px);
     }
 }
 
@@ -159,7 +172,7 @@
 #offcanvasAiSidebar .ai-onboard-scroll {
     min-height: 0;
     overflow-y: auto;
-    padding: 4px 6px 16px 2px;
+    padding: 16px 18px 20px 18px;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -633,7 +646,7 @@
 /* Sticky Footer CTA */
 #offcanvasAiSidebar .ai-onboard-footer {
     flex: 0 0 auto;
-    padding: 12px 4px 2px 2px;
+    padding: 14px 18px 16px 18px;
     border-top: 1px solid var(--tutor-border);
     display: flex;
     flex-direction: column;
@@ -720,7 +733,7 @@
     flex: 1 1 auto;
     position: relative;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -730,18 +743,11 @@
         radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.11), transparent 52%),
         linear-gradient(165deg, #3c2135 0%, #583550 48%, #714b67 100%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    clip-path: inset(0 0 0 0 round 14px);
-    animation: tutor-onboard-stage-iris var(--onboard-iris-duration) cubic-bezier(0.16, 1, 0.3, 1) both;
-    transition:
-        clip-path var(--onboard-curtain-duration) cubic-bezier(0.22, 1, 0.36, 1),
-        opacity calc(var(--onboard-curtain-duration) * 0.85) cubic-bezier(0.22, 1, 0.36, 1),
-        transform var(--onboard-curtain-duration) cubic-bezier(0.22, 1, 0.36, 1);
+    animation: tutor-onboard-stage-iris var(--onboard-iris-duration) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 #offcanvasAiSidebar .ai-onboard-stage.is-curtain-lift {
-    clip-path: inset(0 0 100% 0 round 14px);
-    opacity: 0;
-    transform: translateY(-18px);
+    animation: tutor-onboard-curtain-lift var(--onboard-curtain-duration) cubic-bezier(0.22, 1, 0.36, 1) forwards;
     pointer-events: none;
 }
 
@@ -1433,4 +1439,102 @@
         animation: none !important;
         transition: none !important;
     }
+}
+
+#offcanvasAiSidebar .ai-quest-questions {
+    display: grid;
+    gap: 6px;
+}
+
+#offcanvasAiSidebar .ai-quest-questions button {
+    background: transparent;
+    border: 1px solid var(--tutor-border, #d8dadd);
+    border-radius: 6px;
+    color: var(--tutor-text, #1f2937);
+    cursor: pointer;
+    padding: 8px 12px;
+    text-align: start;
+    font: inherit;
+    font-size: 13px;
+}
+
+#offcanvasAiSidebar .ai-quest-questions button:hover {
+    background: rgba(113, 75, 103, 0.1);
+}
+
+#offcanvasAiSidebar .ai-quest-item .ai-quest-cta {
+    width: auto;
+    border-radius: 5px;
+    padding: 0 10px;
+    background: #714b67;
+    color: #fff !important;
+    font-size: 12px;
+}
+
+#offcanvasAiSidebar button.ai-quest-indicator {
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+}
+
+#offcanvasAiSidebar button.ai-quest-indicator::after {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #offcanvasAiSidebar .ai-quest-list > .ai-quest-item {
+        animation: ai-quest-slide-in 180ms ease-out;
+    }
+}
+
+@keyframes ai-quest-slide-in {
+    from { opacity: 0; transform: translateX(4px); }
+}
+
+#chat-ui-container .ai-quest-chat-item .nlux-markdown-container.ai-quest-card {
+    padding: 14px !important;
+    background: var(--tutor-surface, #f8f9fa) !important;
+    border: 1px solid var(--tutor-border, #d8dadd) !important;
+    border-radius: 12px !important;
+}
+
+#offcanvasAiSidebar .ai-quest-heading {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    margin: 0;
+}
+
+#offcanvasAiSidebar .ai-quest-item,
+#offcanvasAiSidebar .ai-quest-item.is-featured {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    background: var(--tutor-surface, #fff);
+    border: 1px solid var(--tutor-border, #d8dadd);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+#offcanvasAiSidebar .ai-quest-category {
+    align-self: flex-start;
+    border-radius: 12px;
+    padding: 3px 8px;
+    background: rgba(113, 75, 103, 0.15);
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+#offcanvasAiSidebar .ai-quest-questions button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#offcanvasAiSidebar .ai-quest-questions button::after {
+    content: "→" / "";
+    color: var(--tutor-accent-strong, #714b67);
 }

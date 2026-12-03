@@ -92,6 +92,7 @@ import {
     isOnboardingOverlayVisible,
     isOnlyGenericWelcomeHistory,
     normalizeOnboardingStatusResponse,
+    readForceOnboardingUrlFlag,
     resolveOnboardingTopicCatalog,
     shouldDeferOnboardingForActiveSession,
     shouldShowEmptyChatSuggestion,
@@ -110,6 +111,8 @@ import {
     recordCompletedExercise,
     trackTutorEvent,
 } from "../../core/tutor_analytics";
+
+const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
 const TUTOR_PUSH_TYPES = new Set([
     "tutor_push",
@@ -3032,12 +3035,21 @@ export class AiSidebar extends Component {
         }
 
         const visitorId = getOrCreateOnboardingVisitorId();
+        const forceOnboardingQuery =
+            INITIAL_FORCE_ONBOARDING_URL_FLAG || readForceOnboardingUrlFlag();
         this._onboardingStatusPromise = (async () => {
             try {
-                const response = await this.rpc("/ai_chat/onboarding/status", {
-                    visitor_id: visitorId,
-                });
+                const payload = { visitor_id: visitorId };
+                if (forceOnboardingQuery) {
+                    payload.force_onboarding = true;
+                }
+                const response = await this.rpc("/ai_chat/onboarding/status", payload);
+                this._publishCreatorPromo({ rewardClaimed: response?.creator_reward_claimed, isDemo: response?.is_demo === true });
+                this.rpc("/ai_chat/exercises/progress", {}).then((progress) => {
+                    this._publishCreatorPromo({ completedCount: Number(progress?.completed_count) || 0 });
+                }).catch(() => {});
                 const status = normalizeOnboardingStatusResponse(response);
+                this._welcomeExercises = status.availableExercises;
                 this.state.onboardingChecked = true;
                 this.state.onboardingCanSkip = status.canSkip;
                 this.state.onboardingCatalog = resolveOnboardingTopicCatalog(
@@ -3159,6 +3171,10 @@ export class AiSidebar extends Component {
         });
     }
 
+    _publishCreatorPromo(creatorPromo) {
+        window.dispatchEvent(new CustomEvent(FEATURE_QUEST_UPDATED_EVENT, { detail: { creatorPromo } }));
+    }
+
     _buildFeatureQuestItem(quest) {
         const item = document.createElement("div");
         item.className = "nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item";
@@ -3179,34 +3195,35 @@ export class AiSidebar extends Component {
                         data-quest-id="${this._escapeHtml(entry.id)}"
                         data-quest-action="${this._escapeHtml(entry.action)}"
                     >
-                        <span class="ai-quest-num" aria-hidden="true">${entry.id === "question" ? "?" : "☰"}</span>
                         <span class="ai-quest-copy">
-                            <span class="ai-quest-category">${this._escapeHtml(this.translate(entry.id === "question" ? "Question" : "Guided exercise"))}</span>
+                            <span class="ai-quest-category">${this._escapeHtml(entry.module)} · ${this._escapeHtml(this.translate("%s steps").replace("%s", entry.steps))}</span>
                             <span class="ai-quest-title">${this._escapeHtml(entry.title)}</span>
                             <span class="ai-quest-sub">${this._escapeHtml(entry.subtitle)}</span>
                         </span>
-                        <span class="ai-quest-cta" aria-hidden="true">→</span>
+                        <span class="ai-quest-cta" >${this._escapeHtml(this.translate("Start"))} →</span>
                     </button>
                 `;
             };
-        const suggestions = [...quest.exerciseItems, ...quest.questionItems];
+        const suggestions = this._welcomeExercises?.length ? quest.exerciseItems.filter((entry) => entry.module) : [];
         const renderCarousel = (entries) => `
             <section class="ai-quest-section" data-quest-carousel aria-label="${this._escapeHtml(this.translate("Suggestions"))}">
-                <div class="ai-quest-list" role="group" aria-live="polite">${renderEntry(entries[0])}</div>
-                <div class="ai-quest-carousel-controls" aria-hidden="true">
-                    ${entries.map((_, index) => `<span class="ai-quest-indicator${index === 0 ? " is-active" : ""}"></span>`).join("")}
+                <h3 class="ai-quest-heading">${this._escapeHtml(this.translate("Guided exercises"))}</h3>
+                <div class="ai-quest-list" role="group" aria-live="off">${renderEntry(entries[0])}</div>
+                <div class="ai-quest-carousel-controls">
+                    ${entries.map((_, index) => `<button type="button" class="ai-quest-indicator${index === 0 ? " is-active" : ""}" aria-label="${this._escapeHtml(this.translate("Exercise %s").replace("%s", index + 1))}"></button>`).join("")}
                 </div>
             </section>`;
 
         item.innerHTML = `
             <div class="nlux-comp-message">
                 <div class="nlux-markdown-container ai-quest-card" role="region" aria-label="${this._escapeHtml(quest.eyebrow)}">
-                    <div class="ai-quest-header">
-                        <span class="ai-quest-kicker">${this._escapeHtml(quest.eyebrow)}</span>
-                        <span class="ai-quest-progress-tag">${this._escapeHtml(quest.progressLabel)}</span>
-                    </div>
+
                     <div class="ai-quest-lead">${renderInlineMarkdownHtml(quest.leadText)}</div>
-                    ${renderCarousel(suggestions)}
+                    ${suggestions.length ? renderCarousel(suggestions) : ""}
+                    <h3 class="ai-quest-heading">${this._escapeHtml(this.translate("General questions to ask"))}</h3>
+                    <div class="ai-quest-questions">
+                        ${quest.questionItems.map((entry, index) => `<button type="button" data-welcome-question="${index}">${this._escapeHtml(entry.title)}</button>`).join("")}
+                    </div>
                 </div>
             </div>
         `;
@@ -3223,12 +3240,12 @@ export class AiSidebar extends Component {
             };
             const startRotation = () => {
                 stopRotation();
-                if (entries.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+                if (entries.length < 2 || carousel.matches(":hover, :focus-within") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
                 rotationTimer = setInterval(() => {
                     if (!carousel.isConnected) return stopRotation();
                     index = (index + 1) % entries.length;
                     paint();
-                }, 5200);
+                }, 4000);
             };
             const paint = () => {
                 listEl.innerHTML = renderEntry(entries[index]);
@@ -3240,11 +3257,16 @@ export class AiSidebar extends Component {
                     this._handleFeatureQuestAction(entries[index], listEl);
                 });
             };
+            indicators.forEach((dot, slide) => dot.addEventListener("click", () => {
+                index = slide;
+                paint();
+                startRotation();
+            }));
             carousel.addEventListener("mouseenter", stopRotation);
             carousel.addEventListener("mouseleave", startRotation);
             carousel.addEventListener("focusin", stopRotation);
             carousel.addEventListener("focusout", (ev) => {
-                if (!carousel.contains(ev.relatedTarget)) startRotation();
+                if (!carousel.contains(ev.relatedTarget)) queueMicrotask(startRotation);
             });
             carousel.addEventListener("touchstart", stopRotation, { passive: true });
             carousel.addEventListener("touchend", startRotation, { passive: true });
@@ -3253,6 +3275,12 @@ export class AiSidebar extends Component {
         };
         bindCarousel(item.querySelector("[data-quest-carousel]"), suggestions);
 
+        item.querySelectorAll("[data-welcome-question]").forEach((button) => {
+            button.addEventListener("click", () => {
+                const entry = quest.questionItems[Number(button.dataset.welcomeQuestion)];
+                this._handleFeatureQuestAction({ ...entry, prompt: entry.title }, button.parentElement);
+            });
+        });
         return item;
     }
 
@@ -3281,7 +3309,16 @@ export class AiSidebar extends Component {
             composerInput?.focus?.();
             return;
         }
-        if (entry.action === "start_exercise" || entry.action === "ask_recorder" || entry.action === "ask_question") {
+        if (entry.action === "start_exercise") {
+            await this._handleExerciseChoice({
+                exerciseId: entry.exerciseCode,
+                answer: "Yes",
+                action: "start",
+                card: listEl,
+            });
+            return;
+        }
+        if (entry.action === "ask_recorder" || entry.action === "ask_question") {
             await this._handleQuickReplyClick({
                 item: {
                     id: `quest_${entry.id}`,
@@ -3382,14 +3419,54 @@ export class AiSidebar extends Component {
             };
         }
 
+        const previewExercise = completedForm
+            ? getOnboardingPreviewExercise(completedForm.topics, this.onboardingTopicCards)
+            : null;
+        const firstName = extractOnboardingFirstName(
+            completedForm?.fullName ??
+                completedForm?.full_name ??
+                this.state.onboardingProfile?.fullName
+        );
+        const welcomeBubbleMessage = previewExercise?.title
+            ? firstName
+                ? this.translate('Welcome, %s! Starting "%s".', firstName, this.translate(previewExercise.title))
+                : this.translate('Welcome to Odoo Tutor! Starting "%s".', this.translate(previewExercise.title))
+            : firstName
+              ? this.translate("Welcome, %s! Click here anytime for guided exercises or help.", firstName)
+              : this.translate("Welcome to Odoo Tutor! Click here anytime for guided exercises or help.");
+        try {
+            window.dispatchEvent(
+                new CustomEvent("ai:welcome_preview", {
+                    detail: {
+                        message: welcomeBubbleMessage,
+                        timestamp: new Date().toISOString(),
+                    },
+                })
+            );
+        } catch {
+            // Ignore in non-DOM test environments.
+        }
+
         requestAnimationFrame(() => {
             window.dispatchEvent(new Event("resize"));
-            this._ensureEmptyChatSuggestion({
-                profileOverride: completedForm || this.state.onboardingProfile,
-                refresh: true,
-            });
-            if (!completedForm) {
-                this._scrollToLatestMessageOnOpen?.();
+            if (!this.state.isChatInitialized && this.chatUiRef?.el) {
+                this.createAiChat();
+                this.state.isChatInitialized = true;
+            }
+            if (previewExercise?.exerciseCode && !this.state.processActive) {
+                this._handleExerciseChoice({
+                    exerciseId: previewExercise.exerciseCode,
+                    answer: "Yes",
+                    action: "start",
+                });
+            } else {
+                this._ensureEmptyChatSuggestion({
+                    profileOverride: completedForm || this.state.onboardingProfile,
+                    refresh: true,
+                });
+                if (!completedForm) {
+                    this._scrollToLatestMessageOnOpen?.();
+                }
             }
             this._focusComposerInput();
         });
@@ -5107,6 +5184,10 @@ export class AiSidebar extends Component {
             if (result?.error) {
                 this.notification.add(result.error, { type: "danger" });
                 return;
+            }
+            if (result?.creator_reward_granted === true) {
+                this._publishCreatorPromo({ rewardClaimed: true });
+                this.notification.add(_t("You unlocked %s extra days free!", result.reward_days_added || 15), { type: "success" });
             }
             markFeatureQuestCompleted("record");
             trackTutorEvent("exercise_recording_saved", {
@@ -7138,6 +7219,7 @@ export class AiSidebar extends Component {
                 completed_total: summary.completedCount,
             });
             if (completedExerciseId) {
+                this._publishCreatorPromo({ completedCount: summary.completedCount });
                 this._persistExerciseCompletion({
                     exerciseId: completedExerciseId,
                     durationSeconds: completedDurationSeconds,

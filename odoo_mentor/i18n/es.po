@@ -894,3 +894,53 @@ msgstr "Abrir pista en el chat"
 #: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
 msgid "Open in chat"
 msgstr "Abrir en el chat"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "Welcome, **%s**! Learn Odoo by doing — start a live exercise below or ask any question about this screen."
+msgstr "¡Bienvenido, **%s**! Aprende Odoo practicando: inicia un ejercicio en vivo abajo o haz cualquier pregunta sobre esta pantalla."
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "Welcome! Learn Odoo by doing — start a live exercise below or ask any question about this screen."
+msgstr "¡Bienvenido! Aprende Odoo practicando: inicia un ejercicio en vivo abajo o haz cualquier pregunta sobre esta pantalla."
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "What can I do on this screen?"
+msgstr "¿Qué puedo hacer en esta pantalla?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "How do pricelists and discounts work in Sales?"
+msgstr "¿Cómo funcionan las tarifas y los descuentos en Ventas?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "How do I set up CRM stages for my team?"
+msgstr "¿Cómo configuro las etapas de CRM para mi equipo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "Nice work completing an exercise! Record 1 workflow for your team and unlock "
+msgstr "¡Buen trabajo completando un ejercicio! Graba 1 flujo para tu equipo y desbloquea "
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "You unlocked %s extra days free!"
+msgstr "¡Has desbloqueado %s días gratis extra!"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "Exercise %s"
+msgstr "Ejercicio %s"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "%s steps"
+msgstr "%s pasos"
+
+#. module: odoo_mentor
+#. odoo-javascript
+msgid "General questions to ask"
+msgstr "Preguntas generales"

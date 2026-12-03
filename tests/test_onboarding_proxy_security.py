@@ -76,3 +76,28 @@ def test_sidebar_template_never_hides_active_recorder_or_exercise_cancel_behind_
     # Onboarding overlay itself must use the deferred visibility getter, never raw onboardingActive.
     assert 't-if="this.showOnboardingOverlay"' in template
     assert "this.state.onboardingActive" not in template
+
+
+def test_exercise_progress_proxy_uses_installation_context_and_disables_redirects():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(encoding="utf-8")
+    route = controller.split("def exercise_progress_proxy", 1)[1].split("@http.route", 1)[0]
+    assert "self._onboarding_proxy_context()" in route
+    assert 'base_path.rsplit("/onboarding", 1)[0] + "/progress"' in route
+    assert "allow_redirects=False" in route
+
+
+def test_dev_force_onboarding_flag_is_strictly_gated_to_dev_env():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    compose = (ROOT / "docker-compose.documents.yml").read_text(encoding="utf-8")
+
+    assert "def _is_dev_env():" in controller
+    assert "def _should_force_dev_onboarding(cls, force_onboarding=False):" in controller
+    helper = controller.split("def _should_force_dev_onboarding", 1)[1].split(
+        "def ", 1
+    )[0]
+    assert "if not cls._is_dev_env():" in helper
+    assert "return False" in helper
+    assert '"ODOO_TUTOR_FORCE_ONBOARDING"' in helper
+    assert "ODOO_TUTOR_FORCE_ONBOARDING" in compose

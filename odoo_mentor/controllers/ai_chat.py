@@ -45,6 +45,16 @@ class AiChatController(http.Controller):
         return value.strip().lower() in {"1", "true", "yes", "on"}
 
     @staticmethod
+    def _is_dev_env():
+        return os.getenv("APP_ENV", "").strip().lower() in {"dev", "development", "local"}
+
+    @classmethod
+    def _should_force_dev_onboarding(cls, force_onboarding=False):
+        if not cls._is_dev_env():
+            return False
+        return cls._env_flag("ODOO_TUTOR_FORCE_ONBOARDING", False) or bool(force_onboarding)
+
+    @staticmethod
     def _env_positive_int(name, default):
         value = os.getenv(name)
         if value is None:
@@ -958,9 +968,20 @@ class AiChatController(http.Controller):
         return None, payload
 
     @http.route("/ai_chat/onboarding/status", type="jsonrpc", auth="user", methods=["POST"])
-    def onboarding_status_proxy(self, visitor_id=None, **kwargs):
+    def onboarding_status_proxy(self, visitor_id=None, force_onboarding=False, **kwargs):
+        force_dev = self._should_force_dev_onboarding(force_onboarding)
         err, ctx = self._onboarding_proxy_context()
         if err:
+            if force_dev:
+                return {
+                    "ok": True,
+                    "needs_profile": True,
+                    "can_skip": True,
+                    "auto_open": True,
+                    "profile": None,
+                    "available_exercises": None,
+                    "dev_forced": True,
+                }
             return err
         base_path, headers, _origin = ctx
         safe_visitor_id = self._sanitize_visitor_id(visitor_id)
@@ -974,6 +995,16 @@ class AiChatController(http.Controller):
                 allow_redirects=False,
             )
             if response.status_code in (404, 405, 501):
+                if force_dev:
+                    return {
+                        "ok": True,
+                        "needs_profile": True,
+                        "can_skip": True,
+                        "auto_open": True,
+                        "profile": None,
+                        "available_exercises": None,
+                        "dev_forced": True,
+                    }
                 return {
                     "ok": True,
                     "needs_profile": False,
@@ -982,6 +1013,16 @@ class AiChatController(http.Controller):
                     "unsupported": True,
                 }
             if response.status_code >= 400:
+                if force_dev:
+                    return {
+                        "ok": True,
+                        "needs_profile": True,
+                        "can_skip": True,
+                        "auto_open": True,
+                        "profile": None,
+                        "available_exercises": None,
+                        "dev_forced": True,
+                    }
                 return self._proxy_backend_response(response)
             body = response.json() if response.content else {}
             if not isinstance(body, dict):
@@ -989,16 +1030,55 @@ class AiChatController(http.Controller):
             available_exercises = body.get("available_exercises")
             if not isinstance(available_exercises, list):
                 available_exercises = None
-            return {
+            result = {
                 "ok": True,
                 "needs_profile": bool(body.get("needs_profile", False)),
                 "can_skip": bool(body.get("can_skip", False)),
                 "auto_open": bool(body.get("auto_open", False)),
                 "profile": body.get("profile") if isinstance(body.get("profile"), dict) else None,
                 "available_exercises": available_exercises,
+                "creator_reward_claimed": body.get("creator_reward_claimed"),
+                "creator_reward_days": body.get("creator_reward_days"),
+                "trial_expires_at": body.get("trial_expires_at"),
+                "is_demo": body.get("is_demo", body.get("demo_mode")),
             }
+            if force_dev:
+                result.update(
+                    {
+                        "needs_profile": True,
+                        "can_skip": True,
+                        "auto_open": True,
+                        "dev_forced": True,
+                    }
+                )
+            return result
         except (requests.RequestException, ValueError, TypeError):
+            if force_dev:
+                return {
+                    "ok": True,
+                    "needs_profile": True,
+                    "can_skip": True,
+                    "auto_open": True,
+                    "profile": None,
+                    "available_exercises": None,
+                    "dev_forced": True,
+                }
             return {"error": "Onboarding service is unavailable", "status": 503}
+
+    @http.route("/ai_chat/exercises/progress", type="jsonrpc", auth="user", methods=["POST"])
+    def exercise_progress_proxy(self, **kwargs):
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return err
+        base_path, headers, _origin = ctx
+        try:
+            response = requests.get(
+                base_path.rsplit("/onboarding", 1)[0] + "/progress",
+                headers=headers, timeout=(3, 6), allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"error": "Exercise progress is unavailable", "status": 503}
 
     @http.route("/ai_chat/onboarding/profile", type="jsonrpc", auth="user", methods=["POST"])
     def onboarding_profile_proxy(self, profile=None, visitor_id=None, **kwargs):

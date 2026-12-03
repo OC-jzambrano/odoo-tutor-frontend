@@ -147,16 +147,16 @@ export function shouldShowCreatorNudgeHint({
     recordingVisible = false,
     previewVisible = false,
     hintHoverVisible = false,
-    questState = null,
+    completedCount = 0,
+    rewardClaimed = null,
+    isDemo = false,
     now = Date.now(),
     storage = null,
 } = {}) {
     if (!canRecord) return false;
     if (chatOpen || dragging) return false;
     if (dryRunVisible || recordingVisible || previewVisible || hintHoverVisible) return false;
-    const state = questState || loadFeatureQuestState(storage);
-    if (state.record === true) return false;
-    if (state.exercise !== true || state.question !== true) return false;
+    if (isDemo || rewardClaimed !== false || completedCount < 1) return false;
     if (isCreatorNudgeDismissed({ now, storage })) return false;
     return true;
 }
@@ -202,11 +202,11 @@ export function buildFeatureQuestWelcome(
     const { primaryTopic, primaryExercise } = pickPrimaryTopicAndExercise(profile, catalog);
 
     const leadText = firstName
-        ? translate("Hi **%s**! Try any feature below to get the most out of your workspace:").replace(
+        ? translate("Welcome, **%s**! Learn Odoo by doing — start a live exercise below or ask any question about this screen.").replace(
               "%s",
               firstName
           )
-        : translate("Hi! Try any feature below to get the most out of your workspace:");
+        : translate("Welcome! Learn Odoo by doing — start a live exercise below or ask any question about this screen.");
 
     const selectedTopics = normalizeSelectedTopics(profile?.topics, catalog);
     const topicIds = selectedTopics.length ? selectedTopics : (catalog || ONBOARDING_TOPIC_META).map((item) => item.id);
@@ -216,8 +216,10 @@ export function buildFeatureQuestWelcome(
             id: "exercise",
             completed: state.exercise === true,
             featured: !state.exercise,
-            title: translate("Run a guided %s exercise").replace("%s", translate(topicId)),
-            subtitle: translate(exercise.title),
+            title: translate(exercise.title),
+            subtitle: translate(exercise.goal || exercise.prompt),
+            module: translate(topicId),
+            steps: exercise.steps,
             ctaLabel: state.exercise ? translate("Again") : translate("Start"),
             action: "start_exercise",
             exerciseCode: exercise.code || "",
@@ -229,7 +231,7 @@ export function buildFeatureQuestWelcome(
             id: "question",
             completed: state.question === true,
             featured: !state.question,
-            title: translate("What screen am I on?"),
+            title: translate("What can I do on this screen?"),
             subtitle: translate("Understand this page and its purpose"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
@@ -239,7 +241,7 @@ export function buildFeatureQuestWelcome(
             id: "question",
             completed: state.question === true,
             featured: !state.question,
-            title: translate("What can I do in Odoo 20?") ,
+            title: translate("How do pricelists and discounts work in Sales?"),
             subtitle: translate("Explore the tools available in this version"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
@@ -249,7 +251,7 @@ export function buildFeatureQuestWelcome(
             id: "question",
             completed: state.question === true,
             featured: !state.question,
-            title: translate("How do I complete a task here?"),
+            title: translate("How do I set up CRM stages for my team?"),
             subtitle: translate("Get step-by-step help for this screen"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
