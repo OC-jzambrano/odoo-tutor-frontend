@@ -30,7 +30,8 @@
                         <div class="ai-sidebar-brand-copy">
                             <h5 class="offcanvas-title" id="offcanvasExampleLabel">Odoo Tutor</h5>
                             <div class="ai-sidebar-subtitle">
-                                <t t-if="this.state.showRecorderPanel" t-out="this.translate('Recorder workspace for guided flows')"/>
+                                <t t-if="this.showOnboardingOverlay" t-out="this.translate('Workspace setup')"/>
+                                <t t-elif="this.state.showRecorderPanel" t-out="this.translate('Recorder workspace for guided flows')"/>
                                 <t t-else="" t-out="this.currentRouteLabel"/>
                             </div>
                         </div>
@@ -38,10 +39,10 @@
                 </div>
 
                 <div class="ai-sidebar-header-actions">
-                    <a t-if="!this.state.showRecorderPanel" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
+                    <a t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
 
                     <button
-                        t-if="this.state.canSeeRecorderToggle"
+                        t-if="this.state.canSeeRecorderToggle and !this.showOnboardingOverlay"
                         type="button"
                         class="btn ai-sidebar-recorder-toggle"
                         t-on-click.stop.prevent="this.toggleRecorderPanel"
@@ -50,13 +51,23 @@
                         <t t-else="" t-out="this.translate('Record an exercise')"/>
                     </button>
                     <button
-                        t-if="!this.state.showRecorderPanel"
+                        t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay"
                         type="button"
                         class="btn rounded-circle p-1 btn-refresh ai-sidebar-reset"
                         t-att-aria-label="this.translate('Reset')"
                         t-on-click.stop.prevent="this.reset"
                     >
                         <i class="oi" data-icon="refresh"/>
+                    </button>
+
+                    <button
+                        t-if="this.showOnboardingOverlay"
+                        type="button"
+                        class="btn ai-sidebar-close"
+                        t-att-aria-label="this.translate('Close')"
+                        t-on-click.stop.prevent="this.onCloseSidebar"
+                    >
+                        <i class="oi" data-icon="close"/>
                     </button>
 
                     <div t-if="this.state.processActive and !this.state.showRecorderPanel" class="d-flex align-items-center">
@@ -944,11 +955,294 @@
                         </div>
                     </div>
 
+                    <!-- Onboarding / Information panel shown before first chat session when required. -->
+                    <div t-if="this.showOnboardingOverlay"
+                         class="ai-onboarding-panel flex-grow-1 d-flex flex-column h-100"
+                         t-att-class="{
+                             'is-transitioning': this.state.onboardingPhase === 'transition',
+                             'is-exiting': this.state.onboardingPhase === 'exiting',
+                         }"
+                         data-ai-tutor-ignore-event="true">
+                        <div t-if="this.state.onboardingPhase === 'loading'" class="ai-onboard-loading">
+                            <span class="ai-onboard-spinner" aria-hidden="true"/>
+                            <span class="ai-onboard-loading-label" t-out="this.translate('Checking your workspace...')"/>
+                        </div>
+
+                        <div t-elif="this.state.onboardingPhase === 'transition' or this.state.onboardingPhase === 'exiting'"
+                             class="ai-onboard-stage"
+                             t-att-class="{ 'is-curtain-lift': this.state.onboardingPhase === 'exiting' }"
+                             role="status"
+                             aria-live="polite">
+                            <div class="ai-onboard-stage-grid" aria-hidden="true"/>
+                            <div class="ai-onboard-stage-inner">
+                                <div class="ai-onboard-medallion-wrap">
+                                    <span class="ai-onboard-ring ai-onboard-ring-ticks" aria-hidden="true"/>
+                                    <span class="ai-onboard-ring ai-onboard-ring-outer" aria-hidden="true"/>
+                                    <span class="ai-onboard-ring ai-onboard-ring-inner" aria-hidden="true"/>
+                                    <div class="ai-onboard-medallion">
+                                        <img t-att-src="this.assistantAvatarUrl" alt="Odoo Tutor"/>
+                                    </div>
+                                </div>
+
+                                <div class="ai-onboard-stage-eyebrow" t-out="this.translate('ODOO TUTOR')"/>
+                                <div class="ai-onboard-stage-title" role="heading" aria-level="2" t-out="this.onboardingStageGreeting"/>
+                                <div class="ai-onboard-stage-sub" t-out="this.translate('Preparing your interactive Odoo workspace')"/>
+
+                                <div t-if="(this.state.onboardingForm.topics || []).length" class="ai-onboard-stage-pills">
+                                    <t t-foreach="this.state.onboardingForm.topics" t-as="chosenTopic" t-key="chosenTopic">
+                                        <span class="ai-onboard-stage-pill"
+                                              t-att-class="{ 'is-armed': this.state.onboardingStep &gt;= 2 }"
+                                              t-attf-style="--pill-i: {{ chosenTopic_index }};">
+                                            <i class="oi" data-icon="check"/>
+                                            <t t-out="this.translate(chosenTopic)"/>
+                                        </span>
+                                    </t>
+                                </div>
+
+                                <div class="ai-onboard-stage-rail" aria-hidden="true">
+                                    <div class="ai-onboard-stage-rail-fill" t-attf-style="width: {{ this.state.onboardingProgress }}%;"/>
+                                </div>
+
+                                <ul class="ai-onboard-stage-steps">
+                                    <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 1, 'is-done': this.state.onboardingStep &gt; 1 }">
+                                        <span class="ai-onboard-stage-step-dot" aria-hidden="true">
+                                            <i t-if="this.state.onboardingStep &gt; 1" class="oi" data-icon="check"/>
+                                            <span t-else="">1</span>
+                                        </span>
+                                        <span t-out="this.translate('Profile saved')"/>
+                                    </li>
+                                    <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 2, 'is-done': this.state.onboardingStep &gt; 2 }">
+                                        <span class="ai-onboard-stage-step-dot" aria-hidden="true">
+                                            <i t-if="this.state.onboardingStep &gt; 2" class="oi" data-icon="check"/>
+                                            <span t-else="">2</span>
+                                        </span>
+                                        <span t-out="this.onboardingPrepStepLabel"/>
+                                    </li>
+                                    <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 3, 'is-done': this.state.onboardingStep &gt; 3 }">
+                                        <span class="ai-onboard-stage-step-dot" aria-hidden="true">
+                                            <i t-if="this.state.onboardingStep &gt; 3" class="oi" data-icon="check"/>
+                                            <span t-else="">3</span>
+                                        </span>
+                                        <span t-out="this.translate('First exercise queued in chat')"/>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <form t-else=""
+                              class="ai-onboard-form-shell flex-grow-1 d-flex flex-column h-100"
+                              t-att-class="{ 'is-folding': this.state.onboardingPhase === 'folding' }"
+                              t-on-submit.prevent="this.onOnboardingSubmit"
+                              novalidate="novalidate">
+                            <div class="ai-onboard-scroll flex-grow-1">
+                                <div class="ai-onboard-banner">
+                                    <div class="ai-onboard-banner-top">
+                                        <div class="ai-onboard-emblem">
+                                            <img t-att-src="this.assistantAvatarUrl" alt="Odoo Tutor"/>
+                                        </div>
+                                        <div class="ai-onboard-hero-copy">
+                                            <div class="ai-onboard-title" role="heading" aria-level="2" t-out="this.translate('Tailor your Odoo workspace')"/>
+                                            <div class="ai-onboard-subtitle" t-out="this.translate('Hands-on walkthroughs and live spotlights built right into your screens.')"/>
+                                        </div>
+                                    </div>
+                                    <div class="ai-onboard-pillars">
+                                        <div class="ai-onboard-pillar">
+                                            <span class="ai-onboard-pillar-num">01</span>
+                                            <span t-out="this.translate('Guided exercises')"/>
+                                        </div>
+                                        <div class="ai-onboard-pillar">
+                                            <span class="ai-onboard-pillar-num">02</span>
+                                            <span t-out="this.translate('Visual spotlights')"/>
+                                        </div>
+                                        <div class="ai-onboard-pillar">
+                                            <span class="ai-onboard-pillar-num">03</span>
+                                            <span t-out="this.translate('In-context answers')"/>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div t-if="this.state.onboardingSubmitError" class="ai-onboard-alert" role="alert">
+                                    <span t-out="this.state.onboardingSubmitError"/>
+                                </div>
+
+                                <div class="ai-onboard-fields">
+                                    <div class="ai-onboard-field">
+                                        <label class="ai-onboard-label" for="aiOnboardEmail">
+                                            <t t-out="this.translate('Work email')"/>
+                                            <span class="ai-onboard-req" aria-hidden="true">*</span>
+                                        </label>
+                                        <input
+                                            id="aiOnboardEmail"
+                                            type="email"
+                                            autocomplete="email"
+                                            class="ai-onboard-input"
+                                            t-att-class="{ 'is-invalid': !!this.state.onboardingErrors.email }"
+                                            t-att-value="this.state.onboardingForm.email"
+                                            t-att-placeholder="this.translate('you@company.com')"
+                                            t-on-input="(ev) => this.onOnboardingFieldInput('email', ev.target.value)"
+                                        />
+                                        <div t-if="this.state.onboardingErrors.email" class="ai-onboard-error" t-out="this.translate(this.state.onboardingErrors.email)"/>
+                                    </div>
+
+                                    <div class="ai-onboard-row">
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardFullName" t-out="this.translate('Full name')"/>
+                                            <input
+                                                id="aiOnboardFullName"
+                                                type="text"
+                                                autocomplete="name"
+                                                class="ai-onboard-input"
+                                                t-att-value="this.state.onboardingForm.fullName"
+                                                t-att-placeholder="this.translate('Alex Rivera')"
+                                                t-on-input="(ev) => this.onOnboardingFieldInput('fullName', ev.target.value)"
+                                            />
+                                        </div>
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardPhone" t-out="this.translate('Phone')"/>
+                                            <input
+                                                id="aiOnboardPhone"
+                                                type="tel"
+                                                autocomplete="tel"
+                                                class="ai-onboard-input"
+                                                t-att-value="this.state.onboardingForm.phone"
+                                                t-att-placeholder="this.translate('+34 600 000 000')"
+                                                t-on-input="(ev) => this.onOnboardingFieldInput('phone', ev.target.value)"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-onboard-row">
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardCompany" t-out="this.translate('Company')"/>
+                                            <input
+                                                id="aiOnboardCompany"
+                                                type="text"
+                                                autocomplete="organization"
+                                                class="ai-onboard-input"
+                                                t-att-value="this.state.onboardingForm.company"
+                                                t-att-placeholder="this.translate('Acme Corp')"
+                                                t-on-input="(ev) => this.onOnboardingFieldInput('company', ev.target.value)"
+                                            />
+                                        </div>
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardRole" t-out="this.translate('Role')"/>
+                                            <select
+                                                id="aiOnboardRole"
+                                                class="ai-onboard-input ai-onboard-select"
+                                                t-att-value="this.state.onboardingForm.role"
+                                                t-on-change="(ev) => this.onOnboardingFieldInput('role', ev.target.value)"
+                                            >
+                                                <option value="" t-out="this.translate('Select role')"/>
+                                                <t t-foreach="this.onboardingRoleOptions" t-as="roleOpt" t-key="roleOpt.value">
+                                                    <option t-att-value="roleOpt.value" t-att-selected="this.state.onboardingForm.role === roleOpt.value" t-out="this.translate(roleOpt.label)"/>
+                                                </t>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-onboard-field ai-onboard-field-topics">
+                                        <div class="ai-onboard-label-bar">
+                                            <label class="ai-onboard-label">
+                                                <t t-out="this.translate('What do you want to learn?')"/>
+                                                <span class="ai-onboard-req" aria-hidden="true">*</span>
+                                            </label>
+                                            <span t-if="(this.state.onboardingForm.topics || []).length" class="ai-onboard-count">
+                                                <t t-out="this.translate('%s selected', this.state.onboardingForm.topics.length)"/>
+                                            </span>
+                                        </div>
+                                        <div class="ai-onboard-topics-grid" role="group" t-att-aria-label="this.translate('What do you want to learn?')">
+                                            <t t-foreach="this.onboardingTopicCards" t-as="topicCard" t-key="topicCard.id">
+                                                <button
+                                                    type="button"
+                                                    class="ai-onboard-topic-card"
+                                                    t-att-class="{ 'is-selected': (this.state.onboardingForm.topics || []).includes(topicCard.id) }"
+                                                    t-att-aria-pressed="(this.state.onboardingForm.topics || []).includes(topicCard.id) ? 'true' : 'false'"
+                                                    t-attf-style="--card-i: {{ topicCard_index }};"
+                                                    t-on-mousemove="this.onOnboardingTopicPointerMove"
+                                                    t-on-click.stop.prevent="() => this.onOnboardingToggleTopic(topicCard.id)"
+                                                >
+                                                    <span class="ai-onboard-topic-badge" aria-hidden="true">
+                                                        <img
+                                                            class="ai-onboard-topic-icon"
+                                                            t-att-src="topicCard.iconUrl"
+                                                            alt=""
+                                                            loading="lazy"
+                                                            t-on-error="this.onOnboardingTopicIconError"
+                                                        />
+                                                        <span class="ai-onboard-topic-code" t-out="topicCard.code"/>
+                                                    </span>
+                                                    <span class="ai-onboard-topic-copy">
+                                                        <span class="ai-onboard-topic-name" t-out="this.translate(topicCard.id)"/>
+                                                        <span class="ai-onboard-topic-sub" t-out="this.translate(topicCard.subtitle)"/>
+                                                    </span>
+                                                    <span class="ai-onboard-topic-check" aria-hidden="true">
+                                                        <i class="oi" data-icon="check"/>
+                                                    </span>
+                                                </button>
+                                            </t>
+                                        </div>
+                                        <div t-if="this.state.onboardingErrors.topics" class="ai-onboard-error" t-out="this.translate(this.state.onboardingErrors.topics)"/>
+                                    </div>
+                                </div>
+
+                                <div class="ai-onboard-preview" t-att-class="{ 'is-active': !!this.onboardingPreviewExercise }">
+                                    <div class="ai-onboard-preview-head">
+                                        <span class="ai-onboard-preview-kicker" t-out="this.translate('First suggested exercise in chat')"/>
+                                        <span t-if="this.onboardingPreviewExercise" class="ai-onboard-preview-tag" t-out="this.translate(this.onboardingPreviewExercise.topic)"/>
+                                    </div>
+                                    <t t-if="this.onboardingPreviewExercise">
+                                        <div class="ai-onboard-preview-body" t-key="this.onboardingPreviewExercise.topic">
+                                            <div class="ai-onboard-preview-title" t-out="this.translate(this.onboardingPreviewExercise.title)"/>
+                                            <div class="ai-onboard-preview-meta">
+                                                <t t-out="this.translate('%s guided steps', this.onboardingPreviewExercise.steps)"/>
+                                                <t t-if="this.onboardingPreviewExercise.extraCount &gt; 0">
+                                                    <span> · </span>
+                                                    <t t-out="this.translate('+%s more queued in chat', this.onboardingPreviewExercise.extraCount)"/>
+                                                </t>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-else="">
+                                        <div class="ai-onboard-preview-empty" t-out="this.translate('Pick any module above — we will suggest its first guided exercise right in your chat.')"/>
+                                    </t>
+                                </div>
+                            </div>
+
+                            <div class="ai-onboard-footer">
+                                <button
+                                    type="submit"
+                                    class="ai-onboard-submit"
+                                    t-att-class="{ 'is-ready': this.onboardingFormReady and !this.state.onboardingSubmitting }"
+                                    t-att-disabled="this.state.onboardingSubmitting"
+                                >
+                                    <t t-if="this.state.onboardingSubmitting">
+                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                        <span t-out="this.translate('Saving...')"/>
+                                    </t>
+                                    <t t-else="">
+                                        <span t-out="this.translate('Start learning')"/>
+                                        <span class="ai-onboard-submit-arrow" aria-hidden="true">→</span>
+                                    </t>
+                                </button>
+
+                                <button
+                                    t-if="this.state.onboardingCanSkip"
+                                    type="button"
+                                    class="ai-onboard-skip"
+                                    t-att-disabled="this.state.onboardingSubmitting"
+                                    t-on-click.stop.prevent="this.onOnboardingSkip"
+                                    t-out="this.translate('Skip for now')"
+                                />
+                            </div>
+                        </form>
+                    </div>
+
                     <!-- Keep the chat panel mounted and hide it when inactive. -->
-                    <div t-att-class="this.state.showRecorderPanel ? 'd-none' : {
+                    <div t-att-class="(this.state.showRecorderPanel or this.showOnboardingOverlay) ? 'd-none' : {
                         'ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative': true,
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
+                        'is-onboarding-revealed': this.state.onboardingJustCompleted,
                     }"
                          t-ref="this.chatPanelRef">
                         <div t-if="this.state.dryRunActive and this.dryRunCurrentStep"

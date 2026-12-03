@@ -77,6 +77,23 @@ import {
     hideTargetHintOverlay,
     showTargetHintOverlay,
 } from "../../core/target_hint_overlay";
+import {
+    ONBOARDING_ROLES,
+    ONBOARDING_TOPICS,
+    ONBOARDING_TOPIC_META,
+    buildOnboardingPrepStepLabel,
+    buildOnboardingWelcomeSuggestion,
+    createEmptyOnboardingForm,
+    extractOnboardingFirstName,
+    getOnboardingPreviewExercise,
+    getOrCreateOnboardingVisitorId,
+    isOnboardingFormReady,
+    isOnboardingOverlayVisible,
+    normalizeOnboardingStatusResponse,
+    shouldDeferOnboardingForActiveSession,
+    toggleOnboardingTopic,
+    validateOnboardingForm,
+} from "../../core/onboarding_panel";
 
 const TUTOR_PUSH_TYPES = new Set([
     "tutor_push",
@@ -284,6 +301,9 @@ export class AiSidebar extends Component {
         this._timerStartedAtMs = null;
         this._chatLayoutSyncRaf = null;
         this._conversationReadSyncTimer = null;
+        this._onboardingStatusPromise = null;
+        this._onboardingTimers = [];
+        this._onboardingDebugPreview = false;
 
         // key -> timestamp
         this._seenTutorPush = new Map();
@@ -418,6 +438,19 @@ export class AiSidebar extends Component {
             hintHovered: false,
             hintExiting: false,
             hintCycle: 0,
+
+            // Onboarding / Information panel
+            onboardingChecked: false,
+            onboardingActive: false,
+            onboardingPhase: "idle", // idle | loading | form | transition | exiting
+            onboardingCanSkip: false,
+            onboardingSubmitting: false,
+            onboardingSubmitError: "",
+            onboardingForm: createEmptyOnboardingForm(),
+            onboardingErrors: { email: "", topics: "" },
+            onboardingStep: 1,
+            onboardingProgress: 0,
+            onboardingJustCompleted: false,
         });
 
         this._reinforceStepKey = null;
@@ -495,6 +528,50 @@ export class AiSidebar extends Component {
                 copy_targets: copyTargets,
                 timestamp,
             });
+        };
+
+        window.aiTutorDebug.showOnboarding = ({
+            canSkip = false,
+            phase = "form",
+            topics = [],
+        } = {}) => {
+            this._clearOnboardingTimers();
+            if (
+                this.state.recorderStatus === "idle" &&
+                !this.state.dryRunActive &&
+                !this.state.processActive
+            ) {
+                this.state.showRecorderPanel = false;
+            }
+            this._onboardingDebugPreview = true;
+            this.state.onboardingChecked = true;
+            this.state.onboardingActive = true;
+            this.state.onboardingCanSkip = Boolean(canSkip);
+            this.state.onboardingSubmitting = false;
+            this.state.onboardingSubmitError = "";
+            this.state.onboardingErrors = { email: "", topics: "" };
+            this.state.onboardingForm = {
+                ...createEmptyOnboardingForm(),
+                topics: Array.isArray(topics) ? topics : [],
+            };
+            if (phase === "transition") {
+                this.state.onboardingPhase = "transition";
+                this.state.onboardingStep = 2;
+                this.state.onboardingProgress = 68;
+            } else {
+                this.state.onboardingPhase = phase === "loading" ? "loading" : "form";
+                this.state.onboardingStep = 1;
+                this.state.onboardingProgress = 0;
+            }
+            this.showSidebar?.();
+        };
+
+        window.aiTutorDebug.hideOnboarding = () => {
+            this._clearOnboardingTimers();
+            this._onboardingDebugPreview = false;
+            this.state.onboardingActive = false;
+            this.state.onboardingPhase = "idle";
+            this.state.onboardingJustCompleted = false;
         };
         // React to context changes
         useLayoutEffect(
@@ -640,6 +717,11 @@ export class AiSidebar extends Component {
             this._loadRecorderPermission();
             this._loadRecorderModuleOptions();
             this.state.breadcrumbPath = this._getCurrentBreadcrumbPath();
+            this._scheduleOnboardingTimer(() => {
+                if (!this.state.onboardingChecked && !this._onboardingDebugPreview) {
+                    this._loadOnboardingStatus({ preload: true });
+                }
+            }, 600);
 
             this.contextInterval = setInterval(() => {
                 this._syncColorScheme();
@@ -842,6 +924,7 @@ export class AiSidebar extends Component {
                 clearTimeout(this._conversationReadSyncTimer);
                 this._conversationReadSyncTimer = null;
             }
+            this._clearOnboardingTimers();
 
             this._teardownAntiAutoScroll();
             this._teardownFeedbackObserver();
@@ -1359,6 +1442,64 @@ export class AiSidebar extends Component {
         return TUTOR_PLANS_URL;
     }
 
+    get assistantAvatarUrl() {
+        return TUTOR_ASSISTANT_AVATAR_URL;
+    }
+
+    get onboardingTopicOptions() {
+        return ONBOARDING_TOPICS;
+    }
+
+    get onboardingTopicCards() {
+        return ONBOARDING_TOPIC_META;
+    }
+
+    get onboardingRoleOptions() {
+        return ONBOARDING_ROLES;
+    }
+
+    get onboardingPreviewExercise() {
+        return getOnboardingPreviewExercise(this.state.onboardingForm?.topics);
+    }
+
+    get onboardingFormReady() {
+        return isOnboardingFormReady(this.state.onboardingForm);
+    }
+
+    get isOnboardingDeferred() {
+        return shouldDeferOnboardingForActiveSession({
+            recorderStatus: this.state.recorderStatus,
+            showRecorderPanel: this.state.showRecorderPanel,
+            dryRunActive: this.state.dryRunActive,
+            processActive: this.state.processActive,
+        });
+    }
+
+    get showOnboardingOverlay() {
+        return isOnboardingOverlayVisible({
+            onboardingActive: this.state.onboardingActive,
+            recorderStatus: this.state.recorderStatus,
+            showRecorderPanel: this.state.showRecorderPanel,
+            dryRunActive: this.state.dryRunActive,
+            processActive: this.state.processActive,
+        });
+    }
+
+    get onboardingStageGreeting() {
+        const firstName = extractOnboardingFirstName(this.state.onboardingForm?.fullName);
+        if (firstName) {
+            return _t("Welcome, %s", firstName);
+        }
+        return _t("Your workspace is ready");
+    }
+
+    get onboardingPrepStepLabel() {
+        return buildOnboardingPrepStepLabel(
+            this.state.onboardingForm?.topics,
+            (text) => this.translate(text)
+        );
+    }
+
     get hintTimeAgo() {
         return formatTimeAgo(this.state.hintTimestamp);
     }
@@ -1389,8 +1530,8 @@ export class AiSidebar extends Component {
         return labels[status] || this.state.wsStatus || labels.unknown;
     }
 
-    translate(text) {
-        return _t(text);
+    translate(text, ...args) {
+        return _t(text, ...args);
     }
 
     jumpToNewestMessage() {
@@ -1606,6 +1747,7 @@ export class AiSidebar extends Component {
         } catch (_) {}
 
         requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+        return item;
     }
 
     _buildManualReceivedItem(text) {
@@ -2761,7 +2903,11 @@ export class AiSidebar extends Component {
             this.state.isChatInitialized = true;
         }
 
-        if (!this.state.showRecorderPanel) {
+        if (!this.state.onboardingChecked && !this._onboardingDebugPreview) {
+            this._loadOnboardingStatus();
+        }
+
+        if (!this.state.showRecorderPanel && !this.showOnboardingOverlay) {
             requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
         }
 
@@ -2778,14 +2924,284 @@ export class AiSidebar extends Component {
 
         this._flushPendingHistory?.();
         this._flushPendingTutorMessages?.({ preserveScroll: false });
-        if (!this.state.showRecorderPanel) {
+        if (!this.state.showRecorderPanel && !this.showOnboardingOverlay) {
             this._scrollToLatestMessageOnOpen?.();
         }
         this._scheduleConversationReadStateSync?.();
         if (this.state.hintVisible && this.state.hintMessage && !this.state.hintExiting) {
             this._scheduleInlineHintAutoHide?.();
         }
-        this._focusComposerInput();
+        if (!this.showOnboardingOverlay) {
+            this._focusComposerInput();
+        }
+    }
+
+    _clearOnboardingTimers() {
+        for (const timerId of this._onboardingTimers || []) {
+            clearTimeout(timerId);
+        }
+        this._onboardingTimers = [];
+    }
+
+    _scheduleOnboardingTimer(fn, delayMs) {
+        const timerId = setTimeout(() => {
+            this._onboardingTimers = (this._onboardingTimers || []).filter((id) => id !== timerId);
+            fn();
+        }, delayMs);
+        this._onboardingTimers.push(timerId);
+        return timerId;
+    }
+
+    async _loadOnboardingStatus({ preload = false } = {}) {
+        if (this.state.onboardingChecked || this._onboardingStatusPromise) {
+            return this._onboardingStatusPromise;
+        }
+        if (!preload && !this.isOnboardingDeferred) {
+            this.state.onboardingActive = true;
+            this.state.onboardingPhase = "loading";
+        }
+
+        const visitorId = getOrCreateOnboardingVisitorId();
+        this._onboardingStatusPromise = (async () => {
+            try {
+                const response = await this.rpc("/ai_chat/onboarding/status", {
+                    visitor_id: visitorId,
+                });
+                const status = normalizeOnboardingStatusResponse(response);
+                this.state.onboardingChecked = true;
+                this.state.onboardingCanSkip = status.canSkip;
+                if (status.needsProfile) {
+                    this.state.onboardingActive = true;
+                    this.state.onboardingPhase = "form";
+                    if (status.autoOpen && !this.isOnboardingDeferred && !this._isSidebarOpen?.()) {
+                        this.showSidebar?.();
+                    }
+                    requestAnimationFrame(() => {
+                        if (this.showOnboardingOverlay && this._isSidebarOpen?.()) {
+                            const emailInput = this.containerRef?.el?.querySelector?.("#aiOnboardEmail");
+                            emailInput?.focus?.();
+                        }
+                    });
+                } else {
+                    this.state.onboardingActive = false;
+                    this.state.onboardingPhase = "idle";
+                    if (this._isSidebarOpen?.() && !this.state.showRecorderPanel) {
+                        requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+                        this._scrollToLatestMessageOnOpen?.();
+                        this._focusComposerInput();
+                    }
+                }
+            } catch {
+                this.state.onboardingChecked = true;
+                this.state.onboardingActive = false;
+                this.state.onboardingPhase = "idle";
+                if (this._isSidebarOpen?.() && !this.state.showRecorderPanel) {
+                    this._focusComposerInput();
+                }
+            } finally {
+                this._onboardingStatusPromise = null;
+            }
+        })();
+
+        return this._onboardingStatusPromise;
+    }
+
+    onOnboardingTopicIconError(ev) {
+        const badge = ev?.currentTarget?.closest?.(".ai-onboard-topic-badge");
+        badge?.classList?.add?.("is-fallback");
+    }
+
+    onOnboardingFieldInput(field, value) {
+        if (!field || !Object.prototype.hasOwnProperty.call(this.state.onboardingForm, field)) {
+            return;
+        }
+        this.state.onboardingForm[field] = value;
+        if (field === "email" && this.state.onboardingErrors.email) {
+            this.state.onboardingErrors.email = "";
+        }
+        if (this.state.onboardingSubmitError) {
+            this.state.onboardingSubmitError = "";
+        }
+    }
+
+    onOnboardingToggleTopic(topic) {
+        this.state.onboardingForm.topics = toggleOnboardingTopic(
+            this.state.onboardingForm.topics,
+            topic
+        );
+        if (this.state.onboardingForm.topics.length && this.state.onboardingErrors.topics) {
+            this.state.onboardingErrors.topics = "";
+        }
+        if (this.state.onboardingSubmitError) {
+            this.state.onboardingSubmitError = "";
+        }
+    }
+
+    onOnboardingTopicPointerMove(ev) {
+        const card = ev?.currentTarget;
+        if (!card || typeof card.getBoundingClientRect !== "function") return;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = Math.round(ev.clientX - rect.left);
+        const y = Math.round(ev.clientY - rect.top);
+        card.style.setProperty("--mx", `${x}px`);
+        card.style.setProperty("--my", `${y}px`);
+    }
+
+    _injectOnboardingWelcomeSuggestion(completedForm, attempts = 25) {
+        const suggestion = buildOnboardingWelcomeSuggestion(
+            completedForm,
+            (text) => this.translate(text)
+        );
+        if (!suggestion) return;
+
+        if (!this.state.isChatInitialized && this.chatUiRef?.el) {
+            this.createAiChat();
+            this.state.isChatInitialized = true;
+        }
+
+        const item = this._injectAssistantToNlux(suggestion.text);
+        if (item) {
+            this._attachQuickReplies(item, suggestion.quickReplies);
+            requestAnimationFrame(() => this._scrollConversationToBottom?.({ smooth: true }));
+            return;
+        }
+
+        if (attempts > 1) {
+            this._scheduleOnboardingTimer(() => {
+                this._injectOnboardingWelcomeSuggestion(completedForm, attempts - 1);
+            }, 60);
+        }
+    }
+
+    _finishOnboardingReveal({ completedForm = null } = {}) {
+        this._clearOnboardingTimers();
+        this._onboardingDebugPreview = false;
+        this.state.onboardingActive = false;
+        this.state.onboardingPhase = "idle";
+        this.state.onboardingSubmitting = false;
+        this.state.onboardingJustCompleted = true;
+
+        requestAnimationFrame(() => {
+            window.dispatchEvent(new Event("resize"));
+            if (completedForm) {
+                this._injectOnboardingWelcomeSuggestion(completedForm);
+            } else {
+                this._scrollToLatestMessageOnOpen?.();
+            }
+            this._focusComposerInput();
+        });
+
+        this._scheduleOnboardingTimer(() => {
+            this.state.onboardingJustCompleted = false;
+        }, 620);
+    }
+
+    _playOnboardingCompletionTransition(completedForm = null) {
+        this._clearOnboardingTimers();
+        const formSnapshot = completedForm
+            ? {
+                  ...completedForm,
+                  topics: [...(completedForm.topics || [])],
+              }
+            : null;
+        const reducedMotion = Boolean(
+            window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+        );
+        if (reducedMotion) {
+            this._finishOnboardingReveal({ completedForm: formSnapshot });
+            return;
+        }
+
+        this.state.onboardingPhase = "folding";
+
+        this._scheduleOnboardingTimer(() => {
+            this.state.onboardingPhase = "transition";
+            this.state.onboardingStep = 1;
+            this.state.onboardingProgress = 30;
+        }, 210);
+
+        this._scheduleOnboardingTimer(() => {
+            this.state.onboardingStep = 2;
+            this.state.onboardingProgress = 72;
+        }, 640);
+
+        this._scheduleOnboardingTimer(() => {
+            this.state.onboardingStep = 3;
+            this.state.onboardingProgress = 100;
+        }, 1120);
+
+        this._scheduleOnboardingTimer(() => {
+            this.state.onboardingStep = 4;
+            this.state.onboardingPhase = "exiting";
+        }, 1520);
+
+        this._scheduleOnboardingTimer(() => {
+            this._finishOnboardingReveal({ completedForm: formSnapshot });
+        }, 1920);
+    }
+
+    async onOnboardingSubmit() {
+        if (this.state.onboardingSubmitting) return;
+
+        const { valid, errors, payload } = validateOnboardingForm(this.state.onboardingForm);
+        this.state.onboardingErrors = { ...errors };
+        if (!valid) {
+            return;
+        }
+
+        const completedForm = {
+            ...this.state.onboardingForm,
+            topics: [...payload.topics],
+        };
+
+        this.state.onboardingSubmitting = true;
+        this.state.onboardingSubmitError = "";
+
+        if (this._onboardingDebugPreview) {
+            this.state.onboardingSubmitting = false;
+            this._playOnboardingCompletionTransition(completedForm);
+            return;
+        }
+
+        try {
+            const response = await this.rpc("/ai_chat/onboarding/profile", {
+                profile: payload,
+                visitor_id: getOrCreateOnboardingVisitorId(),
+            });
+            if (response?.error) {
+                this.state.onboardingSubmitError = String(response.error);
+                this.state.onboardingSubmitting = false;
+                return;
+            }
+            this.state.onboardingSubmitting = false;
+            this._playOnboardingCompletionTransition(completedForm);
+        } catch {
+            this.state.onboardingSubmitError = _t("Could not save your profile. Please try again.");
+            this.state.onboardingSubmitting = false;
+        }
+    }
+
+    async onOnboardingSkip() {
+        if (!this.state.onboardingCanSkip || this.state.onboardingSubmitting) return;
+
+        this.state.onboardingSubmitting = true;
+        this.state.onboardingSubmitError = "";
+
+        if (!this._onboardingDebugPreview) {
+            try {
+                await this.rpc("/ai_chat/onboarding/skip", {
+                    visitor_id: getOrCreateOnboardingVisitorId(),
+                });
+            } catch {
+                // Non-blocking: allow user to proceed if skip was explicitly permitted.
+            }
+        }
+
+        this.state.onboardingPhase = "folding";
+        this._scheduleOnboardingTimer(() => {
+            this._finishOnboardingReveal();
+        }, 230);
     }
 
     _afterHidden() {

@@ -708,3 +708,239 @@ class AiChatController(http.Controller):
             return self._proxy_backend_response(response)
         except requests.RequestException:
             return {"error": "Exercise service is unavailable", "status": 503}
+
+    def _onboarding_proxy_context(self):
+        """Resolve authenticated backend URL and server-trusted headers for onboarding."""
+        params = request.env["ir.config_parameter"].sudo()
+        activation_status = params.get_str("odoo_tutor.activation_status", "inactive")
+        if activation_status == "revoked":
+            return {"error": "Tutor service installation was revoked", "status": 403}, None
+
+        raw_installation_id = params.get_str("odoo_tutor.installation_id", "")
+        credential = params.get_str("odoo_tutor.installation_credential", "")
+        try:
+            installation_id = str(uuid.UUID(raw_installation_id))
+            origin = canonical_https_origin(
+                request.httprequest.headers.get("Origin")
+                or request.httprequest.url_root
+                or params.get_str("web.base.url", "")
+            )
+            api_base = _server_api_base_for_request(
+                backend_api_base_from_ws_url(self._get_ws_base_url())
+            )
+        except (TypeError, ValueError, UnicodeError):
+            return {"error": "Tutor installation is not configured", "status": 503}, None
+
+        credential_api_base = params.get_str("odoo_tutor.installation_api_base", "").strip()
+        if credential_api_base and credential_api_base != api_base:
+            params.set_str("odoo_tutor.installation_credential", "")
+            params.set_str("odoo_tutor.activation_status", "inactive")
+            params.set_str("odoo_tutor.installation_api_base", "")
+            credential = ""
+
+        if not credential:
+            request.env.cr.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                ("odoo_tutor_trial_installation:" + installation_id,),
+            )
+            credential = params.get_str("odoo_tutor.installation_credential", "")
+            if not credential:
+                try:
+                    provisioned = requests.post(
+                        api_base + "/odoo/trial-installation",
+                        json={
+                            "installation_id": installation_id,
+                            "origin": origin,
+                            "addon_version": "20.0.1.0.2",
+                        },
+                        timeout=(3, 10),
+                        allow_redirects=False,
+                    )
+                    if provisioned.status_code != 200:
+                        return {"error": "Tutor trial service is unavailable", "status": 503}, None
+                    credential = parse_activation_response(
+                        provisioned.json(), installation_id
+                    )
+                    params.set_str("odoo_tutor.installation_credential", credential)
+                    params.set_str("odoo_tutor.activation_status", "active")
+                    params.set_str("odoo_tutor.installation_api_base", api_base)
+                except (requests.RequestException, ValueError, TypeError):
+                    return {"error": "Tutor trial service is unavailable", "status": 503}, None
+
+        if (
+            not isinstance(credential, str)
+            or not 32 <= len(credential) <= 4096
+            or any(ord(char) < 32 for char in credential)
+        ):
+            return {"error": "Tutor service installation is not active", "status": 401}, None
+
+        headers = {
+            "Authorization": "Bearer " + credential,
+            "X-Odoo-Database": request.env.cr.dbname,
+            "X-Odoo-User-Id": str(request.env.user.id),
+            "X-Odoo-User-Login": str(request.env.user.login or ""),
+            "X-Odoo-Origin": origin,
+        }
+        base_path = f"{api_base}/odoo/installations/{installation_id}/onboarding"
+        return None, (base_path, headers, origin)
+
+    @staticmethod
+    def _sanitize_visitor_id(raw_visitor_id):
+        value = str(raw_visitor_id or "").strip()
+        if not value or not (8 <= len(value) <= 64):
+            return None
+        if not all(ch.isalnum() or ch in {"_", "-"} for ch in value):
+            return None
+        return value
+
+    @staticmethod
+    def _sanitize_onboarding_profile(profile):
+        if not isinstance(profile, dict):
+            return {"error": "Profile payload is required", "status": 422}, None
+
+        email = str(profile.get("email") or "").strip().lower()[:254]
+        if not email or "@" not in email or "." not in email.split("@", 1)[-1] or " " in email:
+            return {"error": "Please enter a valid work email.", "status": 422}, None
+
+        raw_topics = profile.get("topics")
+        if not isinstance(raw_topics, list):
+            return {"error": "Select at least one focus area to continue.", "status": 422}, None
+
+        allowed_topics = {
+            "Sales",
+            "CRM",
+            "Inventory",
+            "Purchase",
+            "Accounting",
+            "Project",
+            "Manufacturing",
+            "Team Onboarding",
+        }
+        topics = []
+        for item in raw_topics[:16]:
+            cleaned = str(item or "").strip()[:80]
+            if cleaned in allowed_topics and cleaned not in topics:
+                topics.append(cleaned)
+        if not topics:
+            return {"error": "Select at least one focus area to continue.", "status": 422}, None
+
+        payload = {
+            "email": email,
+            "topics": topics,
+            "database": request.env.cr.dbname,
+            "user_id": request.env.user.id,
+            "login": request.env.user.login,
+        }
+
+        full_name = str(profile.get("full_name") or profile.get("fullName") or "").strip()[:160]
+        if full_name:
+            payload["full_name"] = full_name
+
+        phone = str(profile.get("phone") or "").strip()[:40]
+        if phone:
+            payload["phone"] = phone
+
+        company = str(profile.get("company") or "").strip()[:160]
+        if company:
+            payload["company"] = company
+
+        role = str(profile.get("role") or "").strip().lower()[:64]
+        if role in {"operations", "sales", "finance", "inventory", "consultant", "founder", "other"}:
+            payload["role"] = role
+
+        return None, payload
+
+    @http.route("/ai_chat/onboarding/status", type="jsonrpc", auth="user", methods=["POST"])
+    def onboarding_status_proxy(self, visitor_id=None, **kwargs):
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return err
+        base_path, headers, _origin = ctx
+        safe_visitor_id = self._sanitize_visitor_id(visitor_id)
+        if safe_visitor_id:
+            headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
+        try:
+            response = requests.get(
+                f"{base_path}/status",
+                headers=headers,
+                timeout=(3, 6),
+                allow_redirects=False,
+            )
+            if response.status_code in (404, 405, 501):
+                return {
+                    "ok": True,
+                    "needs_profile": False,
+                    "can_skip": False,
+                    "auto_open": False,
+                    "unsupported": True,
+                }
+            if response.status_code >= 400:
+                return self._proxy_backend_response(response)
+            body = response.json() if response.content else {}
+            if not isinstance(body, dict):
+                body = {}
+            return {
+                "ok": True,
+                "needs_profile": bool(body.get("needs_profile", False)),
+                "can_skip": bool(body.get("can_skip", False)),
+                "auto_open": bool(body.get("auto_open", False)),
+                "profile": body.get("profile") if isinstance(body.get("profile"), dict) else None,
+            }
+        except (requests.RequestException, ValueError, TypeError):
+            return {"error": "Onboarding service is unavailable", "status": 503}
+
+    @http.route("/ai_chat/onboarding/profile", type="jsonrpc", auth="user", methods=["POST"])
+    def onboarding_profile_proxy(self, profile=None, visitor_id=None, **kwargs):
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return err
+        validation_err, clean_payload = self._sanitize_onboarding_profile(profile)
+        if validation_err:
+            return validation_err
+        base_path, headers, origin = ctx
+        clean_payload["origin"] = origin
+        safe_visitor_id = self._sanitize_visitor_id(visitor_id)
+        if safe_visitor_id:
+            headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
+            clean_payload["visitor_id"] = safe_visitor_id
+        try:
+            response = requests.post(
+                f"{base_path}/profile",
+                json=clean_payload,
+                headers=headers,
+                timeout=(3, 10),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"error": "Onboarding service is unavailable", "status": 503}
+
+    @http.route("/ai_chat/onboarding/skip", type="jsonrpc", auth="user", methods=["POST"])
+    def onboarding_skip_proxy(self, visitor_id=None, **kwargs):
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return err
+        base_path, headers, origin = ctx
+        skip_payload = {
+            "database": request.env.cr.dbname,
+            "user_id": request.env.user.id,
+            "login": request.env.user.login,
+            "origin": origin,
+        }
+        safe_visitor_id = self._sanitize_visitor_id(visitor_id)
+        if safe_visitor_id:
+            headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
+            skip_payload["visitor_id"] = safe_visitor_id
+        try:
+            response = requests.post(
+                f"{base_path}/skip",
+                json=skip_payload,
+                headers=headers,
+                timeout=(3, 8),
+                allow_redirects=False,
+            )
+            if response.status_code in (404, 405, 501):
+                return {"ok": True, "skipped": True, "unsupported": True}
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"error": "Onboarding service is unavailable", "status": 503}

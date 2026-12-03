@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import {
+    ONBOARDING_TOPICS,
+    ONBOARDING_TOPIC_META,
+    buildOnboardingPayload,
+    buildOnboardingPrepStepLabel,
+    buildOnboardingWelcomeSuggestion,
+    createEmptyOnboardingForm,
+    extractOnboardingFirstName,
+    formatTopicList,
+    getOnboardingPreviewExercise,
+    getOrCreateOnboardingVisitorId,
+    isOnboardingFormReady,
+    isOnboardingOverlayVisible,
+    normalizeOnboardingStatusResponse,
+    shouldDeferOnboardingForActiveSession,
+    toggleOnboardingTopic,
+    validateOnboardingForm,
+} from "../../../odoo_mentor/static/src/core/onboarding_panel.js";
+
+describe("onboarding_panel", () => {
+    it("allows implicit optional fields and requires email + at least one topic", () => {
+        const empty = createEmptyOnboardingForm();
+        const invalid = validateOnboardingForm(empty);
+        expect(invalid.valid).toBe(false);
+        expect(invalid.errors.email).toBe("Please enter your work email.");
+        expect(invalid.errors.topics).toBe("Select at least one focus area to continue.");
+
+        const minimal = validateOnboardingForm({
+            email: "  Alex@Acme.IO ",
+            topics: ["Sales"],
+        });
+        expect(minimal.valid).toBe(true);
+        expect(minimal.errors).toEqual({ email: "", topics: "" });
+        expect(minimal.payload).toEqual({
+            email: "alex@acme.io",
+            topics: ["Sales"],
+        });
+    });
+
+    it("rejects malformed email addresses", () => {
+        const res = validateOnboardingForm({
+            email: "not-an-email",
+            topics: ["CRM"],
+        });
+        expect(res.valid).toBe(false);
+        expect(res.errors.email).toBe("Please enter a valid work email.");
+        expect(res.errors.topics).toBe("");
+    });
+
+    it("includes filled optional fields and filters unknown topics or roles", () => {
+        const payload = buildOnboardingPayload({
+            email: "alex@acme.io",
+            fullName: "  Alex   Rivera ",
+            phone: " +34 600 000 000 ",
+            company: " Acme Corp ",
+            role: "sales",
+            topics: ["Sales", "UnknownModule", "Inventory", "Sales"],
+        });
+        expect(payload).toEqual({
+            email: "alex@acme.io",
+            full_name: "Alex Rivera",
+            phone: "+34 600 000 000",
+            company: "Acme Corp",
+            role: "sales",
+            topics: ["Sales", "Inventory"],
+        });
+
+        const unknownRolePayload = buildOnboardingPayload({
+            email: "alex@acme.io",
+            role: "hacker_role",
+            topics: ["CRM"],
+        });
+        expect(unknownRolePayload.role).toBeUndefined();
+    });
+
+    it("toggles valid topics cleanly and ignores unknown topics", () => {
+        let topics = toggleOnboardingTopic([], "Sales");
+        expect(topics).toEqual(["Sales"]);
+        topics = toggleOnboardingTopic(topics, "Inventory");
+        expect(topics).toEqual(["Sales", "Inventory"]);
+        topics = toggleOnboardingTopic(topics, "Sales");
+        expect(topics).toEqual(["Inventory"]);
+        topics = toggleOnboardingTopic(topics, "InvalidTopic");
+        expect(topics).toEqual(["Inventory"]);
+        expect(ONBOARDING_TOPICS).toContain("Team Onboarding");
+    });
+
+    it("gracefully degrades status normalization when backend onboarding is unsupported", () => {
+        expect(normalizeOnboardingStatusResponse(null)).toEqual({
+            checked: true,
+            needsProfile: false,
+            canSkip: false,
+            autoOpen: false,
+            unsupported: true,
+        });
+        expect(normalizeOnboardingStatusResponse({ status: 404 })).toEqual({
+            checked: true,
+            needsProfile: false,
+            canSkip: false,
+            autoOpen: false,
+            unsupported: true,
+        });
+        expect(normalizeOnboardingStatusResponse({ unsupported: true })).toEqual({
+            checked: true,
+            needsProfile: false,
+            canSkip: false,
+            autoOpen: false,
+            unsupported: true,
+        });
+        expect(
+            normalizeOnboardingStatusResponse({
+                ok: true,
+                needs_profile: true,
+                can_skip: false,
+                auto_open: true,
+            })
+        ).toEqual({
+            checked: true,
+            needsProfile: true,
+            canSkip: false,
+            autoOpen: true,
+            unsupported: false,
+        });
+    });
+
+    it("provides official Odoo module icon URLs and persists a safe per-session visitor ID", () => {
+        for (const item of ONBOARDING_TOPIC_META) {
+            expect(item.iconUrl).toMatch(/^\/[a-z_]+\/static\/description\/icon\.png$/);
+        }
+
+        const mem = new Map();
+        const storage = {
+            getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+            setItem: (k, v) => mem.set(k, String(v)),
+        };
+        const first = getOrCreateOnboardingVisitorId(storage);
+        expect(first).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+        expect(getOrCreateOnboardingVisitorId(storage)).toBe(first);
+
+        mem.set("odoo_tutor.onboarding_visitor_id", "bad id!!");
+        const regenerated = getOrCreateOnboardingVisitorId(storage);
+        expect(regenerated).not.toBe("bad id!!");
+        expect(regenerated).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    });
+
+    it("defers onboarding overlay while recording, paused, dry-running, or running an exercise", () => {
+        expect(shouldDeferOnboardingForActiveSession()).toBe(false);
+        expect(shouldDeferOnboardingForActiveSession({ recorderStatus: "recording" })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ recorderStatus: "paused" })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ showRecorderPanel: true })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ dryRunActive: true })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ processActive: true })).toBe(true);
+
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                recorderStatus: "recording",
+                showRecorderPanel: false,
+            })
+        ).toBe(false);
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                processActive: true,
+            })
+        ).toBe(false);
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                recorderStatus: "idle",
+                showRecorderPanel: false,
+                dryRunActive: false,
+                processActive: false,
+            })
+        ).toBe(true);
+        expect(isOnboardingOverlayVisible({ onboardingActive: false })).toBe(false);
+    });
+
+    it("formats topic lists and dynamic transition checklist copy", () => {
+        expect(formatTopicList(["Sales"])).toBe("Sales");
+        expect(formatTopicList(["Sales", "Inventory"])).toBe("Sales & Inventory");
+        expect(formatTopicList(["Sales", "CRM", "Inventory"])).toBe("Sales, CRM & Inventory");
+        expect(buildOnboardingPrepStepLabel(["Sales", "Inventory"])).toBe(
+            "Loading Sales & Inventory guides"
+        );
+        expect(buildOnboardingPrepStepLabel([])).toBe("Loading guided Odoo exercises");
+    });
+
+    it("builds live exercise preview and extracts first name for transition greeting", () => {
+        expect(getOnboardingPreviewExercise([])).toBeNull();
+        expect(getOnboardingPreviewExercise(["Sales", "Inventory", "CRM"])).toEqual({
+            topic: "Sales",
+            title: "Create a B2B sales quotation from scratch",
+            prompt: "How to create a sales quotation from scratch for a new B2B customer?",
+            steps: 6,
+            extraCount: 2,
+        });
+        expect(extractOnboardingFirstName("  Alex   Rivera ")).toBe("Alex");
+        expect(extractOnboardingFirstName("")).toBe("");
+    });
+
+    it("builds real post-onboarding welcome message and clickable exercise quick replies", () => {
+        expect(buildOnboardingWelcomeSuggestion({ topics: [] })).toBeNull();
+        expect(isOnboardingFormReady({ email: "", topics: ["Sales"] })).toBe(false);
+        expect(isOnboardingFormReady({ email: "alex@acme.io", topics: ["Sales"] })).toBe(true);
+
+        const suggestion = buildOnboardingWelcomeSuggestion({
+            fullName: "Alex Rivera",
+            topics: ["Sales", "Inventory"],
+        });
+        expect(suggestion.text).toContain("Welcome, **Alex**!");
+        expect(suggestion.text).toContain("**Sales & Inventory**");
+        expect(suggestion.quickReplies).toEqual([
+            {
+                id: "onboarding_sa_0",
+                label: "Create a B2B sales quotation from scratch",
+                message: "How to create a sales quotation from scratch for a new B2B customer?",
+                variant: "primary",
+            },
+            {
+                id: "onboarding_in_1",
+                label: "Adjust stock with an inventory count",
+                message: "How to adjust stock with an inventory count?",
+                variant: "secondary",
+            },
+        ]);
+    });
+});
