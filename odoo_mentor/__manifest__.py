@@ -1,6 +1,6 @@
 {
     "name": "Odoo Tutor",
-    "version": "20.0.1.0.2",
+    "version": "20.0.1.0.3",
     "category": "Extra Tools",
     "summary": "Learn Odoo 20 with contextual AI guidance, hands-on exercises, and custom exercise recording for your company.",
     "description": """
@@ -57,6 +57,4 @@ Watch the full 1080p HD demo video: https://youtu.be/Ki0tSjDGM0k
     "application": True,
     "auto_install": False,
     "license": "OPL-1",
-    "price": 9.0,
-    "currency": "EUR",
 }

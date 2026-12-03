@@ -128,7 +128,7 @@ class AiChatController(http.Controller):
                         json={
                             "installation_id": installation_id,
                             "origin": origin,
-                            "addon_version": "20.0.1.0.2",
+                            "addon_version": "20.0.1.0.3",
                         },
                         timeout=(3, 10),
                         allow_redirects=False,
@@ -868,7 +868,7 @@ class AiChatController(http.Controller):
                         json={
                             "installation_id": installation_id,
                             "origin": origin,
-                            "addon_version": "20.0.1.0.2",
+                            "addon_version": "20.0.1.0.3",
                         },
                         timeout=(3, 10),
                         allow_redirects=False,
