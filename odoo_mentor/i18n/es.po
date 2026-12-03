@@ -439,3 +439,163 @@ msgstr "Muéstrame dónde"
 #: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
 msgid "The target element is not visible on this screen yet."
 msgstr "El elemento indicado aún no es visible en esta pantalla."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Workspace setup"
+msgstr "Configuración del espacio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Checking your workspace..."
+msgstr "Comprobando tu espacio..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Setting up your workspace"
+msgstr "Configurando tu espacio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Preparing your guided Odoo experience"
+msgstr "Preparando tu experiencia guiada en Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Profile saved"
+msgstr "Perfil guardado"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Loading %s guides"
+msgstr "Cargando guías de %s"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Loading guided Odoo exercises"
+msgstr "Cargando ejercicios guiados de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Workspace ready"
+msgstr "Espacio listo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Tailor your Odoo workspace"
+msgstr "Adapta tu espacio de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Choose your focus areas to jump straight into guided practice."
+msgstr "Elige tus áreas de interés para empezar directamente con práctica guiada."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Work email"
+msgstr "Correo de trabajo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Full name"
+msgstr "Nombre completo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Phone"
+msgstr "Teléfono"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Company"
+msgstr "Empresa"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Role"
+msgstr "Rol"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Select role"
+msgstr "Seleccionar rol"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "What do you want to learn?"
+msgstr "¿Qué quieres aprender?"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "%s selected"
+msgstr "%s seleccionados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Start learning"
+msgstr "Empezar a aprender"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Saving..."
+msgstr "Guardando..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Skip for now"
+msgstr "Omitir por ahora"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Please enter your work email."
+msgstr "Introduce tu correo de trabajo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Please enter a valid work email."
+msgstr "Introduce un correo de trabajo válido."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Select at least one focus area to continue."
+msgstr "Selecciona al menos un área de interés para continuar."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not save your profile. Please try again."
+msgstr "No se pudo guardar tu perfil. Inténtalo de nuevo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Operations / Admin"
+msgstr "Operaciones / Administración"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Sales / CRM"
+msgstr "Ventas / CRM"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Accounting / Finance"
+msgstr "Contabilidad / Finanzas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Inventory / Logistics"
+msgstr "Inventario / Logística"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Odoo Consultant / IT"
+msgstr "Consultor Odoo / TI"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Founder / Manager"
+msgstr "Fundador / Dirección"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Team Onboarding"
+msgstr "Onboarding de equipo"

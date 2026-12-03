@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import {
+    ONBOARDING_TOPICS,
+    buildOnboardingPayload,
+    buildOnboardingPrepStepLabel,
+    createEmptyOnboardingForm,
+    formatTopicList,
+    normalizeOnboardingStatusResponse,
+    toggleOnboardingTopic,
+    validateOnboardingForm,
+} from "../../../odoo_mentor/static/src/core/onboarding_panel.js";
+
+describe("onboarding_panel", () => {
+    it("allows implicit optional fields and requires email + at least one topic", () => {
+        const empty = createEmptyOnboardingForm();
+        const invalid = validateOnboardingForm(empty);
+        expect(invalid.valid).toBe(false);
+        expect(invalid.errors.email).toBe("Please enter your work email.");
+        expect(invalid.errors.topics).toBe("Select at least one focus area to continue.");
+
+        const minimal = validateOnboardingForm({
+            email: "  Alex@Acme.IO ",
+            topics: ["Sales"],
+        });
+        expect(minimal.valid).toBe(true);
+        expect(minimal.errors).toEqual({ email: "", topics: "" });
+        expect(minimal.payload).toEqual({
+            email: "alex@acme.io",
+            topics: ["Sales"],
+        });
+    });
+
+    it("rejects malformed email addresses", () => {
+        const res = validateOnboardingForm({
+            email: "not-an-email",
+            topics: ["CRM"],
+        });
+        expect(res.valid).toBe(false);
+        expect(res.errors.email).toBe("Please enter a valid work email.");
+        expect(res.errors.topics).toBe("");
+    });
+
+    it("includes filled optional fields and filters unknown topics or roles", () => {
+        const payload = buildOnboardingPayload({
+            email: "alex@acme.io",
+            fullName: "  Alex   Rivera ",
+            phone: " +34 600 000 000 ",
+            company: " Acme Corp ",
+            role: "sales",
+            topics: ["Sales", "UnknownModule", "Inventory", "Sales"],
+        });
+        expect(payload).toEqual({
+            email: "alex@acme.io",
+            full_name: "Alex Rivera",
+            phone: "+34 600 000 000",
+            company: "Acme Corp",
+            role: "sales",
+            topics: ["Sales", "Inventory"],
+        });
+
+        const unknownRolePayload = buildOnboardingPayload({
+            email: "alex@acme.io",
+            role: "hacker_role",
+            topics: ["CRM"],
+        });
+        expect(unknownRolePayload.role).toBeUndefined();
+    });
+
+    it("toggles valid topics cleanly and ignores unknown topics", () => {
+        let topics = toggleOnboardingTopic([], "Sales");
+        expect(topics).toEqual(["Sales"]);
+        topics = toggleOnboardingTopic(topics, "Inventory");
+        expect(topics).toEqual(["Sales", "Inventory"]);
+        topics = toggleOnboardingTopic(topics, "Sales");
+        expect(topics).toEqual(["Inventory"]);
+        topics = toggleOnboardingTopic(topics, "InvalidTopic");
+        expect(topics).toEqual(["Inventory"]);
+        expect(ONBOARDING_TOPICS).toContain("Team Onboarding");
+    });
+
+    it("gracefully degrades status normalization when backend onboarding is unsupported", () => {
+        expect(normalizeOnboardingStatusResponse(null)).toEqual({
+            checked: true,
+            needsProfile: false,
+            canSkip: false,
+            unsupported: true,
+        });
+        expect(normalizeOnboardingStatusResponse({ status: 404 })).toEqual({
+            checked: true,
+            needsProfile: false,
+            canSkip: false,
+            unsupported: true,
+        });
+        expect(normalizeOnboardingStatusResponse({ unsupported: true })).toEqual({
+            checked: true,
+            needsProfile: false,
+            canSkip: false,
+            unsupported: true,
+        });
+        expect(
+            normalizeOnboardingStatusResponse({
+                ok: true,
+                needs_profile: true,
+                can_skip: true,
+            })
+        ).toEqual({
+            checked: true,
+            needsProfile: true,
+            canSkip: true,
+            unsupported: false,
+        });
+    });
+
+    it("formats topic lists and dynamic transition checklist copy", () => {
+        expect(formatTopicList(["Sales"])).toBe("Sales");
+        expect(formatTopicList(["Sales", "Inventory"])).toBe("Sales & Inventory");
+        expect(formatTopicList(["Sales", "CRM", "Inventory"])).toBe("Sales, CRM & Inventory");
+        expect(buildOnboardingPrepStepLabel(["Sales", "Inventory"])).toBe(
+            "Loading Sales & Inventory guides"
+        );
+        expect(buildOnboardingPrepStepLabel([])).toBe("Loading guided Odoo exercises");
+    });
+});

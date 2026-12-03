@@ -699,7 +699,193 @@ const SCENARIOS = [
     viewport: { width: 1280, height: 760 },
     sidebarWidth: "420px",
   },
+  {
+    name: "onboarding-form-light",
+    kind: "onboarding",
+    phase: "form",
+    canSkip: false,
+    theme: "light",
+    viewport: { width: 1280, height: 760 },
+    sidebarWidth: "420px",
+  },
+  {
+    name: "onboarding-form-dark",
+    kind: "onboarding",
+    phase: "form",
+    canSkip: true,
+    theme: "dark",
+    viewport: { width: 1280, height: 760 },
+    sidebarWidth: "420px",
+  },
+  {
+    name: "onboarding-transition-light",
+    kind: "onboarding",
+    phase: "transition",
+    theme: "light",
+    viewport: { width: 1280, height: 760 },
+    sidebarWidth: "420px",
+  },
 ];
+
+function buildOnboardingPanelHtml({
+  theme = "light",
+  sidebarWidth = "420px",
+  phase = "form",
+  canSkip = false,
+} = {}) {
+  const isDark = theme === "dark";
+  const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
+  const topics = [
+    "Sales",
+    "CRM",
+    "Inventory",
+    "Purchase",
+    "Accounting",
+    "Project",
+    "Manufacturing",
+    "Team Onboarding",
+  ];
+  const selectedTopics = new Set(["Sales", "Inventory"]);
+  const chipsHtml = topics
+    .map((topic) => {
+      const active = selectedTopics.has(topic);
+      return `<button type="button" class="ai-onboard-chip ${active ? "is-selected" : ""}" aria-pressed="${active ? "true" : "false"}"><span class="ai-onboard-chip-check">${active ? "✓" : ""}</span><span>${topic}</span></button>`;
+    })
+    .join("");
+
+  const bodyHtml =
+    phase === "transition"
+      ? `<div class="ai-onboard-transition">
+          <div class="ai-onboard-transition-card">
+            <div class="ai-onboard-emblem ai-onboard-emblem-lg"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
+            <h6 class="ai-onboard-transition-title">Setting up your workspace</h6>
+            <p class="ai-onboard-transition-sub">Preparing your guided Odoo experience</p>
+            <div class="ai-onboard-progress-track"><div class="ai-onboard-progress-fill" style="width: 68%;"></div></div>
+            <ul class="ai-onboard-checklist">
+              <li class="ai-onboard-check-item is-done"><span class="ai-onboard-check-mark">✓</span><span>Profile saved</span></li>
+              <li class="ai-onboard-check-item is-active"><span class="ai-onboard-check-mark">2</span><span>Loading Sales &amp; Inventory guides</span></li>
+              <li class="ai-onboard-check-item"><span class="ai-onboard-check-mark">3</span><span>Workspace ready</span></li>
+            </ul>
+          </div>
+        </div>`
+      : `<form class="ai-onboard-form-shell flex-grow-1 d-flex flex-column h-100">
+          <div class="ai-onboard-scroll flex-grow-1">
+            <div class="ai-onboard-hero">
+              <div class="ai-onboard-emblem"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
+              <div class="ai-onboard-hero-copy">
+                <h6 class="ai-onboard-title">Tailor your Odoo workspace</h6>
+                <p class="ai-onboard-subtitle">Choose your focus areas to jump straight into guided practice.</p>
+              </div>
+            </div>
+            <div class="ai-onboard-divider"></div>
+            <div class="ai-onboard-fields">
+              <div class="ai-onboard-field">
+                <label class="ai-onboard-label">Work email <span class="ai-onboard-req">*</span></label>
+                <input class="ai-onboard-input" type="email" value="alex@acme.io" placeholder="you@company.com" />
+              </div>
+              <div class="ai-onboard-row">
+                <div class="ai-onboard-field">
+                  <label class="ai-onboard-label">Full name</label>
+                  <input class="ai-onboard-input" type="text" value="Alex Rivera" placeholder="Alex Rivera" />
+                </div>
+                <div class="ai-onboard-field">
+                  <label class="ai-onboard-label">Phone</label>
+                  <input class="ai-onboard-input" type="tel" placeholder="+34 600 000 000" />
+                </div>
+              </div>
+              <div class="ai-onboard-row">
+                <div class="ai-onboard-field">
+                  <label class="ai-onboard-label">Company</label>
+                  <input class="ai-onboard-input" type="text" placeholder="Acme Corp" />
+                </div>
+                <div class="ai-onboard-field">
+                  <label class="ai-onboard-label">Role</label>
+                  <select class="ai-onboard-input ai-onboard-select"><option>Sales / CRM</option></select>
+                </div>
+              </div>
+              <div class="ai-onboard-field">
+                <div class="ai-onboard-label-bar">
+                  <label class="ai-onboard-label">What do you want to learn? <span class="ai-onboard-req">*</span></label>
+                  <span class="ai-onboard-count">2 selected</span>
+                </div>
+                <div class="ai-onboard-topics">${chipsHtml}</div>
+              </div>
+            </div>
+          </div>
+          <div class="ai-onboard-footer">
+            <button type="submit" class="ai-onboard-submit"><span>Start learning</span><span class="ai-onboard-submit-arrow">→</span></button>
+            ${canSkip ? `<button type="button" class="ai-onboard-skip">Skip for now</button>` : ""}
+          </div>
+        </form>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: ${isDark ? "#0b101b" : "#f1f5f9"};
+  }
+  .d-flex { display: flex !important; }
+  .flex-column { flex-direction: column !important; }
+  .flex-grow-1 { flex-grow: 1; }
+  .h-100 { height: 100%; }
+  .offcanvas {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1050;
+    visibility: visible;
+    transform: none;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+  }
+  ${novaCss}
+  ${sidebarCss}
+</style>
+</head>
+<body>
+  <div class="offcanvas offcanvas-end d-flex flex-column show ${themeClass}" id="offcanvasAiSidebar" style="width: ${sidebarWidth};">
+    <div class="offcanvas-header ai-sidebar-header">
+      <div class="ai-sidebar-header-main">
+        <div class="ai-sidebar-brand">
+          <span class="ai-sidebar-brand-mark">💬</span>
+          <div class="ai-sidebar-brand-copy">
+            <h5 class="offcanvas-title" style="margin:0;">Odoo Tutor</h5>
+            <div class="ai-sidebar-subtitle">Workspace setup</div>
+          </div>
+        </div>
+      </div>
+      <div class="ai-sidebar-header-actions">
+        <button type="button" class="btn ai-sidebar-close" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column">
+      <div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100">
+        <div class="ai-onboarding-panel flex-grow-1 d-flex flex-column h-100">
+          ${bodyHtml}
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
 
 async function run() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -730,7 +916,9 @@ async function run() {
             ? buildSpotlightHtml()
             : scenario.kind === "recorder"
               ? buildRecorderPanelHtml(scenario)
-              : buildFixtureHtml(scenario);
+              : scenario.kind === "onboarding"
+                ? buildOnboardingPanelHtml(scenario)
+                : buildFixtureHtml(scenario);
       await page.setContent(html, { waitUntil: "load" });
       if (scenario.review) {
         await page.evaluate(() => {
@@ -801,6 +989,37 @@ async function run() {
               fitsSidebar: badgeRect.width === 24 && badgeRect.height === 24,
             },
             horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          };
+        });
+      } else if (scenario.kind === "onboarding") {
+        await page.locator("#offcanvasAiSidebar").screenshot({ path: screenshotPath });
+        metrics = await page.evaluate(() => {
+          const sidebar = document.querySelector("#offcanvasAiSidebar");
+          const submitBtn = document.querySelector(".ai-onboard-submit");
+          const transitionCard = document.querySelector(".ai-onboard-transition-card");
+          const selectEl = document.querySelector(".ai-onboard-select");
+          const measured = submitBtn || transitionCard;
+          const rect = measured.getBoundingClientRect();
+          const sidebarRect = sidebar.getBoundingClientRect();
+          const style = submitBtn ? getComputedStyle(submitBtn) : null;
+          const selectNoRepeat = selectEl
+            ? getComputedStyle(selectEl).backgroundRepeat === "no-repeat"
+            : true;
+          return {
+            quotaBtn: {
+              color: style ? style.color : "rgb(255, 255, 255)",
+              backgroundColor: style ? style.backgroundColor : "transparent",
+              whiteSpace: "normal",
+              height: Math.round(submitBtn ? rect.height : 42),
+              width: Math.round(rect.width),
+              fitsBubble:
+                selectNoRepeat &&
+                rect.left >= sidebarRect.left - 1 &&
+                rect.right <= sidebarRect.right + 1,
+              fitsSidebar: rect.right <= sidebarRect.right + 1 && rect.bottom <= sidebarRect.bottom + 1,
+            },
+            selectNoRepeat,
+            horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
           };
         });
       } else if (scenario.kind === "recorder") {
