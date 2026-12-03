@@ -599,3 +599,103 @@ msgstr "Fundador / Dirección"
 #: odoo_mentor/static/src/core/onboarding_panel.js:1
 msgid "Team Onboarding"
 msgstr "Onboarding de equipo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Hands-on walkthroughs and live spotlights built right into your screens."
+msgstr "Guías paso a paso y señaladores en vivo integrados en tus pantallas."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Guided exercises"
+msgstr "Ejercicios guiados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Visual spotlights"
+msgstr "Guías visuales"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "In-context answers"
+msgstr "Respuestas en contexto"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Up first in your workspace"
+msgstr "Primero en tu espacio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "%s guided steps"
+msgstr "%s pasos guiados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "+%s more focus areas queued"
+msgstr "+%s áreas de interés preparadas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Pick any module above to preview your first hands-on Odoo session."
+msgstr "Elige cualquier módulo arriba para previsualizar tu primera sesión práctica en Odoo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Welcome, %s"
+msgstr "Bienvenido, %s"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Your workspace is ready"
+msgstr "Tu espacio está listo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Preparing your interactive Odoo workspace"
+msgstr "Preparando tu espacio interactivo de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Interactive spotlights ready"
+msgstr "Guías visuales listas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Quotes & orders"
+msgstr "Presupuestos y pedidos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Leads & pipeline"
+msgstr "Oportunidades y flujo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Stock & routes"
+msgstr "Stock y rutas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "RFQs & vendors"
+msgstr "Solicitudes y proveedores"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Invoices & bank"
+msgstr "Facturas y bancos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Tasks & stages"
+msgstr "Tareas y etapas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "BOMs & orders"
+msgstr "LdM y órdenes"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/onboarding_panel.js:1
+msgid "Custom flows"
+msgstr "Flujos propios"

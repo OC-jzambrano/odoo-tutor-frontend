@@ -4,7 +4,9 @@ import {
     buildOnboardingPayload,
     buildOnboardingPrepStepLabel,
     createEmptyOnboardingForm,
+    extractOnboardingFirstName,
     formatTopicList,
+    getOnboardingPreviewExercise,
     normalizeOnboardingStatusResponse,
     toggleOnboardingTopic,
     validateOnboardingForm,
@@ -119,5 +121,17 @@ describe("onboarding_panel", () => {
             "Loading Sales & Inventory guides"
         );
         expect(buildOnboardingPrepStepLabel([])).toBe("Loading guided Odoo exercises");
+    });
+
+    it("builds live exercise preview and extracts first name for transition greeting", () => {
+        expect(getOnboardingPreviewExercise([])).toBeNull();
+        expect(getOnboardingPreviewExercise(["Sales", "Inventory", "CRM"])).toEqual({
+            topic: "Sales",
+            title: "Create a B2B sales quotation from scratch",
+            steps: 6,
+            extraCount: 2,
+        });
+        expect(extractOnboardingFirstName("  Alex   Rivera ")).toBe("Alex");
+        expect(extractOnboardingFirstName("")).toBe("");
     });
 });

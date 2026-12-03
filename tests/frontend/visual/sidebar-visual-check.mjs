@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { renderInlineMarkdownHtml } from "../../../odoo_mentor/static/src/core/format_markdown.js";
 import { buildRecorderModuleOptions } from "../../../odoo_mentor/static/src/core/recording_draft.js";
+import { ONBOARDING_TOPIC_META } from "../../../odoo_mentor/static/src/core/onboarding_panel.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../../..");
@@ -15,6 +16,10 @@ const novaCss = fs.readFileSync(
 );
 const sidebarCss = fs.readFileSync(
   path.join(ROOT, "odoo_mentor/static/src/webclient/sidebar/ai_sidebar.css"),
+  "utf8",
+);
+const onboardingCss = fs.readFileSync(
+  path.join(ROOT, "odoo_mentor/static/src/webclient/sidebar/ai_onboarding.css"),
   "utf8",
 );
 const togglerCss = fs.readFileSync(
@@ -705,8 +710,8 @@ const SCENARIOS = [
     phase: "form",
     canSkip: false,
     theme: "light",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "onboarding-form-dark",
@@ -718,66 +723,81 @@ const SCENARIOS = [
     sidebarWidth: "420px",
   },
   {
+    name: "onboarding-form-tall-light",
+    kind: "onboarding",
+    phase: "form",
+    canSkip: false,
+    empty: true,
+    theme: "light",
+    viewport: { width: 1440, height: 1117 },
+    sidebarWidth: "600px",
+  },
+  {
     name: "onboarding-transition-light",
     kind: "onboarding",
     phase: "transition",
     theme: "light",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
 ];
 
 function buildOnboardingPanelHtml({
   theme = "light",
-  sidebarWidth = "420px",
+  sidebarWidth = "600px",
   phase = "form",
   canSkip = false,
+  empty = false,
 } = {}) {
   const isDark = theme === "dark";
   const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
-  const topics = [
-    "Sales",
-    "CRM",
-    "Inventory",
-    "Purchase",
-    "Accounting",
-    "Project",
-    "Manufacturing",
-    "Team Onboarding",
-  ];
-  const selectedTopics = new Set(["Sales", "Inventory"]);
-  const chipsHtml = topics
-    .map((topic) => {
-      const active = selectedTopics.has(topic);
-      return `<button type="button" class="ai-onboard-chip ${active ? "is-selected" : ""}" aria-pressed="${active ? "true" : "false"}"><span class="ai-onboard-chip-check">${active ? "✓" : ""}</span><span>${topic}</span></button>`;
-    })
-    .join("");
+  const selectedTopics = new Set(empty ? [] : ["Sales", "Inventory"]);
+  const topicCardsHtml = ONBOARDING_TOPIC_META.map((card) => {
+    const active = selectedTopics.has(card.id);
+    return `<button type="button" class="ai-onboard-topic-card ${active ? "is-selected" : ""}" aria-pressed="${active ? "true" : "false"}"><span class="ai-onboard-topic-badge">${card.code}</span><span class="ai-onboard-topic-copy"><span class="ai-onboard-topic-name">${card.id}</span><span class="ai-onboard-topic-sub">${card.subtitle}</span></span><span class="ai-onboard-topic-check">${active ? "✓" : ""}</span></button>`;
+  }).join("");
 
   const bodyHtml =
     phase === "transition"
-      ? `<div class="ai-onboard-transition">
-          <div class="ai-onboard-transition-card">
-            <div class="ai-onboard-emblem ai-onboard-emblem-lg"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
-            <h6 class="ai-onboard-transition-title">Setting up your workspace</h6>
-            <p class="ai-onboard-transition-sub">Preparing your guided Odoo experience</p>
-            <div class="ai-onboard-progress-track"><div class="ai-onboard-progress-fill" style="width: 68%;"></div></div>
-            <ul class="ai-onboard-checklist">
-              <li class="ai-onboard-check-item is-done"><span class="ai-onboard-check-mark">✓</span><span>Profile saved</span></li>
-              <li class="ai-onboard-check-item is-active"><span class="ai-onboard-check-mark">2</span><span>Loading Sales &amp; Inventory guides</span></li>
-              <li class="ai-onboard-check-item"><span class="ai-onboard-check-mark">3</span><span>Workspace ready</span></li>
+      ? `<div class="ai-onboard-stage">
+          <div class="ai-onboard-stage-grid"></div>
+          <div class="ai-onboard-stage-inner">
+            <div class="ai-onboard-medallion-wrap">
+              <span class="ai-onboard-ring ai-onboard-ring-outer"></span>
+              <span class="ai-onboard-ring ai-onboard-ring-inner"></span>
+              <div class="ai-onboard-medallion"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
+            </div>
+            <div class="ai-onboard-stage-eyebrow">ODOO TUTOR</div>
+            <div class="ai-onboard-stage-title">Welcome, Alex</div>
+            <div class="ai-onboard-stage-sub">Preparing your interactive Odoo workspace</div>
+            <div class="ai-onboard-stage-pills">
+              <span class="ai-onboard-stage-pill is-armed">✓ Sales</span>
+              <span class="ai-onboard-stage-pill is-armed">✓ Inventory</span>
+            </div>
+            <div class="ai-onboard-stage-rail"><div class="ai-onboard-stage-rail-fill" style="width: 72%;"></div></div>
+            <ul class="ai-onboard-stage-steps">
+              <li class="ai-onboard-stage-step is-done"><span class="ai-onboard-stage-step-dot">✓</span><span>Profile saved</span></li>
+              <li class="ai-onboard-stage-step is-active"><span class="ai-onboard-stage-step-dot">2</span><span>Loading Sales &amp; Inventory guides</span></li>
+              <li class="ai-onboard-stage-step"><span class="ai-onboard-stage-step-dot">3</span><span>Interactive spotlights ready</span></li>
             </ul>
           </div>
         </div>`
       : `<form class="ai-onboard-form-shell flex-grow-1 d-flex flex-column h-100">
           <div class="ai-onboard-scroll flex-grow-1">
-            <div class="ai-onboard-hero">
-              <div class="ai-onboard-emblem"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
-              <div class="ai-onboard-hero-copy">
-                <h6 class="ai-onboard-title">Tailor your Odoo workspace</h6>
-                <p class="ai-onboard-subtitle">Choose your focus areas to jump straight into guided practice.</p>
+            <div class="ai-onboard-banner">
+              <div class="ai-onboard-banner-top">
+                <div class="ai-onboard-emblem"><img src="${avatarDataUrl}" alt="Odoo Tutor" /></div>
+                <div class="ai-onboard-hero-copy">
+                  <div class="ai-onboard-title">Tailor your Odoo workspace</div>
+                  <div class="ai-onboard-subtitle">Hands-on walkthroughs and live spotlights built right into your screens.</div>
+                </div>
+              </div>
+              <div class="ai-onboard-pillars">
+                <div class="ai-onboard-pillar"><span class="ai-onboard-pillar-num">01</span><span>Guided exercises</span></div>
+                <div class="ai-onboard-pillar"><span class="ai-onboard-pillar-num">02</span><span>Visual spotlights</span></div>
+                <div class="ai-onboard-pillar"><span class="ai-onboard-pillar-num">03</span><span>In-context answers</span></div>
               </div>
             </div>
-            <div class="ai-onboard-divider"></div>
             <div class="ai-onboard-fields">
               <div class="ai-onboard-field">
                 <label class="ai-onboard-label">Work email <span class="ai-onboard-req">*</span></label>
@@ -803,14 +823,27 @@ function buildOnboardingPanelHtml({
                   <select class="ai-onboard-input ai-onboard-select"><option>Sales / CRM</option></select>
                 </div>
               </div>
-              <div class="ai-onboard-field">
+              <div class="ai-onboard-field ai-onboard-field-topics">
                 <div class="ai-onboard-label-bar">
                   <label class="ai-onboard-label">What do you want to learn? <span class="ai-onboard-req">*</span></label>
-                  <span class="ai-onboard-count">2 selected</span>
+                  ${selectedTopics.size ? `<span class="ai-onboard-count">${selectedTopics.size} selected</span>` : ""}
                 </div>
-                <div class="ai-onboard-topics">${chipsHtml}</div>
+                <div class="ai-onboard-topics-grid">${topicCardsHtml}</div>
               </div>
             </div>
+            ${empty
+              ? `<div class="ai-onboard-preview">
+              <div class="ai-onboard-preview-head"><span class="ai-onboard-preview-kicker">Up first in your workspace</span></div>
+              <div class="ai-onboard-preview-empty">Pick any module above to preview your first hands-on Odoo session.</div>
+            </div>`
+              : `<div class="ai-onboard-preview is-active">
+              <div class="ai-onboard-preview-head">
+                <span class="ai-onboard-preview-kicker">Up first in your workspace</span>
+                <span class="ai-onboard-preview-tag">Sales</span>
+              </div>
+              <div class="ai-onboard-preview-title">Create a B2B sales quotation from scratch</div>
+              <div class="ai-onboard-preview-meta">6 guided steps · +1 more focus area queued</div>
+            </div>`}
           </div>
           <div class="ai-onboard-footer">
             <button type="submit" class="ai-onboard-submit"><span>Start learning</span><span class="ai-onboard-submit-arrow">→</span></button>
@@ -855,8 +888,12 @@ function buildOnboardingPanelHtml({
     cursor: pointer;
     font: inherit;
   }
+  /* Simulate Odoo/Bootstrap global typography that leaks into the sidebar. */
+  h1, h2, h3, h4, h5, h6 { color: #374151; margin-bottom: .5rem; }
+  p { color: #4b5563; margin-bottom: 1rem; }
   ${novaCss}
   ${sidebarCss}
+  ${onboardingCss}
 </style>
 </head>
 <body>
@@ -996,15 +1033,54 @@ async function run() {
         metrics = await page.evaluate(() => {
           const sidebar = document.querySelector("#offcanvasAiSidebar");
           const submitBtn = document.querySelector(".ai-onboard-submit");
-          const transitionCard = document.querySelector(".ai-onboard-transition-card");
+          const stageEl = document.querySelector(".ai-onboard-stage");
+          const previewEl = document.querySelector(".ai-onboard-preview");
+          const footerEl = document.querySelector(".ai-onboard-footer");
           const selectEl = document.querySelector(".ai-onboard-select");
-          const measured = submitBtn || transitionCard;
+          const measured = submitBtn || stageEl;
           const rect = measured.getBoundingClientRect();
           const sidebarRect = sidebar.getBoundingClientRect();
           const style = submitBtn ? getComputedStyle(submitBtn) : null;
           const selectNoRepeat = selectEl
             ? getComputedStyle(selectEl).backgroundRepeat === "no-repeat"
             : true;
+          const blankGapPx =
+            previewEl && footerEl
+              ? Math.max(
+                  0,
+                  Math.round(
+                    footerEl.getBoundingClientRect().top -
+                      previewEl.getBoundingClientRect().bottom
+                  )
+                )
+              : 0;
+          const parseRgb = (value) => (value.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+          const luminance = ([r, g, b]) => {
+            const ch = [r, g, b].map((v) => {
+              const c = v / 255;
+              return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+          };
+          const effectiveBg = (el) => {
+            let node = el;
+            while (node) {
+              const bg = getComputedStyle(node).backgroundColor;
+              const parts = (bg.match(/[\d.]+/g) || []).map(Number);
+              if (parts.length >= 3 && (parts[3] === undefined || parts[3] > 0.5)) return parts.slice(0, 3);
+              node = node.parentElement;
+            }
+            return [255, 255, 255];
+          };
+          const contrastOf = (el) => {
+            if (!el) return 21;
+            const fg = luminance(parseRgb(getComputedStyle(el).color));
+            const bg = luminance(effectiveBg(el));
+            return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+          };
+          const titleEl = document.querySelector(".ai-onboard-title");
+          const subEl = document.querySelector(".ai-onboard-subtitle");
+          const minContrast = Number(Math.min(contrastOf(titleEl), contrastOf(subEl)).toFixed(2));
           return {
             quotaBtn: {
               color: style ? style.color : "rgb(255, 255, 255)",
@@ -1014,11 +1090,15 @@ async function run() {
               width: Math.round(rect.width),
               fitsBubble:
                 selectNoRepeat &&
+                blankGapPx <= 160 &&
+                minContrast >= 4.5 &&
                 rect.left >= sidebarRect.left - 1 &&
                 rect.right <= sidebarRect.right + 1,
               fitsSidebar: rect.right <= sidebarRect.right + 1 && rect.bottom <= sidebarRect.bottom + 1,
             },
             selectNoRepeat,
+            blankGapPx,
+            minContrast,
             horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
           };
         });

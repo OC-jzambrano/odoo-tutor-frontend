@@ -80,8 +80,11 @@ import {
 import {
     ONBOARDING_ROLES,
     ONBOARDING_TOPICS,
+    ONBOARDING_TOPIC_META,
     buildOnboardingPrepStepLabel,
     createEmptyOnboardingForm,
+    extractOnboardingFirstName,
+    getOnboardingPreviewExercise,
     normalizeOnboardingStatusResponse,
     toggleOnboardingTopic,
     validateOnboardingForm,
@@ -1430,8 +1433,24 @@ export class AiSidebar extends Component {
         return ONBOARDING_TOPICS;
     }
 
+    get onboardingTopicCards() {
+        return ONBOARDING_TOPIC_META;
+    }
+
     get onboardingRoleOptions() {
         return ONBOARDING_ROLES;
+    }
+
+    get onboardingPreviewExercise() {
+        return getOnboardingPreviewExercise(this.state.onboardingForm?.topics);
+    }
+
+    get onboardingStageGreeting() {
+        const firstName = extractOnboardingFirstName(this.state.onboardingForm?.fullName);
+        if (firstName) {
+            return _t("Welcome, %s", firstName);
+        }
+        return _t("Your workspace is ready");
     }
 
     get onboardingPrepStepLabel() {
@@ -2991,26 +3010,26 @@ export class AiSidebar extends Component {
 
         this.state.onboardingPhase = "transition";
         this.state.onboardingStep = 1;
-        this.state.onboardingProgress = 28;
+        this.state.onboardingProgress = 30;
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingStep = 2;
-            this.state.onboardingProgress = 68;
-        }, 280);
+            this.state.onboardingProgress = 72;
+        }, 380);
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingStep = 3;
             this.state.onboardingProgress = 100;
-        }, 640);
+        }, 860);
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingStep = 4;
             this.state.onboardingPhase = "exiting";
-        }, 960);
+        }, 1260);
 
         this._scheduleOnboardingTimer(() => {
             this._finishOnboardingReveal();
-        }, 1220);
+        }, 1620);
     }
 
     async onOnboardingSubmit() {

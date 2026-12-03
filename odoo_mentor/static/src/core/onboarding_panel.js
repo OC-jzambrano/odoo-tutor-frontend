@@ -1,15 +1,65 @@
 /** @odoo-module **/
 
-export const ONBOARDING_TOPICS = [
-    "Sales",
-    "CRM",
-    "Inventory",
-    "Purchase",
-    "Accounting",
-    "Project",
-    "Manufacturing",
-    "Team Onboarding",
+export const ONBOARDING_TOPIC_META = [
+    {
+        id: "Sales",
+        code: "SA",
+        subtitle: "Quotes & orders",
+        sampleExercise: "Create a B2B sales quotation from scratch",
+        sampleSteps: 6,
+    },
+    {
+        id: "CRM",
+        code: "CR",
+        subtitle: "Leads & pipeline",
+        sampleExercise: "Create and qualify a CRM opportunity",
+        sampleSteps: 5,
+    },
+    {
+        id: "Inventory",
+        code: "IN",
+        subtitle: "Stock & routes",
+        sampleExercise: "Adjust stock with an inventory count",
+        sampleSteps: 5,
+    },
+    {
+        id: "Purchase",
+        code: "PU",
+        subtitle: "RFQs & vendors",
+        sampleExercise: "Merge two RFQs into one purchase order",
+        sampleSteps: 5,
+    },
+    {
+        id: "Accounting",
+        code: "AC",
+        subtitle: "Invoices & bank",
+        sampleExercise: "Confirm a customer invoice and register payment",
+        sampleSteps: 4,
+    },
+    {
+        id: "Project",
+        code: "PR",
+        subtitle: "Tasks & stages",
+        sampleExercise: "Configure task dependencies in Odoo Project",
+        sampleSteps: 5,
+    },
+    {
+        id: "Manufacturing",
+        code: "MF",
+        subtitle: "BOMs & orders",
+        sampleExercise: "Plan and complete a manufacturing order",
+        sampleSteps: 6,
+    },
+    {
+        id: "Team Onboarding",
+        code: "TO",
+        subtitle: "Custom flows",
+        sampleExercise: "Record a custom guided walkthrough for your team",
+        sampleSteps: 4,
+    },
 ];
+
+export const ONBOARDING_TOPICS = ONBOARDING_TOPIC_META.map((item) => item.id);
 
 export const ONBOARDING_ROLES = [
     { value: "operations", label: "Operations / Admin" },
@@ -23,6 +73,7 @@ export const ONBOARDING_ROLES = [
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_TOPICS = new Set(ONBOARDING_TOPICS);
+const TOPIC_META_BY_ID = new Map(ONBOARDING_TOPIC_META.map((item) => [item.id, item]));
 const ALLOWED_ROLES = new Set(ONBOARDING_ROLES.map((item) => item.value));
 
 function cleanField(value, maxLength = 160) {
@@ -63,6 +114,25 @@ export function toggleOnboardingTopic(topics, topic) {
         return current.filter((item) => item !== topic);
     }
     return [...current, topic];
+}
+
+export function getOnboardingPreviewExercise(topics) {
+    const cleaned = normalizeSelectedTopics(topics);
+    if (!cleaned.length) return null;
+    const primary = TOPIC_META_BY_ID.get(cleaned[0]);
+    if (!primary) return null;
+    return {
+        topic: primary.id,
+        title: primary.sampleExercise,
+        steps: primary.sampleSteps,
+        extraCount: Math.max(0, cleaned.length - 1),
+    };
+}
+
+export function extractOnboardingFirstName(fullName) {
+    const cleaned = cleanField(fullName, 160);
+    if (!cleaned) return "";
+    return cleaned.split(" ")[0].slice(0, 40);
 }
 
 export function buildOnboardingPayload(form) {
