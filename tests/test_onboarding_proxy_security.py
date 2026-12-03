@@ -17,6 +17,10 @@ def test_onboarding_proxy_derives_server_identity_and_blocks_redirects():
     assert '"X-Odoo-Database": request.env.cr.dbname' in section
     assert '"X-Odoo-User-Id": str(request.env.user.id)' in section
     assert '"X-Odoo-User-Login": str(request.env.user.login or "")' in section
+    assert '"X-Odoo-Origin": origin' in section
+    assert '"X-Odoo-Visitor-Id": safe_visitor_id' in section
+    assert "def _sanitize_visitor_id" in section
+    assert '"auto_open": bool(body.get("auto_open", False))' in section
     assert "allow_redirects=False" in section
     assert '"/ai_chat/onboarding/status"' in section
     assert '"/ai_chat/onboarding/profile"' in section

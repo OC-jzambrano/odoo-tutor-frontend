@@ -1161,7 +1161,16 @@
                                                     t-on-mousemove="this.onOnboardingTopicPointerMove"
                                                     t-on-click.stop.prevent="() => this.onOnboardingToggleTopic(topicCard.id)"
                                                 >
-                                                    <span class="ai-onboard-topic-badge" aria-hidden="true" t-out="topicCard.code"/>
+                                                    <span class="ai-onboard-topic-badge" aria-hidden="true">
+                                                        <img
+                                                            class="ai-onboard-topic-icon"
+                                                            t-att-src="topicCard.iconUrl"
+                                                            alt=""
+                                                            loading="lazy"
+                                                            t-on-error="this.onOnboardingTopicIconError"
+                                                        />
+                                                        <span class="ai-onboard-topic-code" t-out="topicCard.code"/>
+                                                    </span>
                                                     <span class="ai-onboard-topic-copy">
                                                         <span class="ai-onboard-topic-name" t-out="this.translate(topicCard.id)"/>
                                                         <span class="ai-onboard-topic-sub" t-out="this.translate(topicCard.subtitle)"/>

@@ -4,6 +4,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Sales",
         code: "SA",
+        iconUrl: "/sale_management/static/description/icon.png",
         subtitle: "Quotes & orders",
         sampleExercise: "Create a B2B sales quotation from scratch",
         samplePrompt: "How to create a sales quotation from scratch for a new B2B customer?",
@@ -12,6 +13,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "CRM",
         code: "CR",
+        iconUrl: "/crm/static/description/icon.png",
         subtitle: "Leads & pipeline",
         sampleExercise: "Create and qualify a CRM opportunity",
         samplePrompt: "How to manually create an opportunity in Odoo CRM?",
@@ -20,6 +22,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Inventory",
         code: "IN",
+        iconUrl: "/stock/static/description/icon.png",
         subtitle: "Stock & routes",
         sampleExercise: "Adjust stock with an inventory count",
         samplePrompt: "How to adjust stock with an inventory count?",
@@ -28,6 +31,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Purchase",
         code: "PU",
+        iconUrl: "/purchase/static/description/icon.png",
         subtitle: "RFQs & vendors",
         sampleExercise: "Merge two RFQs into one purchase order",
         samplePrompt: "How to merge two RFQs into one purchase order?",
@@ -36,6 +40,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Accounting",
         code: "AC",
+        iconUrl: "/account/static/description/icon.png",
         subtitle: "Invoices & bank",
         sampleExercise: "Confirm a customer invoice and register payment",
         samplePrompt: "How to confirm a customer invoice and register payment in Odoo Accounting?",
@@ -44,6 +49,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Project",
         code: "PR",
+        iconUrl: "/project/static/description/icon.png",
         subtitle: "Tasks & stages",
         sampleExercise: "Configure task dependencies in Odoo Project",
         samplePrompt: "How to configure task dependencies in Odoo Project?",
@@ -52,6 +58,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Manufacturing",
         code: "MF",
+        iconUrl: "/mrp/static/description/icon.png",
         subtitle: "BOMs & orders",
         sampleExercise: "Plan and complete a manufacturing order",
         samplePrompt: "How to plan and complete a manufacturing order in Odoo Manufacturing?",
@@ -60,6 +67,7 @@ export const ONBOARDING_TOPIC_META = [
     {
         id: "Team Onboarding",
         code: "TO",
+        iconUrl: "/hr/static/description/icon.png",
         subtitle: "Custom flows",
         sampleExercise: "Record a custom guided walkthrough for your team",
         samplePrompt: "How can I record a custom guided exercise for my team?",
@@ -80,9 +88,50 @@ export const ONBOARDING_ROLES = [
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const VISITOR_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const ONBOARDING_VISITOR_STORAGE_KEY = "odoo_tutor.onboarding_visitor_id";
 const ALLOWED_TOPICS = new Set(ONBOARDING_TOPICS);
 const TOPIC_META_BY_ID = new Map(ONBOARDING_TOPIC_META.map((item) => [item.id, item]));
 const ALLOWED_ROLES = new Set(ONBOARDING_ROLES.map((item) => item.value));
+
+function generateVisitorToken() {
+    try {
+        if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+            return globalThis.crypto.randomUUID();
+        }
+    } catch {
+        // Fall back to timestamp + random hex below.
+    }
+    const rand = Math.random().toString(16).slice(2, 14);
+    const ts = Date.now().toString(16);
+    return `v_${ts}_${rand}`.slice(0, 48);
+}
+
+export function getOrCreateOnboardingVisitorId(storage = null) {
+    let targetStorage = storage;
+    if (!targetStorage) {
+        try {
+            targetStorage = globalThis.sessionStorage || null;
+        } catch {
+            targetStorage = null;
+        }
+    }
+    try {
+        const existing = targetStorage?.getItem?.(ONBOARDING_VISITOR_STORAGE_KEY);
+        if (typeof existing === "string" && VISITOR_ID_PATTERN.test(existing.trim())) {
+            return existing.trim();
+        }
+    } catch {
+        // Ignore storage read errors.
+    }
+    const fresh = generateVisitorToken();
+    try {
+        targetStorage?.setItem?.(ONBOARDING_VISITOR_STORAGE_KEY, fresh);
+    } catch {
+        // Ignore storage write errors (e.g., restricted iframe/private mode).
+    }
+    return fresh;
+}
 
 function cleanField(value, maxLength = 160) {
     return String(value || "")
@@ -239,6 +288,7 @@ export function normalizeOnboardingStatusResponse(response) {
             checked: true,
             needsProfile: false,
             canSkip: false,
+            autoOpen: false,
             unsupported: true,
         };
     }
@@ -248,6 +298,7 @@ export function normalizeOnboardingStatusResponse(response) {
             checked: true,
             needsProfile: false,
             canSkip: false,
+            autoOpen: false,
             unsupported: true,
         };
     }
@@ -257,6 +308,7 @@ export function normalizeOnboardingStatusResponse(response) {
             checked: true,
             needsProfile: false,
             canSkip: false,
+            autoOpen: false,
             unsupported: false,
             error: String(response.error),
         };
@@ -266,6 +318,7 @@ export function normalizeOnboardingStatusResponse(response) {
         checked: true,
         needsProfile: response.needs_profile === true,
         canSkip: response.can_skip === true,
+        autoOpen: response.auto_open === true,
         unsupported: false,
     };
 }

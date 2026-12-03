@@ -779,9 +779,19 @@ class AiChatController(http.Controller):
             "X-Odoo-Database": request.env.cr.dbname,
             "X-Odoo-User-Id": str(request.env.user.id),
             "X-Odoo-User-Login": str(request.env.user.login or ""),
+            "X-Odoo-Origin": origin,
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/onboarding"
-        return None, (base_path, headers)
+        return None, (base_path, headers, origin)
+
+    @staticmethod
+    def _sanitize_visitor_id(raw_visitor_id):
+        value = str(raw_visitor_id or "").strip()
+        if not value or not (8 <= len(value) <= 64):
+            return None
+        if not all(ch.isalnum() or ch in {"_", "-"} for ch in value):
+            return None
+        return value
 
     @staticmethod
     def _sanitize_onboarding_profile(profile):
@@ -841,11 +851,14 @@ class AiChatController(http.Controller):
         return None, payload
 
     @http.route("/ai_chat/onboarding/status", type="jsonrpc", auth="user", methods=["POST"])
-    def onboarding_status_proxy(self, **kwargs):
+    def onboarding_status_proxy(self, visitor_id=None, **kwargs):
         err, ctx = self._onboarding_proxy_context()
         if err:
             return err
-        base_path, headers = ctx
+        base_path, headers, _origin = ctx
+        safe_visitor_id = self._sanitize_visitor_id(visitor_id)
+        if safe_visitor_id:
+            headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
         try:
             response = requests.get(
                 f"{base_path}/status",
@@ -858,6 +871,7 @@ class AiChatController(http.Controller):
                     "ok": True,
                     "needs_profile": False,
                     "can_skip": False,
+                    "auto_open": False,
                     "unsupported": True,
                 }
             if response.status_code >= 400:
@@ -869,20 +883,26 @@ class AiChatController(http.Controller):
                 "ok": True,
                 "needs_profile": bool(body.get("needs_profile", False)),
                 "can_skip": bool(body.get("can_skip", False)),
+                "auto_open": bool(body.get("auto_open", False)),
                 "profile": body.get("profile") if isinstance(body.get("profile"), dict) else None,
             }
         except (requests.RequestException, ValueError, TypeError):
             return {"error": "Onboarding service is unavailable", "status": 503}
 
     @http.route("/ai_chat/onboarding/profile", type="jsonrpc", auth="user", methods=["POST"])
-    def onboarding_profile_proxy(self, profile=None, **kwargs):
+    def onboarding_profile_proxy(self, profile=None, visitor_id=None, **kwargs):
         err, ctx = self._onboarding_proxy_context()
         if err:
             return err
         validation_err, clean_payload = self._sanitize_onboarding_profile(profile)
         if validation_err:
             return validation_err
-        base_path, headers = ctx
+        base_path, headers, origin = ctx
+        clean_payload["origin"] = origin
+        safe_visitor_id = self._sanitize_visitor_id(visitor_id)
+        if safe_visitor_id:
+            headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
+            clean_payload["visitor_id"] = safe_visitor_id
         try:
             response = requests.post(
                 f"{base_path}/profile",
@@ -896,19 +916,25 @@ class AiChatController(http.Controller):
             return {"error": "Onboarding service is unavailable", "status": 503}
 
     @http.route("/ai_chat/onboarding/skip", type="jsonrpc", auth="user", methods=["POST"])
-    def onboarding_skip_proxy(self, **kwargs):
+    def onboarding_skip_proxy(self, visitor_id=None, **kwargs):
         err, ctx = self._onboarding_proxy_context()
         if err:
             return err
-        base_path, headers = ctx
+        base_path, headers, origin = ctx
+        skip_payload = {
+            "database": request.env.cr.dbname,
+            "user_id": request.env.user.id,
+            "login": request.env.user.login,
+            "origin": origin,
+        }
+        safe_visitor_id = self._sanitize_visitor_id(visitor_id)
+        if safe_visitor_id:
+            headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
+            skip_payload["visitor_id"] = safe_visitor_id
         try:
             response = requests.post(
                 f"{base_path}/skip",
-                json={
-                    "database": request.env.cr.dbname,
-                    "user_id": request.env.user.id,
-                    "login": request.env.user.login,
-                },
+                json=skip_payload,
                 headers=headers,
                 timeout=(3, 8),
                 allow_redirects=False,

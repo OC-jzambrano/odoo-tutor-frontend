@@ -752,9 +752,9 @@ function buildOnboardingPanelHtml({
   const isDark = theme === "dark";
   const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
   const selectedTopics = new Set(empty ? [] : ["Sales", "Inventory"]);
-  const topicCardsHtml = ONBOARDING_TOPIC_META.map((card) => {
+  const topicCardsHtml = ONBOARDING_TOPIC_META.map((card, index) => {
     const active = selectedTopics.has(card.id);
-    return `<button type="button" class="ai-onboard-topic-card ${active ? "is-selected" : ""}" aria-pressed="${active ? "true" : "false"}"><span class="ai-onboard-topic-badge">${card.code}</span><span class="ai-onboard-topic-copy"><span class="ai-onboard-topic-name">${card.id}</span><span class="ai-onboard-topic-sub">${card.subtitle}</span></span><span class="ai-onboard-topic-check">${active ? "✓" : ""}</span></button>`;
+    return `<button type="button" class="ai-onboard-topic-card ${active ? "is-selected" : ""}" style="--card-i: ${index};" aria-pressed="${active ? "true" : "false"}"><span class="ai-onboard-topic-badge is-fallback"><span class="ai-onboard-topic-code">${card.code}</span></span><span class="ai-onboard-topic-copy"><span class="ai-onboard-topic-name">${card.id}</span><span class="ai-onboard-topic-sub">${card.subtitle}</span></span><span class="ai-onboard-topic-check">${active ? "✓" : ""}</span></button>`;
   }).join("");
 
   const bodyHtml =

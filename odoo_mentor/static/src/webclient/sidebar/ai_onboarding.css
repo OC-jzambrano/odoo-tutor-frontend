@@ -444,20 +444,40 @@
 }
 
 #offcanvasAiSidebar .ai-onboard-topic-badge {
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     flex: 0 0 auto;
-    border-radius: 8px;
+    border-radius: 9px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.03em;
-    background-color: var(--tutor-surface-soft);
+    background-color: #ffffff;
     border: 1px solid var(--tutor-border);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     color: var(--tutor-accent-strong);
-    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-icon {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    display: block;
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-code {
+    display: none;
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-badge.is-fallback .ai-onboard-topic-icon {
+    display: none;
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-badge.is-fallback .ai-onboard-topic-code {
+    display: inline;
 }
 
 #offcanvasAiSidebar .ai-onboard-topic-copy {
@@ -509,6 +529,13 @@
 }
 
 #offcanvasAiSidebar .ai-onboard-topic-card.is-selected .ai-onboard-topic-badge {
+    background-color: #ffffff;
+    border-color: rgba(113, 75, 103, 0.45);
+    box-shadow: 0 2px 8px rgba(113, 75, 103, 0.16);
+    transform: scale(1.03);
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-card.is-selected .ai-onboard-topic-badge.is-fallback {
     background-color: var(--tutor-accent-strong);
     border-color: var(--tutor-accent-strong);
     color: #ffffff;
@@ -915,7 +942,8 @@
     #offcanvasAiSidebar .ai-onboard-fields { gap: 16px; }
     #offcanvasAiSidebar .ai-onboard-input { height: 42px; }
     #offcanvasAiSidebar .ai-onboard-topics-grid { gap: 10px; }
-    #offcanvasAiSidebar .ai-onboard-topic-badge { width: 34px; height: 34px; }
+    #offcanvasAiSidebar .ai-onboard-topic-badge { width: 38px; height: 38px; }
+    #offcanvasAiSidebar .ai-onboard-topic-icon { width: 26px; height: 26px; }
     #offcanvasAiSidebar .ai-onboard-banner { padding: 20px 20px 16px 22px; }
     #offcanvasAiSidebar .ai-onboard-preview { padding: 16px; }
 }
@@ -1008,6 +1036,12 @@
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-topic-badge {
+    background-color: rgba(255, 255, 255, 0.94);
+    border-color: rgba(148, 163, 184, 0.28);
+    color: var(--tutor-accent-strong);
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-onboard-topic-badge.is-fallback {
     background-color: rgba(30, 41, 59, 0.85);
     border-color: rgba(148, 163, 184, 0.2);
     color: #e4bdda;
@@ -1020,6 +1054,11 @@
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-topic-card.is-selected .ai-onboard-topic-badge {
+    background-color: #ffffff;
+    border-color: #c28eb4;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-onboard-topic-card.is-selected .ai-onboard-topic-badge.is-fallback {
     background-color: #875a7b;
     border-color: #a9759b;
     color: #ffffff;

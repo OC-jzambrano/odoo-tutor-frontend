@@ -86,6 +86,7 @@ import {
     createEmptyOnboardingForm,
     extractOnboardingFirstName,
     getOnboardingPreviewExercise,
+    getOrCreateOnboardingVisitorId,
     isOnboardingFormReady,
     normalizeOnboardingStatusResponse,
     toggleOnboardingTopic,
@@ -707,6 +708,11 @@ export class AiSidebar extends Component {
             this._loadRecorderPermission();
             this._loadRecorderModuleOptions();
             this.state.breadcrumbPath = this._getCurrentBreadcrumbPath();
+            this._scheduleOnboardingTimer(() => {
+                if (!this.state.onboardingChecked && !this._onboardingDebugPreview) {
+                    this._loadOnboardingStatus({ preload: true });
+                }
+            }, 600);
 
             this.contextInterval = setInterval(() => {
                 this._syncColorScheme();
@@ -2918,25 +2924,35 @@ export class AiSidebar extends Component {
         return timerId;
     }
 
-    async _loadOnboardingStatus() {
+    async _loadOnboardingStatus({ preload = false } = {}) {
         if (this.state.onboardingChecked || this._onboardingStatusPromise) {
             return this._onboardingStatusPromise;
         }
-        this.state.onboardingActive = true;
-        this.state.onboardingPhase = "loading";
+        if (!preload) {
+            this.state.onboardingActive = true;
+            this.state.onboardingPhase = "loading";
+        }
 
+        const visitorId = getOrCreateOnboardingVisitorId();
         this._onboardingStatusPromise = (async () => {
             try {
-                const response = await this.rpc("/ai_chat/onboarding/status", {});
+                const response = await this.rpc("/ai_chat/onboarding/status", {
+                    visitor_id: visitorId,
+                });
                 const status = normalizeOnboardingStatusResponse(response);
                 this.state.onboardingChecked = true;
                 this.state.onboardingCanSkip = status.canSkip;
                 if (status.needsProfile) {
                     this.state.onboardingActive = true;
                     this.state.onboardingPhase = "form";
+                    if (status.autoOpen && !this._isSidebarOpen?.()) {
+                        this.showSidebar?.();
+                    }
                     requestAnimationFrame(() => {
-                        const emailInput = this.containerRef?.el?.querySelector?.("#aiOnboardEmail");
-                        emailInput?.focus?.();
+                        if (this._isSidebarOpen?.()) {
+                            const emailInput = this.containerRef?.el?.querySelector?.("#aiOnboardEmail");
+                            emailInput?.focus?.();
+                        }
                     });
                 } else {
                     this.state.onboardingActive = false;
@@ -2960,6 +2976,11 @@ export class AiSidebar extends Component {
         })();
 
         return this._onboardingStatusPromise;
+    }
+
+    onOnboardingTopicIconError(ev) {
+        const badge = ev?.currentTarget?.closest?.(".ai-onboard-topic-badge");
+        badge?.classList?.add?.("is-fallback");
     }
 
     onOnboardingFieldInput(field, value) {
@@ -3118,6 +3139,7 @@ export class AiSidebar extends Component {
         try {
             const response = await this.rpc("/ai_chat/onboarding/profile", {
                 profile: payload,
+                visitor_id: getOrCreateOnboardingVisitorId(),
             });
             if (response?.error) {
                 this.state.onboardingSubmitError = String(response.error);
@@ -3140,7 +3162,9 @@ export class AiSidebar extends Component {
 
         if (!this._onboardingDebugPreview) {
             try {
-                await this.rpc("/ai_chat/onboarding/skip", {});
+                await this.rpc("/ai_chat/onboarding/skip", {
+                    visitor_id: getOrCreateOnboardingVisitorId(),
+                });
             } catch {
                 // Non-blocking: allow user to proceed if skip was explicitly permitted.
             }

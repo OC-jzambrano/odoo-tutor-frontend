@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     ONBOARDING_TOPICS,
+    ONBOARDING_TOPIC_META,
     buildOnboardingPayload,
     buildOnboardingPrepStepLabel,
     buildOnboardingWelcomeSuggestion,
@@ -8,6 +9,7 @@ import {
     extractOnboardingFirstName,
     formatTopicList,
     getOnboardingPreviewExercise,
+    getOrCreateOnboardingVisitorId,
     isOnboardingFormReady,
     normalizeOnboardingStatusResponse,
     toggleOnboardingTopic,
@@ -87,32 +89,57 @@ describe("onboarding_panel", () => {
             checked: true,
             needsProfile: false,
             canSkip: false,
+            autoOpen: false,
             unsupported: true,
         });
         expect(normalizeOnboardingStatusResponse({ status: 404 })).toEqual({
             checked: true,
             needsProfile: false,
             canSkip: false,
+            autoOpen: false,
             unsupported: true,
         });
         expect(normalizeOnboardingStatusResponse({ unsupported: true })).toEqual({
             checked: true,
             needsProfile: false,
             canSkip: false,
+            autoOpen: false,
             unsupported: true,
         });
         expect(
             normalizeOnboardingStatusResponse({
                 ok: true,
                 needs_profile: true,
-                can_skip: true,
+                can_skip: false,
+                auto_open: true,
             })
         ).toEqual({
             checked: true,
             needsProfile: true,
-            canSkip: true,
+            canSkip: false,
+            autoOpen: true,
             unsupported: false,
         });
+    });
+
+    it("provides official Odoo module icon URLs and persists a safe per-session visitor ID", () => {
+        for (const item of ONBOARDING_TOPIC_META) {
+            expect(item.iconUrl).toMatch(/^\/[a-z_]+\/static\/description\/icon\.png$/);
+        }
+
+        const mem = new Map();
+        const storage = {
+            getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+            setItem: (k, v) => mem.set(k, String(v)),
+        };
+        const first = getOrCreateOnboardingVisitorId(storage);
+        expect(first).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+        expect(getOrCreateOnboardingVisitorId(storage)).toBe(first);
+
+        mem.set("odoo_tutor.onboarding_visitor_id", "bad id!!");
+        const regenerated = getOrCreateOnboardingVisitorId(storage);
+        expect(regenerated).not.toBe("bad id!!");
+        expect(regenerated).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     });
 
     it("formats topic lists and dynamic transition checklist copy", () => {
