@@ -14,7 +14,7 @@
 @keyframes tutor-onboard-chat-reveal {
     from {
         opacity: 0;
-        transform: translateY(14px) scale(0.992);
+        transform: translateY(18px) scale(0.986);
     }
     to {
         opacity: 1;
@@ -25,7 +25,7 @@
 @keyframes tutor-onboard-rise {
     from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(12px);
     }
     to {
         opacity: 1;
@@ -33,10 +33,10 @@
     }
 }
 
-@keyframes tutor-onboard-stage-in {
+@keyframes tutor-onboard-card-in {
     from {
         opacity: 0;
-        transform: translateY(18px) scale(0.975);
+        transform: translateY(11px) scale(0.975);
     }
     to {
         opacity: 1;
@@ -44,14 +44,65 @@
     }
 }
 
+@keyframes tutor-onboard-check-pop {
+    0% { transform: scale(0.65); }
+    60% { transform: scale(1.18); }
+    100% { transform: scale(1.04); }
+}
+
+@keyframes tutor-onboard-preview-swap {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes tutor-onboard-arrow-nudge {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(4px); }
+}
+
+@keyframes tutor-onboard-stage-iris {
+    from {
+        opacity: 0.25;
+        clip-path: circle(8% at 50% 42%);
+        transform: scale(0.97);
+    }
+    to {
+        opacity: 1;
+        clip-path: circle(135% at 50% 42%);
+        transform: scale(1);
+    }
+}
+
+@keyframes tutor-onboard-medallion-settle {
+    from {
+        opacity: 0;
+        transform: scale(0.76) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes tutor-onboard-ticks-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
 @keyframes tutor-onboard-ring-breathe {
     0%, 100% {
-        transform: scale(0.96);
-        opacity: 0.45;
+        transform: scale(0.95);
+        opacity: 0.42;
     }
     50% {
-        transform: scale(1.06);
-        opacity: 0.9;
+        transform: scale(1.07);
+        opacity: 0.92;
     }
 }
 
@@ -82,6 +133,15 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    transition:
+        opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#offcanvasAiSidebar .ai-onboard-form-shell.is-folding {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.965);
+    pointer-events: none;
 }
 
 #offcanvasAiSidebar .ai-onboard-scroll {
@@ -327,6 +387,8 @@
 
 #offcanvasAiSidebar .ai-onboard-topic-card {
     appearance: none;
+    position: relative;
+    overflow: hidden;
     border: 1px solid var(--tutor-border);
     background-color: var(--tutor-surface);
     color: var(--tutor-text);
@@ -339,18 +401,37 @@
     align-items: center;
     gap: 9px;
     min-width: 0;
+    animation: tutor-onboard-card-in 0.38s cubic-bezier(0.16, 1, 0.3, 1) calc(80ms + var(--card-i, 0) * 38ms) both;
     transition:
         border-color 0.18s ease,
         background-color 0.18s ease,
-        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-        box-shadow 0.18s ease;
+        transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.2s ease;
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        140px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(113, 75, 103, 0.09),
+        transparent 68%
+    );
+    opacity: 0;
+    transition: opacity 0.22s ease;
+    pointer-events: none;
+}
+
+#offcanvasAiSidebar .ai-onboard-topic-card:hover::after {
+    opacity: 1;
 }
 
 #offcanvasAiSidebar .ai-onboard-topic-card:hover {
-    border-color: rgba(113, 75, 103, 0.45);
+    border-color: rgba(113, 75, 103, 0.48);
     background-color: var(--tutor-surface-subtle);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
 }
 
 #offcanvasAiSidebar .ai-onboard-topic-card:active {
@@ -437,7 +518,8 @@
     background-color: var(--tutor-accent-strong);
     border-color: var(--tutor-accent-strong);
     color: #ffffff;
-    transform: scale(1.06);
+    transform: scale(1.04);
+    animation: tutor-onboard-check-pop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 /* Live Dynamic Preview Strip — updates immediately when modules are picked */
@@ -480,6 +562,10 @@
     background-color: var(--tutor-accent-soft);
     padding: 2px 8px;
     border-radius: 999px;
+}
+
+#offcanvasAiSidebar .ai-onboard-preview-body {
+    animation: tutor-onboard-preview-swap 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 #offcanvasAiSidebar .ai-onboard-preview-title {
@@ -556,6 +642,14 @@
     transform: translateX(4px);
 }
 
+#offcanvasAiSidebar .ai-onboard-submit.is-ready {
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12), 0 12px 26px rgba(113, 75, 103, 0.3);
+}
+
+#offcanvasAiSidebar .ai-onboard-submit.is-ready .ai-onboard-submit-arrow {
+    animation: tutor-onboard-arrow-nudge 1.9s ease-in-out infinite;
+}
+
 #offcanvasAiSidebar .ai-onboard-skip {
     appearance: none;
     border: 0;
@@ -590,18 +684,21 @@
     padding: 32px 24px;
     color: #ffffff;
     background:
-        radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.1), transparent 52%),
+        radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.11), transparent 52%),
         linear-gradient(165deg, #3c2135 0%, #583550 48%, #714b67 100%);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    animation: tutor-onboard-stage-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    clip-path: inset(0 0 0 0 round 14px);
+    animation: tutor-onboard-stage-iris 0.54s cubic-bezier(0.16, 1, 0.3, 1) both;
     transition:
-        opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        clip-path 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #offcanvasAiSidebar .ai-onboard-stage.is-curtain-lift {
+    clip-path: inset(0 0 100% 0 round 14px);
     opacity: 0;
-    transform: translateY(-28px) scale(0.985);
+    transform: translateY(-18px);
     pointer-events: none;
 }
 
@@ -645,15 +742,21 @@
     pointer-events: none;
 }
 
+#offcanvasAiSidebar .ai-onboard-ring-ticks {
+    inset: -10px;
+    border: 1px dashed rgba(255, 255, 255, 0.22);
+    animation: tutor-onboard-ticks-spin 18s linear infinite;
+}
+
 #offcanvasAiSidebar .ai-onboard-ring-outer {
     inset: 0;
-    animation: tutor-onboard-ring-breathe 2.6s ease-in-out infinite;
+    animation: tutor-onboard-ring-breathe 2.4s ease-in-out infinite;
 }
 
 #offcanvasAiSidebar .ai-onboard-ring-inner {
     inset: 12px;
-    border-color: rgba(255, 255, 255, 0.36);
-    animation: tutor-onboard-ring-breathe 2.6s ease-in-out 0.35s infinite;
+    border-color: rgba(255, 255, 255, 0.38);
+    animation: tutor-onboard-ring-breathe 2.4s ease-in-out 0.35s infinite;
 }
 
 #offcanvasAiSidebar .ai-onboard-medallion {
@@ -669,6 +772,7 @@
     box-shadow:
         0 16px 34px rgba(24, 11, 21, 0.36),
         0 0 0 4px rgba(255, 255, 255, 0.14);
+    animation: tutor-onboard-medallion-settle 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s both;
 }
 
 #offcanvasAiSidebar .ai-onboard-medallion img {
@@ -728,7 +832,8 @@
     background-color: #ffffff;
     border-color: #ffffff;
     color: #4f2f47;
-    transform: translateY(-1px);
+    transform: translateY(-2px) scale(1.03);
+    transition-delay: calc(var(--pill-i, 0) * 90ms);
 }
 
 #offcanvasAiSidebar .ai-onboard-stage-rail {
@@ -889,6 +994,14 @@
     border-color: rgba(148, 163, 184, 0.2);
 }
 
+#offcanvasAiSidebar.is-dark-theme .ai-onboard-topic-card::after {
+    background: radial-gradient(
+        140px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(216, 169, 203, 0.14),
+        transparent 68%
+    );
+}
+
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-topic-card:hover {
     background-color: rgba(30, 41, 59, 0.72);
     border-color: rgba(183, 133, 171, 0.55);
@@ -952,14 +1065,19 @@
 
 @media (prefers-reduced-motion: reduce) {
     #offcanvasAiSidebar .ai-chat-panel.is-onboarding-revealed,
+    #offcanvasAiSidebar .ai-onboard-form-shell,
     #offcanvasAiSidebar .ai-onboard-banner,
     #offcanvasAiSidebar .ai-onboard-fields,
     #offcanvasAiSidebar .ai-onboard-preview,
+    #offcanvasAiSidebar .ai-onboard-preview-body,
     #offcanvasAiSidebar .ai-onboard-stage,
+    #offcanvasAiSidebar .ai-onboard-medallion,
+    #offcanvasAiSidebar .ai-onboard-ring-ticks,
     #offcanvasAiSidebar .ai-onboard-ring-outer,
     #offcanvasAiSidebar .ai-onboard-ring-inner,
     #offcanvasAiSidebar .ai-onboard-stage-rail-fill,
     #offcanvasAiSidebar .ai-onboard-topic-card,
+    #offcanvasAiSidebar .ai-onboard-topic-check,
     #offcanvasAiSidebar .ai-onboard-submit-arrow {
         animation: none !important;
         transition: none !important;

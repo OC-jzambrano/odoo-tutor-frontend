@@ -6,6 +6,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "SA",
         subtitle: "Quotes & orders",
         sampleExercise: "Create a B2B sales quotation from scratch",
+        samplePrompt: "How to create a sales quotation from scratch for a new B2B customer?",
         sampleSteps: 6,
     },
     {
@@ -13,6 +14,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "CR",
         subtitle: "Leads & pipeline",
         sampleExercise: "Create and qualify a CRM opportunity",
+        samplePrompt: "How to manually create an opportunity in Odoo CRM?",
         sampleSteps: 5,
     },
     {
@@ -20,6 +22,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "IN",
         subtitle: "Stock & routes",
         sampleExercise: "Adjust stock with an inventory count",
+        samplePrompt: "How to adjust stock with an inventory count?",
         sampleSteps: 5,
     },
     {
@@ -27,6 +30,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "PU",
         subtitle: "RFQs & vendors",
         sampleExercise: "Merge two RFQs into one purchase order",
+        samplePrompt: "How to merge two RFQs into one purchase order?",
         sampleSteps: 5,
     },
     {
@@ -34,6 +38,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "AC",
         subtitle: "Invoices & bank",
         sampleExercise: "Confirm a customer invoice and register payment",
+        samplePrompt: "How to confirm a customer invoice and register payment in Odoo Accounting?",
         sampleSteps: 4,
     },
     {
@@ -41,6 +46,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "PR",
         subtitle: "Tasks & stages",
         sampleExercise: "Configure task dependencies in Odoo Project",
+        samplePrompt: "How to configure task dependencies in Odoo Project?",
         sampleSteps: 5,
     },
     {
@@ -48,6 +54,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "MF",
         subtitle: "BOMs & orders",
         sampleExercise: "Plan and complete a manufacturing order",
+        samplePrompt: "How to plan and complete a manufacturing order in Odoo Manufacturing?",
         sampleSteps: 6,
     },
     {
@@ -55,6 +62,7 @@ export const ONBOARDING_TOPIC_META = [
         code: "TO",
         subtitle: "Custom flows",
         sampleExercise: "Record a custom guided walkthrough for your team",
+        samplePrompt: "How can I record a custom guided exercise for my team?",
         sampleSteps: 4,
     },
 ];
@@ -124,6 +132,7 @@ export function getOnboardingPreviewExercise(topics) {
     return {
         topic: primary.id,
         title: primary.sampleExercise,
+        prompt: primary.samplePrompt,
         steps: primary.sampleSteps,
         extraCount: Math.max(0, cleaned.length - 1),
     };
@@ -133,6 +142,49 @@ export function extractOnboardingFirstName(fullName) {
     const cleaned = cleanField(fullName, 160);
     if (!cleaned) return "";
     return cleaned.split(" ")[0].slice(0, 40);
+}
+
+export function buildOnboardingWelcomeSuggestion(form, translate = (text) => text) {
+    const source = form && typeof form === "object" ? form : {};
+    const topics = normalizeSelectedTopics(source.topics);
+    if (!topics.length) return null;
+
+    const firstName = extractOnboardingFirstName(source.fullName ?? source.full_name);
+    const topicSummary = formatTopicList(
+        topics.slice(0, 3).map((topic) => translate(topic))
+    );
+
+    const greeting = firstName
+        ? translate("Welcome, **%s**!").replace("%s", firstName)
+        : translate("Your workspace is ready!");
+    const promptLine = translate(
+        "Here is your first suggested guided exercise for **%s** — click below to start right away, or ask me anything in Odoo:"
+    ).replace("%s", topicSummary);
+
+    const quickReplies = topics
+        .slice(0, 3)
+        .map((topic, index) => {
+            const meta = TOPIC_META_BY_ID.get(topic);
+            if (!meta) return null;
+            return {
+                id: `onboarding_${meta.code.toLowerCase()}_${index}`,
+                label: translate(meta.sampleExercise),
+                message: meta.samplePrompt,
+                variant: index === 0 ? "primary" : "secondary",
+            };
+        })
+        .filter(Boolean);
+
+    if (!quickReplies.length) return null;
+
+    return {
+        text: `${greeting} ${promptLine}`,
+        quickReplies,
+    };
+}
+
+export function isOnboardingFormReady(form) {
+    return validateOnboardingForm(form).valid;
 }
 
 export function buildOnboardingPayload(form) {
@@ -219,7 +271,7 @@ export function normalizeOnboardingStatusResponse(response) {
 }
 
 export function formatTopicList(topics, conjunction = "&") {
-    const cleaned = normalizeSelectedTopics(topics);
+    const cleaned = Array.isArray(topics) ? topics.map((t) => cleanField(t, 80)).filter(Boolean) : [];
     if (!cleaned.length) return "";
     if (cleaned.length === 1) return cleaned[0];
     if (cleaned.length === 2) return `${cleaned[0]} ${conjunction} ${cleaned[1]}`;
@@ -231,6 +283,6 @@ export function buildOnboardingPrepStepLabel(topics, translate = (text) => text)
     if (!cleaned.length) {
         return translate("Loading guided Odoo exercises");
     }
-    const summary = formatTopicList(cleaned.slice(0, 2));
+    const summary = formatTopicList(cleaned.slice(0, 2).map((topic) => translate(topic)));
     return translate("Loading %s guides").replace("%s", summary);
 }

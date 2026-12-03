@@ -82,9 +82,11 @@ import {
     ONBOARDING_TOPICS,
     ONBOARDING_TOPIC_META,
     buildOnboardingPrepStepLabel,
+    buildOnboardingWelcomeSuggestion,
     createEmptyOnboardingForm,
     extractOnboardingFirstName,
     getOnboardingPreviewExercise,
+    isOnboardingFormReady,
     normalizeOnboardingStatusResponse,
     toggleOnboardingTopic,
     validateOnboardingForm,
@@ -1445,6 +1447,10 @@ export class AiSidebar extends Component {
         return getOnboardingPreviewExercise(this.state.onboardingForm?.topics);
     }
 
+    get onboardingFormReady() {
+        return isOnboardingFormReady(this.state.onboardingForm);
+    }
+
     get onboardingStageGreeting() {
         const firstName = extractOnboardingFirstName(this.state.onboardingForm?.fullName);
         if (firstName) {
@@ -1707,6 +1713,7 @@ export class AiSidebar extends Component {
         } catch (_) {}
 
         requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+        return item;
     }
 
     _buildManualReceivedItem(text) {
@@ -2981,7 +2988,44 @@ export class AiSidebar extends Component {
         }
     }
 
-    _finishOnboardingReveal() {
+    onOnboardingTopicPointerMove(ev) {
+        const card = ev?.currentTarget;
+        if (!card || typeof card.getBoundingClientRect !== "function") return;
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = Math.round(ev.clientX - rect.left);
+        const y = Math.round(ev.clientY - rect.top);
+        card.style.setProperty("--mx", `${x}px`);
+        card.style.setProperty("--my", `${y}px`);
+    }
+
+    _injectOnboardingWelcomeSuggestion(completedForm, attempts = 25) {
+        const suggestion = buildOnboardingWelcomeSuggestion(
+            completedForm,
+            (text) => this.translate(text)
+        );
+        if (!suggestion) return;
+
+        if (!this.state.isChatInitialized && this.chatUiRef?.el) {
+            this.createAiChat();
+            this.state.isChatInitialized = true;
+        }
+
+        const item = this._injectAssistantToNlux(suggestion.text);
+        if (item) {
+            this._attachQuickReplies(item, suggestion.quickReplies);
+            requestAnimationFrame(() => this._scrollConversationToBottom?.({ smooth: true }));
+            return;
+        }
+
+        if (attempts > 1) {
+            this._scheduleOnboardingTimer(() => {
+                this._injectOnboardingWelcomeSuggestion(completedForm, attempts - 1);
+            }, 60);
+        }
+    }
+
+    _finishOnboardingReveal({ completedForm = null } = {}) {
         this._clearOnboardingTimers();
         this._onboardingDebugPreview = false;
         this.state.onboardingActive = false;
@@ -2989,47 +3033,63 @@ export class AiSidebar extends Component {
         this.state.onboardingSubmitting = false;
         this.state.onboardingJustCompleted = true;
 
-        requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
-        this._scrollToLatestMessageOnOpen?.();
-        this._focusComposerInput();
+        requestAnimationFrame(() => {
+            window.dispatchEvent(new Event("resize"));
+            if (completedForm) {
+                this._injectOnboardingWelcomeSuggestion(completedForm);
+            } else {
+                this._scrollToLatestMessageOnOpen?.();
+            }
+            this._focusComposerInput();
+        });
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingJustCompleted = false;
-        }, 550);
+        }, 620);
     }
 
-    _playOnboardingCompletionTransition() {
+    _playOnboardingCompletionTransition(completedForm = null) {
         this._clearOnboardingTimers();
+        const formSnapshot = completedForm
+            ? {
+                  ...completedForm,
+                  topics: [...(completedForm.topics || [])],
+              }
+            : null;
         const reducedMotion = Boolean(
             window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
         );
         if (reducedMotion) {
-            this._finishOnboardingReveal();
+            this._finishOnboardingReveal({ completedForm: formSnapshot });
             return;
         }
 
-        this.state.onboardingPhase = "transition";
-        this.state.onboardingStep = 1;
-        this.state.onboardingProgress = 30;
+        this.state.onboardingPhase = "folding";
+
+        this._scheduleOnboardingTimer(() => {
+            this.state.onboardingPhase = "transition";
+            this.state.onboardingStep = 1;
+            this.state.onboardingProgress = 30;
+        }, 210);
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingStep = 2;
             this.state.onboardingProgress = 72;
-        }, 380);
+        }, 640);
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingStep = 3;
             this.state.onboardingProgress = 100;
-        }, 860);
+        }, 1120);
 
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingStep = 4;
             this.state.onboardingPhase = "exiting";
-        }, 1260);
+        }, 1520);
 
         this._scheduleOnboardingTimer(() => {
-            this._finishOnboardingReveal();
-        }, 1620);
+            this._finishOnboardingReveal({ completedForm: formSnapshot });
+        }, 1920);
     }
 
     async onOnboardingSubmit() {
@@ -3041,12 +3101,17 @@ export class AiSidebar extends Component {
             return;
         }
 
+        const completedForm = {
+            ...this.state.onboardingForm,
+            topics: [...payload.topics],
+        };
+
         this.state.onboardingSubmitting = true;
         this.state.onboardingSubmitError = "";
 
         if (this._onboardingDebugPreview) {
             this.state.onboardingSubmitting = false;
-            this._playOnboardingCompletionTransition();
+            this._playOnboardingCompletionTransition(completedForm);
             return;
         }
 
@@ -3060,7 +3125,7 @@ export class AiSidebar extends Component {
                 return;
             }
             this.state.onboardingSubmitting = false;
-            this._playOnboardingCompletionTransition();
+            this._playOnboardingCompletionTransition(completedForm);
         } catch {
             this.state.onboardingSubmitError = _t("Could not save your profile. Please try again.");
             this.state.onboardingSubmitting = false;
@@ -3081,10 +3146,10 @@ export class AiSidebar extends Component {
             }
         }
 
-        this.state.onboardingPhase = "exiting";
+        this.state.onboardingPhase = "folding";
         this._scheduleOnboardingTimer(() => {
             this._finishOnboardingReveal();
-        }, 240);
+        }, 230);
     }
 
     _afterHidden() {

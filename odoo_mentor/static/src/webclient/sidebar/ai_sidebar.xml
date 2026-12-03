@@ -976,6 +976,7 @@
                             <div class="ai-onboard-stage-grid" aria-hidden="true"/>
                             <div class="ai-onboard-stage-inner">
                                 <div class="ai-onboard-medallion-wrap">
+                                    <span class="ai-onboard-ring ai-onboard-ring-ticks" aria-hidden="true"/>
                                     <span class="ai-onboard-ring ai-onboard-ring-outer" aria-hidden="true"/>
                                     <span class="ai-onboard-ring ai-onboard-ring-inner" aria-hidden="true"/>
                                     <div class="ai-onboard-medallion">
@@ -989,7 +990,9 @@
 
                                 <div t-if="(this.state.onboardingForm.topics || []).length" class="ai-onboard-stage-pills">
                                     <t t-foreach="this.state.onboardingForm.topics" t-as="chosenTopic" t-key="chosenTopic">
-                                        <span class="ai-onboard-stage-pill" t-att-class="{ 'is-armed': this.state.onboardingStep &gt;= 2 }">
+                                        <span class="ai-onboard-stage-pill"
+                                              t-att-class="{ 'is-armed': this.state.onboardingStep &gt;= 2 }"
+                                              t-attf-style="--pill-i: {{ chosenTopic_index }};">
                                             <i class="oi" data-icon="check"/>
                                             <t t-out="this.translate(chosenTopic)"/>
                                         </span>
@@ -1020,13 +1023,17 @@
                                             <i t-if="this.state.onboardingStep &gt; 3" class="oi" data-icon="check"/>
                                             <span t-else="">3</span>
                                         </span>
-                                        <span t-out="this.translate('Interactive spotlights ready')"/>
+                                        <span t-out="this.translate('First exercise queued in chat')"/>
                                     </li>
                                 </ul>
                             </div>
                         </div>
 
-                        <form t-else="" class="ai-onboard-form-shell flex-grow-1 d-flex flex-column h-100" t-on-submit.prevent="this.onOnboardingSubmit" novalidate="novalidate">
+                        <form t-else=""
+                              class="ai-onboard-form-shell flex-grow-1 d-flex flex-column h-100"
+                              t-att-class="{ 'is-folding': this.state.onboardingPhase === 'folding' }"
+                              t-on-submit.prevent="this.onOnboardingSubmit"
+                              novalidate="novalidate">
                             <div class="ai-onboard-scroll flex-grow-1">
                                 <div class="ai-onboard-banner">
                                     <div class="ai-onboard-banner-top">
@@ -1150,6 +1157,8 @@
                                                     class="ai-onboard-topic-card"
                                                     t-att-class="{ 'is-selected': (this.state.onboardingForm.topics || []).includes(topicCard.id) }"
                                                     t-att-aria-pressed="(this.state.onboardingForm.topics || []).includes(topicCard.id) ? 'true' : 'false'"
+                                                    t-attf-style="--card-i: {{ topicCard_index }};"
+                                                    t-on-mousemove="this.onOnboardingTopicPointerMove"
                                                     t-on-click.stop.prevent="() => this.onOnboardingToggleTopic(topicCard.id)"
                                                 >
                                                     <span class="ai-onboard-topic-badge" aria-hidden="true" t-out="topicCard.code"/>
@@ -1169,21 +1178,23 @@
 
                                 <div class="ai-onboard-preview" t-att-class="{ 'is-active': !!this.onboardingPreviewExercise }">
                                     <div class="ai-onboard-preview-head">
-                                        <span class="ai-onboard-preview-kicker" t-out="this.translate('Up first in your workspace')"/>
+                                        <span class="ai-onboard-preview-kicker" t-out="this.translate('First suggested exercise in chat')"/>
                                         <span t-if="this.onboardingPreviewExercise" class="ai-onboard-preview-tag" t-out="this.translate(this.onboardingPreviewExercise.topic)"/>
                                     </div>
                                     <t t-if="this.onboardingPreviewExercise">
-                                        <div class="ai-onboard-preview-title" t-out="this.translate(this.onboardingPreviewExercise.title)"/>
-                                        <div class="ai-onboard-preview-meta">
-                                            <t t-out="this.translate('%s guided steps', this.onboardingPreviewExercise.steps)"/>
-                                            <t t-if="this.onboardingPreviewExercise.extraCount &gt; 0">
-                                                <span> · </span>
-                                                <t t-out="this.translate('+%s more focus areas queued', this.onboardingPreviewExercise.extraCount)"/>
-                                            </t>
+                                        <div class="ai-onboard-preview-body" t-key="this.onboardingPreviewExercise.topic">
+                                            <div class="ai-onboard-preview-title" t-out="this.translate(this.onboardingPreviewExercise.title)"/>
+                                            <div class="ai-onboard-preview-meta">
+                                                <t t-out="this.translate('%s guided steps', this.onboardingPreviewExercise.steps)"/>
+                                                <t t-if="this.onboardingPreviewExercise.extraCount &gt; 0">
+                                                    <span> · </span>
+                                                    <t t-out="this.translate('+%s more queued in chat', this.onboardingPreviewExercise.extraCount)"/>
+                                                </t>
+                                            </div>
                                         </div>
                                     </t>
                                     <t t-else="">
-                                        <div class="ai-onboard-preview-empty" t-out="this.translate('Pick any module above to preview your first hands-on Odoo session.')"/>
+                                        <div class="ai-onboard-preview-empty" t-out="this.translate('Pick any module above — we will suggest its first guided exercise right in your chat.')"/>
                                     </t>
                                 </div>
                             </div>
@@ -1192,6 +1203,7 @@
                                 <button
                                     type="submit"
                                     class="ai-onboard-submit"
+                                    t-att-class="{ 'is-ready': this.onboardingFormReady and !this.state.onboardingSubmitting }"
                                     t-att-disabled="this.state.onboardingSubmitting"
                                 >
                                     <t t-if="this.state.onboardingSubmitting">
