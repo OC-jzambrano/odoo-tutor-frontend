@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+    ONBOARDING_ODOO_VERSIONS,
     ONBOARDING_TOPICS,
     ONBOARDING_TOPIC_META,
     ONBOARDING_TRANSITION_TIMING,
@@ -432,5 +433,33 @@ describe("onboarding_panel", () => {
         expect(readCssMs("--onboard-rail-duration")).toBe(t.cssRailMs);
         expect(readCssMs("--onboard-curtain-duration")).toBe(t.cssCurtainMs);
         expect(readCssMs("--onboard-chat-reveal-duration")).toBe(t.cssChatRevealMs);
+    });
+
+    it("includes valid optional odoo_version in onboarding payload and drops unknown values", () => {
+        expect(ONBOARDING_ODOO_VERSIONS.map((item) => item.value)).toEqual([
+            "20",
+            "19",
+            "18",
+            "17",
+            "16",
+            "older",
+            "not_using_yet",
+            "not_sure",
+        ]);
+        expect(createEmptyOnboardingForm().odooVersion).toBe("");
+
+        const validPayload = buildOnboardingPayload({
+            email: "lead@company.com",
+            topics: ["Sales"],
+            odooVersion: "19",
+        });
+        expect(validPayload.odoo_version).toBe("19");
+
+        const invalidPayload = buildOnboardingPayload({
+            email: "lead@company.com",
+            topics: ["Sales"],
+            odooVersion: "invalid-version",
+        });
+        expect(invalidPayload.odoo_version).toBeUndefined();
     });
 });

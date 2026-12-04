@@ -1140,6 +1140,21 @@
                                         </div>
                                     </div>
 
+                                    <div class="ai-onboard-field">
+                                        <label class="ai-onboard-label" for="aiOnboardOdooVersion" t-out="this.translate('Which Odoo version are you currently using?')"/>
+                                        <select
+                                            id="aiOnboardOdooVersion"
+                                            class="ai-onboard-input ai-onboard-select"
+                                            t-att-value="this.state.onboardingForm.odooVersion"
+                                            t-on-change="(ev) => this.onOnboardingFieldInput('odooVersion', ev.target.value)"
+                                        >
+                                            <option value="" t-out="this.translate('Select Odoo version')"/>
+                                            <t t-foreach="this.onboardingOdooVersionOptions" t-as="verOpt" t-key="verOpt.value">
+                                                <option t-att-value="verOpt.value" t-att-selected="this.state.onboardingForm.odooVersion === verOpt.value" t-out="this.translate(verOpt.label)"/>
+                                            </t>
+                                        </select>
+                                    </div>
+
                                     <div class="ai-onboard-field ai-onboard-field-topics">
                                         <div class="ai-onboard-label-bar">
                                             <label class="ai-onboard-label">

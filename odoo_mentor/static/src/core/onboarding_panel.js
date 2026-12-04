@@ -240,10 +240,22 @@ export const ONBOARDING_ROLES = [
     { value: "other", label: "Other" },
 ];
 
+export const ONBOARDING_ODOO_VERSIONS = [
+    { value: "20", label: "Odoo 20" },
+    { value: "19", label: "Odoo 19" },
+    { value: "18", label: "Odoo 18" },
+    { value: "17", label: "Odoo 17" },
+    { value: "16", label: "Odoo 16" },
+    { value: "older", label: "Older than Odoo 16" },
+    { value: "not_using_yet", label: "Not using Odoo yet" },
+    { value: "not_sure", label: "Not sure" },
+];
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VISITOR_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const ONBOARDING_VISITOR_STORAGE_KEY = "odoo_tutor.onboarding_visitor_id";
 const ALLOWED_ROLES = new Set(ONBOARDING_ROLES.map((item) => item.value));
+const ALLOWED_ODOO_VERSIONS = new Set(ONBOARDING_ODOO_VERSIONS.map((item) => item.value));
 const APP_BY_ALIAS = new Map();
 for (const app of ONBOARDING_APP_DIRECTORY) {
     APP_BY_ALIAS.set(app.id.toLowerCase(), app);
@@ -414,6 +426,7 @@ export function createEmptyOnboardingForm() {
         phone: "",
         company: "",
         role: "",
+        odooVersion: "",
         topics: [],
     };
 }
@@ -665,6 +678,8 @@ export function buildOnboardingPayload(form, catalog = ONBOARDING_TOPIC_META) {
     const company = cleanField(source.company, 160);
     const rawRole = cleanField(source.role, 64).toLowerCase();
     const role = ALLOWED_ROLES.has(rawRole) ? rawRole : "";
+    const rawOdooVersion = cleanField(source.odooVersion ?? source.odoo_version, 32).toLowerCase();
+    const odooVersion = ALLOWED_ODOO_VERSIONS.has(rawOdooVersion) ? rawOdooVersion : "";
     const topics = normalizeSelectedTopics(source.topics, catalog);
 
     const payload = {
@@ -675,6 +690,7 @@ export function buildOnboardingPayload(form, catalog = ONBOARDING_TOPIC_META) {
     if (phone) payload.phone = phone;
     if (company) payload.company = company;
     if (role) payload.role = role;
+    if (odooVersion) payload.odoo_version = odooVersion;
 
     return payload;
 }
@@ -707,6 +723,8 @@ function normalizeOnboardingProfile(rawProfile) {
     if (!rawProfile || typeof rawProfile !== "object") return null;
     const fullName = cleanField(rawProfile.fullName ?? rawProfile.full_name, 160);
     const email = cleanField(rawProfile.email, 254).toLowerCase();
+    const rawOdooVersion = cleanField(rawProfile.odooVersion ?? rawProfile.odoo_version, 32).toLowerCase();
+    const odooVersion = ALLOWED_ODOO_VERSIONS.has(rawOdooVersion) ? rawOdooVersion : "";
     const topics = Array.isArray(rawProfile.topics)
         ? rawProfile.topics.map((t) => cleanField(t, 80)).filter(Boolean)
         : [];
@@ -714,6 +732,7 @@ function normalizeOnboardingProfile(rawProfile) {
     return {
         email,
         fullName,
+        odooVersion,
         topics,
     };
 }

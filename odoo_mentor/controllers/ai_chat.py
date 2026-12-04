@@ -867,6 +867,21 @@ class AiChatController(http.Controller):
         if role in {"operations", "sales", "finance", "inventory", "consultant", "founder", "other"}:
             payload["role"] = role
 
+        odoo_version = str(
+            profile.get("odoo_version") or profile.get("odooVersion") or ""
+        ).strip().lower()[:32]
+        if odoo_version in {
+            "20",
+            "19",
+            "18",
+            "17",
+            "16",
+            "older",
+            "not_using_yet",
+            "not_sure",
+        }:
+            payload["odoo_version"] = odoo_version
+
         return None, payload
 
     @http.route("/ai_chat/onboarding/status", type="jsonrpc", auth="user", methods=["POST"])

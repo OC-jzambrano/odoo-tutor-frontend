@@ -79,6 +79,7 @@ import {
     showTargetHintOverlay,
 } from "../../core/target_hint_overlay";
 import {
+    ONBOARDING_ODOO_VERSIONS,
     ONBOARDING_ROLES,
     ONBOARDING_TOPIC_META,
     ONBOARDING_TRANSITION_TIMING,
@@ -1521,6 +1522,10 @@ export class AiSidebar extends Component {
 
     get onboardingRoleOptions() {
         return ONBOARDING_ROLES;
+    }
+
+    get onboardingOdooVersionOptions() {
+        return ONBOARDING_ODOO_VERSIONS;
     }
 
     get onboardingPreviewExercise() {
@@ -3475,6 +3480,7 @@ export class AiSidebar extends Component {
                 topics: payload.topics,
                 topic_count: payload.topics.length,
                 role: payload.role || null,
+                odoo_version: payload.odoo_version || null,
                 has_company: Boolean(payload.company),
             });
             this._playOnboardingCompletionTransition(completedForm);
@@ -3496,6 +3502,7 @@ export class AiSidebar extends Component {
                 topics: payload.topics,
                 topic_count: payload.topics.length,
                 role: payload.role || null,
+                odoo_version: payload.odoo_version || null,
                 has_company: Boolean(payload.company),
             });
             this._playOnboardingCompletionTransition(completedForm);

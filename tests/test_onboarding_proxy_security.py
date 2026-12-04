@@ -55,6 +55,9 @@ def test_onboarding_profile_sanitization_validates_required_and_optional_fields(
     assert '"phone"' in sanitizer
     assert '"company"' in sanitizer
     assert '"role"' in sanitizer
+    assert '"odoo_version"' in sanitizer
+    assert '"not_using_yet"' in sanitizer
+    assert '"not_sure"' in sanitizer
     assert '"database": request.env.cr.dbname' in sanitizer
     assert '"user_id": request.env.user.id' in sanitizer
 
