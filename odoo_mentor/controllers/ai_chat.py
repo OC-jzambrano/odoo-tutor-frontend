@@ -1038,7 +1038,9 @@ class AiChatController(http.Controller):
                 "profile": body.get("profile") if isinstance(body.get("profile"), dict) else None,
                 "available_exercises": available_exercises,
                 "creator_reward_claimed": body.get("creator_reward_claimed"),
+                "creator_reward_enabled": body.get("creator_reward_enabled"),
                 "creator_reward_days": body.get("creator_reward_days"),
+                "exercise_creation_enabled": body.get("exercise_creation_enabled"),
                 "trial_expires_at": body.get("trial_expires_at"),
                 "is_demo": body.get("is_demo", body.get("demo_mode")),
             }

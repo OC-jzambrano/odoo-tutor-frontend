@@ -151,6 +151,7 @@ export function shouldShowCreatorNudgeHint({
     completedCount = 0,
     questState = null,
     rewardClaimed = null,
+    creatorRewardEnabled = true,
     isDemo = false,
     now = Date.now(),
     storage = null,
@@ -161,7 +162,13 @@ export function shouldShowCreatorNudgeHint({
     if (previewVisible && !previewCompleted) return false;
     const hasCompletedExercise =
         Number(completedCount) >= 1 || questState?.exercise === true || previewCompleted === true;
-    if (isDemo || rewardClaimed === true || questState?.record === true || !hasCompletedExercise) {
+    if (
+        isDemo ||
+        creatorRewardEnabled === false ||
+        rewardClaimed === true ||
+        questState?.record === true ||
+        !hasCompletedExercise
+    ) {
         return false;
     }
     if (isCreatorNudgeDismissed({ now, storage })) return false;

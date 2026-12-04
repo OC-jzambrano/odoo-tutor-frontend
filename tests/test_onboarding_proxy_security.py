@@ -101,3 +101,17 @@ def test_dev_force_onboarding_flag_is_strictly_gated_to_dev_env():
     assert "return False" in helper
     assert '"ODOO_TUTOR_FORCE_ONBOARDING"' in helper
     assert "ODOO_TUTOR_FORCE_ONBOARDING" in compose
+
+
+def test_onboarding_status_proxy_forwards_demo_and_creator_capability_flags():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    status_route = controller.split("def onboarding_status_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+
+    assert '"exercise_creation_enabled": body.get("exercise_creation_enabled")' in status_route
+    assert '"creator_reward_enabled": body.get("creator_reward_enabled")' in status_route
+    assert '"creator_reward_days": body.get("creator_reward_days")' in status_route
+    assert '"is_demo": body.get("is_demo", body.get("demo_mode"))' in status_route

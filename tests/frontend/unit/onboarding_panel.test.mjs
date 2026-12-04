@@ -203,6 +203,10 @@ describe("onboarding_panel", () => {
             canSkip: false,
             autoOpen: false,
             unsupported: false,
+            isDemo: false,
+            exerciseCreationEnabled: true,
+            creatorRewardEnabled: true,
+            creatorRewardDays: 15,
             profile: {
                 fullName: "Juan",
                 email: "juan@example.com",
@@ -442,5 +446,36 @@ describe("onboarding_panel", () => {
         expect(readForceOnboardingUrlFlag({ search: "", hash: "#action=12&tutor_onboarding=yes" })).toBe(true);
         expect(readForceOnboardingUrlFlag({ search: "?tutor_onboarding=0", hash: "" })).toBe(false);
         expect(readForceOnboardingUrlFlag({ search: "", hash: "" })).toBe(false);
+    });
+
+    it("normalizes demo mode capability flags from onboarding status", () => {
+        const demoStatus = normalizeOnboardingStatusResponse({
+            ok: true,
+            needs_profile: true,
+            auto_open: true,
+            is_demo: true,
+            exercise_creation_enabled: false,
+            creator_reward_enabled: false,
+            creator_reward_days: 0,
+        });
+        expect(demoStatus.isDemo).toBe(true);
+        expect(demoStatus.exerciseCreationEnabled).toBe(false);
+        expect(demoStatus.creatorRewardEnabled).toBe(false);
+        expect(demoStatus.creatorRewardDays).toBe(0);
+        expect(demoStatus.needsProfile).toBe(true);
+        expect(demoStatus.autoOpen).toBe(true);
+
+        const prodStatus = normalizeOnboardingStatusResponse({
+            ok: true,
+            needs_profile: false,
+            is_demo: false,
+            exercise_creation_enabled: true,
+            creator_reward_enabled: true,
+            creator_reward_days: 15,
+        });
+        expect(prodStatus.isDemo).toBe(false);
+        expect(prodStatus.exerciseCreationEnabled).toBe(true);
+        expect(prodStatus.creatorRewardEnabled).toBe(true);
+        expect(prodStatus.creatorRewardDays).toBe(15);
     });
 });
