@@ -733,7 +733,7 @@ function normalizeOnboardingProfile(rawProfile) {
     return {
         email,
         fullName,
-        odooVersion,
+        ...(odooVersion ? { odooVersion } : {}),
         topics,
     };
 }
