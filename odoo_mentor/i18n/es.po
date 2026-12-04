@@ -944,3 +944,21 @@ msgstr "%s pasos"
 #. odoo-javascript
 msgid "General questions to ask"
 msgstr "Preguntas generales"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Exercise updated."
+msgstr "Ejercicio actualizado."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Recording saved! We will verify it and send your %s extra free days to your email."
+msgstr "¡Grabación guardada! Lo verificaremos y te enviaremos tus %s días gratis extra al correo."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Recording saved! We will verify your exercise and send your 15 extra free days to your email."
+msgstr "¡Grabación guardada! Verificaremos tu ejercicio y te enviaremos tus 15 días gratis extra al correo."

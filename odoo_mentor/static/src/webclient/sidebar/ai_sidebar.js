@@ -5269,6 +5269,7 @@ export class AiSidebar extends Component {
         }
 
         this.state.recorderSaving = true;
+        const wasEditingExistingExercise = Boolean(this._editingExerciseId);
         try {
             let result;
             let supersededOldDraft = null;
@@ -5305,9 +5306,13 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
-            if (result?.creator_reward_granted === true) {
+            const rewardGranted =
+                result?.creator_reward_granted === true ||
+                result?.data?.creator_reward_granted === true;
+            const rewardDays =
+                result?.reward_days_added || result?.data?.reward_days_added || 15;
+            if (rewardGranted) {
                 this._publishCreatorPromo({ rewardClaimed: true });
-                this.notification.add(_t("You unlocked %s extra days free!", result.reward_days_added || 15), { type: "success" });
             }
             markFeatureQuestCompleted("record");
             trackTutorEvent("exercise_recording_saved", {
@@ -5360,7 +5365,19 @@ export class AiSidebar extends Component {
             this.state.recorderPicked = null;
             this.state.recorderNote = "";
             this.state.recorderFeed = [];
-            this.notification.add(_t("Recording saved for later review."), { type: "success" });
+            if (wasEditingExistingExercise) {
+                this.notification.add(_t("Exercise updated."), { type: "success" });
+            } else if (rewardGranted) {
+                this.notification.add(
+                    _t("Recording saved! We will verify it and send your %s extra free days to your email.", rewardDays),
+                    { type: "success" }
+                );
+            } else {
+                this.notification.add(
+                    _t("Recording saved! We will verify your exercise and send your 15 extra free days to your email."),
+                    { type: "success" }
+                );
+            }
         } catch (err) {
             this.notification.add(
                 err?.message || _t("Could not save recording draft."),
