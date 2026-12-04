@@ -1,7 +1,7 @@
 /* eslint-disable */
 /** @odoo-module **/
 
-export const REINFORCE_AUTO_HINT_THRESHOLD = 3;
+export const REINFORCE_AUTO_HINT_THRESHOLD = 1;
 
 function clean(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();

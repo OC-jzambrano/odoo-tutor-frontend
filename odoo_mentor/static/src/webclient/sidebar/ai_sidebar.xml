@@ -184,8 +184,14 @@
                                                     class="btn btn-sm btn-outline-secondary text-start d-flex justify-content-between align-items-center o_ai_rec_review_item"
                                                     t-att-class="{ 'is-selected': this.state.reviewDetail and this.state.reviewDetail.draft and this.state.reviewDetail.draft.recording_id === item.recording_id }"
                                                     t-on-click.stop.prevent="() => this.inspectReviewDraft(item.recording_id, item.author_id)">
-                                                <span>
-                                                    <strong t-out="item.title"/> (<span t-out="item.module"/>)
+                                                <span class="d-flex flex-column">
+                                                    <span>
+                                                        <strong t-out="item.title"/> (<span t-out="item.module"/>)
+                                                    </span>
+                                                    <span t-if="this.formatAuthorDisplay(item.author_name, item.author_id, item.author_login)"
+                                                          class="o_ai_rec_author_meta small text-muted">
+                                                        <t t-out="this.translate('By %s', this.formatAuthorDisplay(item.author_name, item.author_id, item.author_login))"/>
+                                                    </span>
                                                 </span>
                                                 <span class="badge text-bg-light" t-out="item.step_count + ' steps'"/>
                                             </button>
@@ -198,6 +204,10 @@
                                             <div class="small text-muted">
                                                 <t t-out="this.state.reviewDetail.draft.module"/> ·
                                                 <t t-out="this.state.reviewDetail.review_status"/>
+                                                <t t-if="this.formatAuthorDisplay(this.state.reviewDetail.author_name || this.state.reviewDetail.draft.author_name, this.state.reviewDetail.author_id || this.state.reviewDetail.draft.author_id, this.state.reviewDetail.author_login || this.state.reviewDetail.draft.author_login)">
+                                                    <span> · </span>
+                                                    <t t-out="this.translate('Created by %s', this.formatAuthorDisplay(this.state.reviewDetail.author_name || this.state.reviewDetail.draft.author_name, this.state.reviewDetail.author_id || this.state.reviewDetail.draft.author_id, this.state.reviewDetail.author_login || this.state.reviewDetail.draft.author_login))"/>
+                                                </t>
                                             </div>
                                         </div>
                                         <ol class="ps-3 mb-1 small">
@@ -347,6 +357,10 @@
                                                         <span t-if="ex.readOnly"
                                                               class="o_ai_rec_ex_readonly_badge"
                                                               t-out="this.translate('Read-only')"/>
+                                                        <span t-if="this.formatAuthorDisplay(ex.authorName, ex.authorId, ex.authorLogin)"
+                                                              class="o_ai_rec_ex_author small text-muted">
+                                                            <t t-out="this.translate('By %s', this.formatAuthorDisplay(ex.authorName, ex.authorId, ex.authorLogin))"/>
+                                                        </span>
                                                         <span class="small text-muted ms-auto">
                                                             <t t-out="ex.stepCount + ' ' + this.translate('steps')"/>
                                                         </span>

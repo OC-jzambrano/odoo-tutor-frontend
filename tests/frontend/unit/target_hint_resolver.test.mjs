@@ -56,13 +56,12 @@ describe("target_hint_resolver", () => {
     expect(extractTargetHint({ type: "tutor_hint", message: "No target" })).toBeNull();
   });
 
-  it("triggers auto-spotlight only after 3 reinforce_push calls", () => {
-    expect(REINFORCE_AUTO_HINT_THRESHOLD).toBe(3);
+  it("triggers auto-spotlight on the first reinforce_push call", () => {
+    expect(REINFORCE_AUTO_HINT_THRESHOLD).toBe(1);
     expect(shouldAutoShowTargetHint({ reinforceCount: 0 })).toBe(false);
-    expect(shouldAutoShowTargetHint({ reinforceCount: 1 })).toBe(false);
-    expect(shouldAutoShowTargetHint({ reinforceCount: 2 })).toBe(false);
+    expect(shouldAutoShowTargetHint({ reinforceCount: 1 })).toBe(true);
+    expect(shouldAutoShowTargetHint({ reinforceCount: 2 })).toBe(true);
     expect(shouldAutoShowTargetHint({ reinforceCount: 3 })).toBe(true);
-    expect(shouldAutoShowTargetHint({ reinforceCount: 5 })).toBe(true);
   });
 
   it("builds concise captions for target pointer bubbles", () => {

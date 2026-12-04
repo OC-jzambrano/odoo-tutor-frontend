@@ -23,10 +23,6 @@ import {
     resolveHintCardPlacement,
 } from "../hint_hover";
 import {
-    isGenericIdleWelcomeText,
-    isOnlyGenericWelcomeHistory,
-} from "../onboarding_panel";
-import {
     CREATOR_NUDGE_DELAY_MS,
     CREATOR_REWARD_DAYS,
     FEATURE_QUEST_UPDATED_EVENT,
@@ -588,7 +584,6 @@ class AiFloatingButton extends Component {
             if (!historyData || typeof historyData !== "object") return;
             if (this.state.previewMessage || this._previewDismissed) return;
             const messages = Array.isArray(historyData.messages) ? historyData.messages : [];
-            if (isOnlyGenericWelcomeHistory(messages)) return;
             for (let i = messages.length - 1; i >= 0; i -= 1) {
                 const entry = messages[i];
                 if (!entry || entry.role === "user") continue;
@@ -697,13 +692,6 @@ class AiFloatingButton extends Component {
             }
 
             if (TUTOR_PUSH_TYPES.has(msg.type)) {
-                if (
-                    msg.type === "welcome_push" &&
-                    !msg.exercise_id &&
-                    isGenericIdleWelcomeText(msg.response || "")
-                ) {
-                    return;
-                }
                 if (msg.type === "exercise_completed_push") {
                     this._setPreviewMessage(
                         msg.response || _t("Exercise completed! Great job."),
@@ -825,7 +813,14 @@ class AiFloatingButton extends Component {
         };
 
         this._onFeatureQuestUpdated = (e) => {
-            this.state.featureQuestState = e?.detail || loadFeatureQuestState();
+            const promo = e?.detail?.creatorPromo;
+            if (promo) {
+                this.state.creatorPromo = { ...this.state.creatorPromo, ...promo,
+                    completedCount: Math.max(this.state.creatorPromo?.completedCount || 0, promo.completedCount || 0),
+                    rewardClaimed: this.state.creatorPromo?.rewardClaimed === true || promo.rewardClaimed === true
+                        ? true : promo.rewardClaimed ?? this.state.creatorPromo?.rewardClaimed,
+                };
+            }
         };
 
         this.onDismissCreatorNudge = () => {
@@ -1039,6 +1034,11 @@ class AiFloatingButton extends Component {
 
             this._onExerciseCompletedPreview = (e) => {
                 const detail = e?.detail || {};
+                this.state.creatorNudgeReady = true;
+                this.state.creatorPromo = {
+                    ...(this.state.creatorPromo || {}),
+                    completedCount: Math.max(1, Number(this.state.creatorPromo?.completedCount) || 0),
+                };
                 this._setPreviewMessage(
                     detail.message || _t("Exercise completed! Great job."),
                     detail.timestamp || new Date().toISOString(),
@@ -1047,6 +1047,19 @@ class AiFloatingButton extends Component {
                 );
             };
             window.addEventListener("ai:exercise_completed_preview", this._onExerciseCompletedPreview);
+
+            this._onWelcomePreview = (e) => {
+                const detail = e?.detail || {};
+                const message = String(detail.message || "").trim();
+                if (!message) return;
+                this._setPreviewMessage(
+                    message,
+                    detail.timestamp || new Date().toISOString(),
+                    detail.copyTargets || [],
+                    { completed: false }
+                );
+            };
+            window.addEventListener("ai:welcome_preview", this._onWelcomePreview);
 
             const cachedConn = this.aiWs?.getLastConnectionInfo?.();
             if (cachedConn) {
@@ -2032,8 +2045,10 @@ class AiFloatingButton extends Component {
             previewVisible:
                 this.state.recorderStatus !== "recording" &&
                 Boolean(this.state.previewVisible && this.state.previewMessage),
+            previewCompleted: Boolean(this.state.previewCompleted),
             hintHoverVisible: this.hintHoverCardVisible,
             questState: this.state.featureQuestState,
+            ...this.state.creatorPromo,
         });
     }
 
@@ -2475,6 +2490,10 @@ class AiFloatingButton extends Component {
         if (this._onPreviewReset) {
             window.removeEventListener("ai:preview_reset", this._onPreviewReset);
             this._onPreviewReset = null;
+        }
+        if (this._onWelcomePreview) {
+            window.removeEventListener("ai:welcome_preview", this._onWelcomePreview);
+            this._onWelcomePreview = null;
         }
 
         if (this._onExerciseCtaUpdate) {

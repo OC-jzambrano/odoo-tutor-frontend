@@ -1316,6 +1316,23 @@
     position: relative;
 }
 
+/* Empty-chat suggestions are a compact onboarding panel, so give the carousel
+   the full message column instead of constraining it like a chat bubble. */
+#chat-ui-container .ai-quest-chat-item > .nlux-comp-message {
+    width: 100% !important;
+    max-width: none !important;
+    flex: 1 1 auto !important;
+}
+
+#chat-ui-container .ai-quest-chat-item .nlux-markdown-container.ai-quest-card {
+    display: flex !important;
+    width: 100% !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 8px 0 !important;
+}
+
 #chat-ui-container .nlux-comp-chatItem--received > .nlux-comp-message {
     align-items: flex-start;
 }
@@ -2857,7 +2874,9 @@
 #chat-ui-container .nlux-comp-chatItem--received .ai-quick-reply-btn--primary,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quota-plan-btn,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-quota-plan-btn,
-#chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn {
+#chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quest-cta,
+#chat-ui-container .nlux-comp-chatItem--received .ai-quest-cta {
     color: #fff !important;
 }
 
@@ -3610,6 +3629,12 @@
 #offcanvasAiSidebar.is-dark-theme .o_ai_recorder_panel .text-muted {
     color: var(--tutor-text-muted) !important;
 }
+#offcanvasAiSidebar .o_ai_rec_author_meta,
+#offcanvasAiSidebar .o_ai_rec_ex_author {
+    font-size: 11.5px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
 #offcanvasAiSidebar.is-dark-theme .o_ai_rec_explorer .form-select {
     appearance: none;
     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23cbd5e1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
@@ -3657,8 +3682,6 @@
 }
 
 #offcanvasAiSidebar .ai-onboarding-panel.is-exiting {
-    opacity: 0;
-    transform: translateY(-10px);
     pointer-events: none;
 }
 
@@ -3718,7 +3741,7 @@
 #offcanvasAiSidebar .ai-onboard-scroll {
     min-height: 0;
     overflow-y: auto;
-    padding: 8px 6px 16px 2px;
+    padding: 16px 18px 20px 18px;
 }
 
 #offcanvasAiSidebar .ai-onboard-hero {
@@ -3963,7 +3986,7 @@
 
 #offcanvasAiSidebar .ai-onboard-footer {
     flex: 0 0 auto;
-    padding: 12px 4px 2px 2px;
+    padding: 14px 18px 16px 18px;
     border-top: 1px solid var(--tutor-border);
     display: flex;
     flex-direction: column;
