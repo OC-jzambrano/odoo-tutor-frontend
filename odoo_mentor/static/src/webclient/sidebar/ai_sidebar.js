@@ -3050,11 +3050,22 @@ export class AiSidebar extends Component {
                     payload.force_onboarding = true;
                 }
                 const response = await this.rpc("/ai_chat/onboarding/status", payload);
-                this._publishCreatorPromo({ rewardClaimed: response?.creator_reward_claimed, isDemo: response?.is_demo === true });
+                const status = normalizeOnboardingStatusResponse(response);
+                this._isDemoMode = status.isDemo === true;
+                this._exerciseCreationEnabled = status.exerciseCreationEnabled !== false;
+                this._creatorRewardEnabled = status.creatorRewardEnabled !== false;
+                this._creatorRewardDays = Number.isFinite(Number(status.creatorRewardDays))
+                    ? Number(status.creatorRewardDays)
+                    : 15;
+                this._syncRecorderCapability();
+                this._publishCreatorPromo({
+                    rewardClaimed: response?.creator_reward_claimed,
+                    isDemo: this._isDemoMode,
+                    creatorRewardEnabled: this._creatorRewardEnabled,
+                });
                 this.rpc("/ai_chat/exercises/progress", {}).then((progress) => {
                     this._publishCreatorPromo({ completedCount: Number(progress?.completed_count) || 0 });
                 }).catch(() => {});
-                const status = normalizeOnboardingStatusResponse(response);
                 this._welcomeExercises = status.availableExercises;
                 this.state.onboardingChecked = true;
                 this.state.onboardingCanSkip = status.canSkip;
@@ -3185,7 +3196,15 @@ export class AiSidebar extends Component {
     }
 
     _appendCreatorRewardRecommendationMessage() {
-        if (!this.state.canSeeRecorderToggle || this._creatorRewardClaimed === true) return;
+        if (
+            !this.state.canSeeRecorderToggle ||
+            this._isDemoMode === true ||
+            this._exerciseCreationEnabled === false ||
+            this._creatorRewardEnabled === false ||
+            this._creatorRewardClaimed === true
+        ) {
+            return;
+        }
         const questState = loadFeatureQuestState();
         if (questState?.record) return;
 
@@ -3829,20 +3848,33 @@ export class AiSidebar extends Component {
         }
     }
 
+    _syncRecorderCapability() {
+        const allowCreation =
+            this._isDemoMode !== true && this._exerciseCreationEnabled !== false;
+        const canRecord = Boolean(this._userIsTutorExpert && allowCreation);
+        const canReview = Boolean(this._userIsTutorReviewer && allowCreation);
+        this.state.canSeeRecorderToggle = canRecord;
+        this.state.canReviewRecordings = canReview;
+        if (!canRecord && this.state.showRecorderPanel) {
+            this.state.showRecorderPanel = false;
+        }
+        window.__AI_TUTOR_CAN_RECORD__ = canRecord;
+        window.dispatchEvent(
+            new CustomEvent(RECORDER_CAPABILITY_EVENT, {
+                detail: { canRecord },
+            })
+        );
+    }
+
     async _loadRecorderPermission() {
         try {
             const [isExpert, isReviewer] = await Promise.all([
                 user.hasGroup("odoo_mentor.group_odoo_tutor_expert"),
                 user.hasGroup("odoo_mentor.group_odoo_tutor_reviewer"),
             ]);
-            this.state.canSeeRecorderToggle = !!isExpert;
-            this.state.canReviewRecordings = !!isReviewer;
-            window.__AI_TUTOR_CAN_RECORD__ = !!isExpert;
-            window.dispatchEvent(
-                new CustomEvent(RECORDER_CAPABILITY_EVENT, {
-                    detail: { canRecord: !!isExpert },
-                })
-            );
+            this._userIsTutorExpert = !!isExpert;
+            this._userIsTutorReviewer = !!isReviewer;
+            this._syncRecorderCapability();
             this._ensureEmptyChatSuggestion?.({ refresh: true });
             if (this.state.canSeeRecorderToggle && this.state.recorderStatus !== "idle") {
                 this.state.showRecorderPanel = true;
@@ -3850,8 +3882,9 @@ export class AiSidebar extends Component {
                 await this.onRecorderFinish();
             }
         } catch (e) {
-            this.state.canSeeRecorderToggle = false;
-            this.state.canReviewRecordings = false;
+            this._userIsTutorExpert = false;
+            this._userIsTutorReviewer = false;
+            this._syncRecorderCapability();
         }
     }
 

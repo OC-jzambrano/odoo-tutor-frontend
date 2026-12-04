@@ -757,12 +757,32 @@ export function normalizeOnboardingStatusResponse(response) {
         };
     }
 
+    const isDemo = response.is_demo === true || response.demo_mode === true;
+    const exerciseCreationEnabled =
+        typeof response.exercise_creation_enabled === "boolean"
+            ? response.exercise_creation_enabled
+            : !isDemo;
+    const creatorRewardEnabled =
+        typeof response.creator_reward_enabled === "boolean"
+            ? response.creator_reward_enabled
+            : !isDemo;
+    const parsedRewardDays = Number(response.creator_reward_days);
+    const creatorRewardDays = Number.isFinite(parsedRewardDays) && parsedRewardDays >= 0
+        ? Math.floor(parsedRewardDays)
+        : creatorRewardEnabled
+          ? 15
+          : 0;
+
     return {
         checked: true,
         needsProfile: response.needs_profile === true,
         canSkip: response.can_skip === true,
         autoOpen: response.auto_open === true,
         unsupported: false,
+        isDemo,
+        exerciseCreationEnabled,
+        creatorRewardEnabled,
+        creatorRewardDays,
         profile: normalizeOnboardingProfile(response.profile),
         availableExercises: Array.isArray(response.available_exercises)
             ? response.available_exercises
