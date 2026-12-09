@@ -1212,6 +1212,23 @@ export class AiSidebar extends Component {
         actionsRow.insertAdjacentElement("afterbegin", copyBtn);
     }
 
+    _isSyntheticQuestItem(itemEl) {
+        if (!itemEl) return false;
+        return Boolean(
+            itemEl.classList?.contains("ai-quest-chat-item") ||
+            itemEl.dataset?.aiEmptyChatSuggestion === "true" ||
+            itemEl.dataset?.aiCreatorRewardNudge === "true"
+        );
+    }
+
+    _getRealReceivedChatItems(root = null) {
+        const container = root || this.chatUiRef?.el;
+        if (!container) return [];
+        return Array.from(
+            container.querySelectorAll(".nlux-comp-chatItem.nlux-comp-chatItem--received")
+        ).filter((itemEl) => !this._isSyntheticQuestItem(itemEl));
+    }
+
     _syncMessageSequenceClasses(items = null) {
         const messageItems = items || this._getMessageItems();
         if (!messageItems.length) return;
@@ -1219,14 +1236,18 @@ export class AiSidebar extends Component {
         messageItems.forEach((itemEl, index) => {
             itemEl.classList.remove("ai-received-run-start");
 
-            if (!itemEl.classList.contains("nlux-comp-chatItem--received")) {
+            if (!itemEl.classList.contains("nlux-comp-chatItem--received") || this._isSyntheticQuestItem(itemEl)) {
                 return;
             }
 
             const prevItem = messageItems[index - 1];
             const nextItem = messageItems[index + 1];
-            const prevIsReceived = !!prevItem?.classList?.contains("nlux-comp-chatItem--received");
-            const nextIsReceived = !!nextItem?.classList?.contains("nlux-comp-chatItem--received");
+            const prevIsReceived =
+                !!prevItem?.classList?.contains("nlux-comp-chatItem--received") &&
+                !this._isSyntheticQuestItem(prevItem);
+            const nextIsReceived =
+                !!nextItem?.classList?.contains("nlux-comp-chatItem--received") &&
+                !this._isSyntheticQuestItem(nextItem);
 
             if (!prevIsReceived && nextIsReceived) {
                 itemEl.classList.add("ai-received-run-start");
@@ -1241,7 +1262,7 @@ export class AiSidebar extends Component {
         this._syncMessageSequenceClasses(items);
 
         items.forEach((itemEl) => {
-            if (itemEl.dataset.aiEmptyChatSuggestion === "true") return;
+            if (this._isSyntheticQuestItem(itemEl)) return;
             const messageHost = this._getMessageHost(itemEl);
             if (!messageHost) return;
 
@@ -2090,16 +2111,14 @@ export class AiSidebar extends Component {
         const root = this.chatUiRef?.el;
         if (!root) return null;
 
-        const items = Array.from(
-            root.querySelectorAll(".nlux-comp-chatItem.nlux-comp-chatItem--received")
-        );
+        const items = this._getRealReceivedChatItems(root);
         return items[items.length - 1] || null;
     }
 
     _getReceivedMessageCount() {
         const root = this.chatUiRef?.el;
         if (!root) return 0;
-        return root.querySelectorAll(".nlux-comp-chatItem.nlux-comp-chatItem--received").length;
+        return this._getRealReceivedChatItems(root).length;
     }
 
     _scheduleExerciseActionsForLastMessage(
@@ -2118,11 +2137,7 @@ export class AiSidebar extends Component {
             if (version !== this._exerciseActionsScheduleVersion) return;
             if (this.state.processActive && !options.allowWhileActive) return;
 
-            const receivedItems = Array.from(
-                this.chatUiRef?.el?.querySelectorAll(
-                    ".nlux-comp-chatItem.nlux-comp-chatItem--received"
-                ) || []
-            );
+            const receivedItems = this._getRealReceivedChatItems();
             const receivedCount = receivedItems.length;
             const hasExpectedCount = minReceivedCount <= 0 || receivedCount >= minReceivedCount;
             const item = hasExpectedCount && receivedCount > 0
@@ -2152,11 +2167,7 @@ export class AiSidebar extends Component {
 
     _scheduleQuotaActionsForLastMessage(minReceivedCount = 0, attempts = 80) {
         requestAnimationFrame(() => {
-            const receivedItems = Array.from(
-                this.chatUiRef?.el?.querySelectorAll(
-                    ".nlux-comp-chatItem.nlux-comp-chatItem--received"
-                ) || []
-            );
+            const receivedItems = this._getRealReceivedChatItems();
             const receivedCount = receivedItems.length;
             const targetIndex = minReceivedCount > 0 ? minReceivedCount - 1 : receivedCount - 1;
             const item = targetIndex >= 0 ? receivedItems[targetIndex] : null;
@@ -2287,11 +2298,7 @@ export class AiSidebar extends Component {
         requestAnimationFrame(() => {
             if (version !== this._quickRepliesScheduleVersion) return;
 
-            const receivedItems = Array.from(
-                this.chatUiRef?.el?.querySelectorAll(
-                    ".nlux-comp-chatItem.nlux-comp-chatItem--received"
-                ) || []
-            );
+            const receivedItems = this._getRealReceivedChatItems();
             const receivedCount = receivedItems.length;
             const hasExpectedCount = minReceivedCount <= 0 || receivedCount >= minReceivedCount;
             const item =
@@ -6735,9 +6742,7 @@ export class AiSidebar extends Component {
         const segments = root.querySelector(".nlux-chatSegments-container");
         if (!segments) return false;
 
-        const receivedItems = Array.from(
-            root.querySelectorAll(".nlux-comp-chatItem.nlux-comp-chatItem--received")
-        );
+        const receivedItems = this._getRealReceivedChatItems(root);
         const templateItem = receivedItems[receivedItems.length - 1] || null;
 
         let item = null;
@@ -7880,7 +7885,7 @@ export class AiSidebar extends Component {
 
     _injectFeedbackBar(chatItemEl) {
         if (!(chatItemEl instanceof Element)) return;
-        if (chatItemEl.dataset.aiEmptyChatSuggestion === "true") return;
+        if (this._isSyntheticQuestItem(chatItemEl)) return;
         if (!chatItemEl.classList.contains("nlux-comp-chatItem--received")) return;
         if (chatItemEl.querySelector(":scope .ai_feedback_bar")) return;
 
