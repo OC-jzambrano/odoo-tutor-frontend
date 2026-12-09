@@ -40,9 +40,10 @@ services:
       - --database=odoo20_local
       - --db-filter=^odoo20_local$
       - --dev=assets,qweb
-      - --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/opt/extra-addons
+      - --addons-path=/opt/enterprise-addons,/usr/lib/python3/dist-packages/odoo/addons,/opt/extra-addons
     volumes:
       - odoo20_data:/var/lib/odoo
+      - ${ODOO_ENTERPRISE_ADDONS_DIR:-./enterprise}:/opt/enterprise-addons:ro
 
 volumes:
   odoo20_db_data:
