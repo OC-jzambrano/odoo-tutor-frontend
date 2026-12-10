@@ -76,13 +76,16 @@ jobs:
             fi
             # Reliably distinguish rebase-and-merge from squash-and-merge by matching
             # (author_email, author_timestamp, full_commit_message) for all PR_COMMITS commits ending at MERGE_SHA.
-            PR_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100")"
-            IS_REBASE="$(PR_JSON="${PR_JSON}" python3 - "${MERGE_SHA}" "${PR_COMMITS}" <<'PYEOF'
-          import datetime, json, os, subprocess, sys
+            PR_JSON_FILE="$(mktemp)"
+            trap 'rm -f "$PR_JSON_FILE"' EXIT
+            gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" > "${PR_JSON_FILE}"
+            IS_REBASE="$(python3 - "${MERGE_SHA}" "${PR_COMMITS}" "${PR_JSON_FILE}" <<'PYEOF'
+          import datetime, json, subprocess, sys
 
           merge_sha = sys.argv[1]
           pr_commits = int(sys.argv[2])
-          pr_data = json.loads(os.environ["PR_JSON"])
+          with open(sys.argv[3], "r", encoding="utf-8") as fh:
+              pr_data = json.load(fh)
           if len(pr_data) != pr_commits:
               print("false")
               sys.exit(0)
