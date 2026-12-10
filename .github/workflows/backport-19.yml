@@ -1,0 +1,110 @@
+name: Backport to 19.0
+
+on:
+  pull_request:
+    branches:
+      - "20.0"
+    types: [closed, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  backport:
+    name: Backport merged PR to 19.0
+    if: >
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'backport-19.0') &&
+      (github.event.action == 'closed' || (github.event.action == 'labeled' && github.event.label.name == 'backport-19.0'))
+    concurrency:
+      group: backport-19-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: "19.0"
+
+      - name: Cherry-pick merged commit and open backport PR to 19.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          TARGET_BRANCH: "19.0"
+        run: |
+          set -euo pipefail
+          BACKPORT_BRANCH="backport/${TARGET_BRANCH}/pr-${PR_NUMBER}"
+
+          EXISTING_PR="$(gh pr list --base "${TARGET_BRANCH}" --head "${BACKPORT_BRANCH}" --state all --json url --jq '.[0].url // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Backport PR already exists: ${EXISTING_PR}"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "${TARGET_BRANCH}" "${MERGE_SHA}"
+          git checkout -B "${BACKPORT_BRANCH}" "origin/${TARGET_BRANCH}"
+
+          CHERRY_OK=true
+          CHERRY_FLAG=""
+          if git rev-parse --verify "${MERGE_SHA}^2" >/dev/null 2>&1; then
+            CHERRY_FLAG="-m 1"
+            if ! git cherry-pick -x -m 1 "${MERGE_SHA}"; then
+              CHERRY_OK=false
+            fi
+          else
+            if ! git cherry-pick -x "${MERGE_SHA}"; then
+              CHERRY_OK=false
+            fi
+          fi
+
+          if [ "$CHERRY_OK" != "true" ]; then
+            CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
+            git cherry-pick --abort || true
+            gh pr comment "${PR_NUMBER}" --body "$(cat <<EOF
+          ⚠️ **Automatic backport to \`${TARGET_BRANCH}\` hit merge conflicts** while cherry-picking \`${MERGE_SHA:0:7}\`.
+
+          Conflicting files:
+          \`\`\`
+          ${CONFLICTS:-unknown}
+          \`\`\`
+
+          Resolve manually with:
+          \`\`\`bash
+          git fetch origin ${TARGET_BRANCH}
+          git checkout -b ${BACKPORT_BRANCH} origin/${TARGET_BRANCH}
+          git cherry-pick -x ${CHERRY_FLAG:+${CHERRY_FLAG} }${MERGE_SHA}
+          # resolve conflicts, then:
+          git push -u origin ${BACKPORT_BRANCH}
+          gh pr create --base ${TARGET_BRANCH} --head ${BACKPORT_BRANCH} --title "backport(${TARGET_BRANCH}): ${PR_TITLE}"
+          \`\`\`
+          EOF
+          )"
+            echo "Cherry-pick conflicted; posted manual instructions on PR #${PR_NUMBER}."
+            exit 0
+          fi
+
+          git push -u origin "${BACKPORT_BRANCH}"
+
+          PR_URL="$(gh pr create \
+            --base "${TARGET_BRANCH}" \
+            --head "${BACKPORT_BRANCH}" \
+            --title "backport(${TARGET_BRANCH}): ${PR_TITLE}" \
+            --body "$(cat <<EOF
+          Automated backport of #${PR_NUMBER} (\`${MERGE_SHA:0:7}\`) to \`${TARGET_BRANCH}\`.
+
+          > **Note:** PRs created with \`GITHUB_TOKEN\` do not automatically trigger \`pull_request\` workflows due to GitHub's recursion safeguard. Close & reopen this PR (or push an empty commit) if you want CI checks to run before merging.
+          EOF
+          )")"
+
+          gh pr comment "${PR_NUMBER}" --body "✅ Opened automatic backport PR to \`${TARGET_BRANCH}\`: ${PR_URL}"
