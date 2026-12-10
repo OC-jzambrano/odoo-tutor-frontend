@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: "en-US"
+
+reviews:
+  profile: "chill"
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - ".*"
+  path_filters:
+    - "!odoo_mentor/static/lib/**"
+    - "!artifacts/**"
+    - "!test-results/**"
+    - "!dev/recorder-backup/**"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "odoo_mentor/controllers/**/*.py"
+      instructions: |
+        Verify authentication (`auth="user"`), permission/group checks, server-derived user/database identity headers, strict input sanitization, and `allow_redirects=False` on outbound backend requests. Never expose installation credentials or API keys to the browser.
+    - path: "odoo_mentor/static/src/**/*.{js,xml,css}"
+      instructions: |
+        Check Odoo 20 OWL component lifecycle cleanup (timers, listeners, observers), XSS safety (`t-out`, DOM injection), light and dark theme compatibility (`#offcanvasAiSidebar.is-dark-theme`), responsive sidebar behavior, and translation wrapping (`_t` / `this.translate`).
+    - path: "tests/**"
+      instructions: |
+        Ensure tests verify root-cause behavior and security invariants without relying on brittle timing or real external credentials.
+
+chat:
+  auto_reply: true

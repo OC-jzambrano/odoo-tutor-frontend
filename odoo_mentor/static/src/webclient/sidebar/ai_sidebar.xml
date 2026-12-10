@@ -1,0 +1,1496 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_chat.AiSidebar">
+        <div
+            class="offcanvas offcanvas-end d-flex flex-column o-overlay-item"
+            data-ai-tutor-ignore-event="true"
+            t-att-class="{
+                'is-dark-theme': this.state.colorScheme === 'dark',
+                'is-light-theme': this.state.colorScheme !== 'dark',
+            }"
+            tabindex="-1"
+            id="offcanvasAiSidebar"
+            aria-labelledby="offcanvasAiSidebarLabel"
+            t-attf-style="width: {{ this.state.width }};"
+            t-ref="containerRef"
+        >
+            <div
+                class="handle ai-sidebar-handle"
+                t-ref="handleRef"
+                t-on-mousedown="this.onHandleMouseDown"
+            />
+
+            <div class="offcanvas-header ai-sidebar-header">
+                <div class="ai-sidebar-header-main">
+                    <div class="ai-sidebar-brand">
+                        <span class="ai-sidebar-brand-mark">
+                            <i class="oi" t-att-data-icon="this.state.showRecorderPanel ? 'radio_button_checked' : 'chat_bubble'"/>
+                        </span>
+
+                        <div class="ai-sidebar-brand-copy">
+                            <h5 class="offcanvas-title" id="offcanvasExampleLabel">Odoo Tutor</h5>
+                            <div class="ai-sidebar-subtitle">
+                                <t t-if="this.showOnboardingOverlay" t-out="this.translate('Workspace setup')"/>
+                                <t t-elif="this.state.showRecorderPanel" t-out="this.translate('Recorder workspace for guided flows')"/>
+                                <t t-else="" t-out="this.currentRouteLabel"/>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ai-sidebar-header-actions">
+                    <a t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
+
+                    <button
+                        t-if="this.state.canSeeRecorderToggle and !this.showOnboardingOverlay"
+                        type="button"
+                        class="btn ai-sidebar-recorder-toggle"
+                        t-on-click.stop.prevent="this.toggleRecorderPanel"
+                    >
+                        <t t-if="this.state.showRecorderPanel" t-out="this.translate('Back to chat')"/>
+                        <t t-else="" t-out="this.translate('Record an exercise')"/>
+                    </button>
+                    <button
+                        t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay"
+                        type="button"
+                        class="btn rounded-circle p-1 btn-refresh ai-sidebar-reset"
+                        t-att-aria-label="this.translate('Reset')"
+                        t-on-click.stop.prevent="this.reset"
+                    >
+                        <i class="oi" data-icon="refresh"/>
+                    </button>
+
+                    <button
+                        t-if="this.showOnboardingOverlay"
+                        type="button"
+                        class="btn ai-sidebar-close"
+                        t-att-aria-label="this.translate('Close')"
+                        t-on-click.stop.prevent="this.onCloseSidebar"
+                    >
+                        <i class="oi" data-icon="close"/>
+                    </button>
+
+                    <div t-if="this.state.processActive and !this.state.showRecorderPanel" class="d-flex align-items-center">
+                        <button
+                            type="button"
+                            class="timer-display"
+                            t-att-title="this.translate('Cancel exercise')"
+                            t-att-aria-label="this.translate('Cancel exercise')"
+                            t-att-disabled="this.state.exerciseCancelLoading"
+                            t-on-click.stop.prevent="this.onTimerCancelExercise"
+                        >
+                            <t t-out="this.state.timerValue" t-if="this.state.timerValue"/>
+                            <t t-else="">00:00:00</t>
+                            <i t-if="this.state.exerciseCancelLoading" class="oi tutor-oi-spinner timer-cancel-icon" data-icon="refresh"/>
+                            <i t-else="" class="oi timer-cancel-icon" data-icon="close"/>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column">
+                <div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100">
+
+                    <!-- Keep the recorder panel mounted and hide it when inactive. -->
+                    <div t-att-class="this.state.showRecorderPanel ? 'flex-grow-1 d-flex flex-column h-100' : 'd-none'">
+                        <div class="o_ai_recorder_panel" t-att-class="this.state.recorderStatus === 'recording' ? 'is-recording' : ''">
+                            <div class="o_ai_recorder_header">
+                                <div class="o_ai_recorder_left">
+                                    <span t-if="this.state.recorderStatus === 'recording'" class="o_ai_rec_badge">
+                                        <i class="oi oi-filled" data-icon="circle"/>
+                                        <t t-out="this.translate('Recording')"/>
+                                    </span>
+                                    <span t-elif="this.state.recorderStatus === 'paused'" class="o_ai_rec_paused_badge">
+                                        <t t-out="this.translate('Paused')"/>
+                                    </span>
+                                    <span class="o_ai_rec_title" t-out="this.translate('Recorder')"/>
+                                </div>
+
+                                <div class="o_ai_recorder_right">
+                                    <div t-if="this.state.canSeeRecorderToggle" class="o_ai_recorder_tabs">
+                                        <button type="button"
+                                                class="btn btn-sm"
+                                                t-att-class="this.state.recorderTab === 'record' ? 'btn-dark' : 'btn-outline-secondary'"
+                                                t-on-click.stop.prevent="() => this.setRecorderTab('record')">
+                                            <t t-out="this.translate('Record')"/>
+                                        </button>
+                                        <button t-if="this.state.canReviewRecordings"
+                                                type="button"
+                                                class="btn btn-sm"
+                                                t-att-class="this.state.recorderTab === 'review' ? 'btn-dark' : 'btn-outline-secondary'"
+                                                t-on-click.stop.prevent="() => this.setRecorderTab('review')">
+                                            <t t-out="this.translate('Review')"/>
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm"
+                                                t-att-class="this.state.recorderTab === 'exercises' ? 'btn-dark' : 'btn-outline-secondary'"
+                                                t-on-click.stop.prevent="() => this.setRecorderTab('exercises')">
+                                            <t t-out="this.translate('Exercises')"/>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <t t-if="this.state.recorderTab === 'review' and this.state.canReviewRecordings">
+                                <div class="o_ai_rec_review d-flex flex-column gap-2">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong t-out="this.translate('Pending Drafts')"/>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary"
+                                                t-att-disabled="this.state.reviewLoading"
+                                                t-on-click.stop.prevent="this.loadReviewQueue">
+                                            <t t-out="this.translate('Refresh')"/>
+                                        </button>
+                                    </div>
+
+                                    <div t-if="this.state.reviewPublishFailure"
+                                         class="alert alert-warning py-2 px-2 mb-0 small d-flex flex-column gap-2"
+                                         role="alert">
+                                        <div class="d-flex justify-content-between align-items-start gap-2">
+                                            <div>
+                                                <div class="fw-semibold" t-out="this.state.reviewPublishFailure.title"/>
+                                                <div>
+                                                    <t t-if="this.state.reviewPublishFailure.publish_status === 'chroma_failed'"
+                                                       t-out="this.translate('Approved, but search indexing failed.')"/>
+                                                    <t t-else=""
+                                                       t-out="this.translate('Approved, but publishing failed.')"/>
+                                                </div>
+                                                <div t-if="this.state.reviewPublishFailure.publish_error"
+                                                     class="text-muted"
+                                                     t-out="this.state.reviewPublishFailure.publish_error"/>
+                                            </div>
+                                            <button type="button"
+                                                    class="btn-close btn-sm"
+                                                    t-att-aria-label="this.translate('Dismiss')"
+                                                    t-on-click.stop.prevent="this.dismissReviewPublishFailure"/>
+                                        </div>
+                                        <div>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-warning"
+                                                    t-att-disabled="this.state.reviewLoading"
+                                                    t-on-click.stop.prevent="() => this.retryReviewPublish()">
+                                                <t t-out="this.translate('Retry Publish')"/>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div t-if="!this.state.reviewQueue.length" class="text-muted small">
+                                        <t t-out="this.translate('No pending recordings in this tenant.')"/>
+                                    </div>
+
+                                    <div class="d-flex flex-column gap-1" t-if="this.state.reviewQueue.length">
+                                        <t t-foreach="this.state.reviewQueue" t-as="item" t-key="item.recording_id + '_' + item.author_id">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary text-start d-flex justify-content-between align-items-center o_ai_rec_review_item"
+                                                    t-att-class="{ 'is-selected': this.state.reviewDetail and this.state.reviewDetail.draft and this.state.reviewDetail.draft.recording_id === item.recording_id }"
+                                                    t-on-click.stop.prevent="() => this.inspectReviewDraft(item.recording_id, item.author_id)">
+                                                <span class="d-flex flex-column">
+                                                    <span>
+                                                        <strong t-out="item.title"/> (<span t-out="item.module"/>)
+                                                    </span>
+                                                    <span t-if="this.formatAuthorDisplay(item.author_name, item.author_id, item.author_login)"
+                                                          class="o_ai_rec_author_meta small text-muted">
+                                                        <t t-out="this.translate('By %s', this.formatAuthorDisplay(item.author_name, item.author_id, item.author_login))"/>
+                                                    </span>
+                                                </span>
+                                                <span class="badge text-bg-light" t-out="item.step_count + ' steps'"/>
+                                            </button>
+                                        </t>
+                                    </div>
+
+                                    <div t-if="this.state.reviewDetail" class="o_ai_rec_review_detail d-flex flex-column gap-2 mt-2">
+                                        <div>
+                                            <div class="fw-bold" t-out="this.state.reviewDetail.draft.title"/>
+                                            <div class="small text-muted">
+                                                <t t-out="this.state.reviewDetail.draft.module"/> ·
+                                                <t t-out="this.state.reviewDetail.review_status"/>
+                                                <t t-if="this.formatAuthorDisplay(this.state.reviewDetail.author_name || this.state.reviewDetail.draft.author_name, this.state.reviewDetail.author_id || this.state.reviewDetail.draft.author_id, this.state.reviewDetail.author_login || this.state.reviewDetail.draft.author_login)">
+                                                    <span> · </span>
+                                                    <t t-out="this.translate('Created by %s', this.formatAuthorDisplay(this.state.reviewDetail.author_name || this.state.reviewDetail.draft.author_name, this.state.reviewDetail.author_id || this.state.reviewDetail.draft.author_id, this.state.reviewDetail.author_login || this.state.reviewDetail.draft.author_login))"/>
+                                                </t>
+                                            </div>
+                                        </div>
+                                        <ol class="ps-3 mb-1 small">
+                                            <t t-foreach="this.state.reviewDetail.draft.steps" t-as="rstep" t-key="rstep.id">
+                                                <li>
+                                                    <span t-out="rstep.instruction"/>
+                                                    <span t-if="rstep.is_optional" class="o_ai_rec_review_optional_badge ms-1" t-out="this.translate('Optional')"/>
+                                                </li>
+                                            </t>
+                                        </ol>
+                                        <input type="text"
+                                               class="form-control form-control-sm"
+                                               t-att-value="this.state.reviewComment"
+                                               t-on-input="(ev) => this.state.reviewComment = ev.target.value"
+                                               t-att-placeholder="this.translate('Review comment (optional)...')"/>
+                                        <div class="o_ai_rec_review_actions d-flex gap-2 flex-wrap">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-success"
+                                                    t-att-disabled="this.state.reviewLoading"
+                                                    t-on-click.stop.prevent="() => this.submitReviewDecision('approved')">
+                                                <t t-out="this.translate('Approve')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    t-att-disabled="this.state.reviewLoading"
+                                                    t-on-click.stop.prevent="() => this.editReviewDraft()">
+                                                <t t-out="this.translate('Edit')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    t-att-disabled="this.state.reviewLoading"
+                                                    t-on-click.stop.prevent="() => this.submitReviewDecision('rejected')">
+                                                <t t-out="this.translate('Reject')"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <t t-elif="this.state.recorderTab === 'exercises' and this.state.canSeeRecorderToggle">
+                                <div class="o_ai_rec_explorer d-flex flex-column gap-2">
+                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                        <strong t-out="this.translate('Exercises')"/>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary"
+                                                t-att-disabled="this.state.explorerLoading"
+                                                t-on-click.stop.prevent="this.loadExplorerExercises">
+                                            <t t-if="this.state.explorerLoading" t-out="this.translate('Loading...')"/>
+                                            <t t-else="" t-out="this.translate('Refresh')"/>
+                                        </button>
+                                    </div>
+
+                                    <div class="o_ai_rec_explorer_filters d-flex flex-column gap-2">
+                                        <div class="o_ai_rec_scope_tabs" role="tablist" t-att-aria-label="this.translate('Exercise source')">
+                                            <button type="button"
+                                                    role="tab"
+                                                    class="o_ai_rec_scope_tab"
+                                                    t-att-aria-selected="this.state.explorerScopeFilter === 'tenant' ? 'true' : 'false'"
+                                                    t-att-class="{ 'is-active': this.state.explorerScopeFilter === 'tenant' }"
+                                                    t-on-click.stop.prevent="() => this.onExplorerScopeChange('tenant')">
+                                                <t t-out="this.translate('My exercises')"/>
+                                            </button>
+                                            <button type="button"
+                                                    role="tab"
+                                                    class="o_ai_rec_scope_tab"
+                                                    t-att-aria-selected="this.state.explorerScopeFilter === 'global' ? 'true' : 'false'"
+                                                    t-att-class="{ 'is-active': this.state.explorerScopeFilter === 'global' }"
+                                                    t-on-click.stop.prevent="() => this.onExplorerScopeChange('global')">
+                                                <t t-out="this.translate('General catalog')"/>
+                                            </button>
+                                            <button type="button"
+                                                    role="tab"
+                                                    class="o_ai_rec_scope_tab"
+                                                    t-att-aria-selected="this.state.explorerScopeFilter === 'all' ? 'true' : 'false'"
+                                                    t-att-class="{ 'is-active': this.state.explorerScopeFilter === 'all' }"
+                                                    t-on-click.stop.prevent="() => this.onExplorerScopeChange('all')">
+                                                <t t-out="this.translate('All')"/>
+                                            </button>
+                                        </div>
+
+                                        <input type="text"
+                                               class="form-control form-control-sm"
+                                               t-att-value="this.state.explorerQuery"
+                                               t-on-input="(ev) => this.state.explorerQuery = ev.target.value"
+                                               t-att-placeholder="this.translate('Search by title, module, or step...')"/>
+
+                                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                                            <button type="button"
+                                                    class="o_ai_rec_filter_pill"
+                                                    t-att-class="{ 'is-active': !this.state.explorerModuleFilter }"
+                                                    t-on-click.stop.prevent="() => this.state.explorerModuleFilter = ''">
+                                                <t t-out="this.translate('All apps')"/>
+                                            </button>
+                                            <t t-foreach="this.explorerModules" t-as="mod" t-key="mod">
+                                                <button type="button"
+                                                        class="o_ai_rec_filter_pill"
+                                                        t-att-class="{ 'is-active': this.state.explorerModuleFilter === mod }"
+                                                        t-on-click.stop.prevent="() => this.state.explorerModuleFilter = (this.state.explorerModuleFilter === mod ? '' : mod)">
+                                                    <t t-out="mod"/>
+                                                </button>
+                                            </t>
+                                        </div>
+
+                                        <select class="form-select form-select-sm"
+                                                t-att-value="this.state.explorerStatusFilter"
+                                                t-att-disabled="this.state.explorerScopeFilter === 'global'"
+                                                t-on-change="this.onExplorerStatusChange">
+                                            <option value="published"
+                                                    t-att-selected="this.state.explorerStatusFilter === 'published'"
+                                                    t-out="this.translate('Published')"/>
+                                            <option value="all"
+                                                    t-att-selected="this.state.explorerStatusFilter === 'all'"
+                                                    t-out="this.translate('All statuses')"/>
+                                            <option value="pending_review"
+                                                    t-att-selected="this.state.explorerStatusFilter === 'pending_review'"
+                                                    t-out="this.translate('Pending review')"/>
+                                            <option value="draft"
+                                                    t-att-selected="this.state.explorerStatusFilter === 'draft'"
+                                                    t-out="this.translate('Draft')"/>
+                                            <option value="rejected"
+                                                    t-att-selected="this.state.explorerStatusFilter === 'rejected'"
+                                                    t-out="this.translate('Rejected')"/>
+                                        </select>
+                                    </div>
+
+                                    <div t-if="!this.filteredExplorerExercises.length and !this.state.explorerLoading"
+                                         class="text-muted small py-2">
+                                        <t t-out="this.translate('No matching exercises found.')"/>
+                                    </div>
+
+                                    <div class="o_ai_rec_explorer_list d-flex flex-column gap-2"
+                                         t-if="this.filteredExplorerExercises.length">
+                                        <t t-foreach="this.filteredExplorerExercises" t-as="ex" t-key="ex.id">
+                                            <div class="o_ai_rec_ex_card"
+                                                 t-att-class="{ 'is-selected': this.state.explorerSelectedId === ex.id, 'is-readonly': ex.readOnly }">
+                                                <div class="o_ai_rec_ex_card_main"
+                                                     role="button"
+                                                     tabindex="0"
+                                                     t-on-click.stop.prevent="() => this.inspectExplorerExercise(ex)">
+                                                    <div class="o_ai_rec_ex_title" t-out="ex.title"/>
+                                                    <div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap">
+                                                        <span class="o_ai_rec_ex_chip" t-out="ex.module"/>
+                                                        <span t-if="ex.version" class="o_ai_rec_ex_chip" t-out="'v' + ex.version"/>
+                                                        <span class="o_ai_rec_ex_status"
+                                                              t-att-class="'is-' + ex.status"
+                                                              t-out="ex.status === 'published' ? this.translate('Published') : (ex.status === 'pending_review' ? this.translate('Pending') : (ex.status === 'rejected' ? this.translate('Rejected') : this.translate('Draft')))"/>
+                                                        <span t-if="ex.readOnly"
+                                                              class="o_ai_rec_ex_readonly_badge"
+                                                              t-out="this.translate('Read-only')"/>
+                                                        <span t-if="this.formatAuthorDisplay(ex.authorName, ex.authorId, ex.authorLogin)"
+                                                              class="o_ai_rec_ex_author small text-muted">
+                                                            <t t-out="this.translate('By %s', this.formatAuthorDisplay(ex.authorName, ex.authorId, ex.authorLogin))"/>
+                                                        </span>
+                                                        <span class="small text-muted ms-auto">
+                                                            <t t-out="ex.stepCount + ' ' + this.translate('steps')"/>
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <div class="o_ai_rec_ex_actions d-flex align-items-center gap-1 flex-wrap mt-2">
+                                                    <t t-if="ex.readOnly or (!ex.canEdit and !ex.canDelete)">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                                t-on-click.stop.prevent="() => this.inspectExplorerExercise(ex)">
+                                                            <t t-if="this.state.explorerSelectedId === ex.id" t-out="this.translate('Hide steps')"/>
+                                                            <t t-else="" t-out="this.translate('View')"/>
+                                                        </button>
+                                                    </t>
+                                                    <t t-else="">
+                                                        <button t-if="ex.canEdit"
+                                                                type="button"
+                                                                class="btn btn-sm btn-outline-primary py-0 px-2"
+                                                                t-on-click.stop.prevent="() => this.editExplorerExercise(ex)">
+                                                            <t t-out="this.translate('Edit')"/>
+                                                        </button>
+                                                        <button t-if="ex.canDelete"
+                                                                type="button"
+                                                                class="btn btn-sm btn-outline-danger py-0 px-2"
+                                                                t-att-disabled="this.state.explorerDeletingId === ex.id"
+                                                                t-on-click.stop.prevent="() => this.onExplorerRequestDelete(ex.id)">
+                                                            <t t-out="this.translate('Delete')"/>
+                                                        </button>
+                                                    </t>
+                                                </div>
+
+                                                <div t-if="!ex.readOnly and ex.canDelete and this.state.explorerConfirmDeleteId === ex.id"
+                                                     class="o_ai_rec_ex_delete_confirm d-flex align-items-center justify-content-between gap-2 mt-2"
+                                                     role="alert">
+                                                    <span class="small" t-out="this.translate('Delete this exercise permanently?')"/>
+                                                    <div class="d-flex gap-1 flex-shrink-0">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-danger py-0 px-2"
+                                                                t-att-disabled="this.state.explorerDeletingId === ex.id"
+                                                                t-on-click.stop.prevent="() => this.onExplorerConfirmDelete(ex)">
+                                                            <t t-out="this.translate('Confirm')"/>
+                                                        </button>
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                                t-on-click.stop.prevent="() => this.state.explorerConfirmDeleteId = null">
+                                                            <t t-out="this.translate('Cancel')"/>
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                <div t-if="this.state.explorerSelectedId === ex.id and this.state.explorerDetail"
+                                                     class="o_ai_rec_ex_detail mt-2 pt-2">
+                                                    <div t-if="this.state.explorerDetailLoading" class="small text-muted">
+                                                        <t t-out="this.translate('Loading steps...')"/>
+                                                    </div>
+                                                    <ol t-elif="(this.state.explorerDetail.steps || []).length" class="ps-3 mb-0 small">
+                                                        <t t-foreach="this.state.explorerDetail.steps" t-as="estep" t-key="estep.id || estep_index">
+                                                            <li>
+                                                                <span t-out="estep.instruction"/>
+                                                                <span t-if="estep.is_optional" class="o_ai_rec_review_optional_badge ms-1" t-out="this.translate('Optional')"/>
+                                                            </li>
+                                                        </t>
+                                                    </ol>
+                                                    <div t-else="" class="small text-muted">
+                                                        <t t-if="ex.readOnly" t-out="this.translate('No steps available for this exercise.')"/>
+                                                        <t t-else="" t-out="this.translate('Click Edit to inspect and modify steps in the Recorder.')"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <t t-else="">
+                                <div class="o_ai_recorder_meta d-flex flex-column gap-2">
+                                    <div>
+                                        <label class="form-label small mb-1" t-out="this.translate('Exercise title')"/>
+                                        <input type="text"
+                                               class="form-control form-control-sm"
+                                               t-att-disabled="this.state.recorderStatus === 'recording'"
+                                               t-att-value="this.state.recorderTitle"
+                                               t-on-input="this.onRecorderTitleInput"
+                                               t-att-placeholder="this.translate('e.g. Create a sales quotation')"/>
+                                    </div>
+                                    <div>
+                                        <label class="form-label small mb-1" t-out="this.translate('Odoo app / module')"/>
+                                        <select class="form-select form-select-sm"
+                                                t-att-disabled="this.state.recorderStatus === 'recording'"
+                                                t-att-value="this.state.recorderModule"
+                                                t-on-change="this.onRecorderModuleChange">
+                                            <option value=""
+                                                    t-att-selected="!this.state.recorderModule"
+                                                    t-out="this.translate('Select app / module...')"/>
+                                            <t t-foreach="this.state.recorderModuleOptions" t-as="opt" t-key="opt.value">
+                                                <option t-att-value="opt.value"
+                                                        t-att-selected="this.state.recorderModule === opt.value"
+                                                        t-out="opt.label"/>
+                                            </t>
+                                        </select>
+                                    </div>
+                                    <div class="o_ai_rec_meta_row">
+                                        <span class="lbl" t-out="this.translate('Session ID:')"/>
+                                        <span class="val" t-out="this.state.recorderSessionId || '-'"/>
+                                    </div>
+                                </div>
+
+                                <div class="o_ai_recorder_capture_actions">
+                                        <button t-if="this.state.recorderStatus !== 'recording'"
+                                                type="button"
+                                                class="btn btn-sm btn-primary"
+                                                t-att-disabled="this.state.recorderStatus === 'idle' and (!(this.state.recorderTitle || '').trim() or !(this.state.recorderModule || '').trim())"
+                                                t-on-click.stop.prevent="this.onRecorderStart">
+                                            <i class="oi" data-icon="play_arrow"/>
+                                            <t t-if="this.state.recorderStatus === 'paused'" t-out="this.translate('Resume')"/>
+                                            <t t-else="" t-out="this.translate('Start recording')"/>
+                                        </button>
+
+                                        <button t-if="this.state.recorderStatus === 'recording'"
+                                                type="button"
+                                                class="btn btn-sm btn-secondary"
+                                                t-on-click.stop.prevent="this.onRecorderPause">
+                                            <i class="oi" data-icon="pause"/> <t t-out="this.translate('Pause')"/>
+                                        </button>
+
+                                        <button t-if="this.state.recorderStatus === 'recording'"
+                                                type="button"
+                                                class="btn btn-sm btn-success"
+                                                t-att-disabled="this.state.recorderPolishing"
+                                                t-att-title="this.translate('Stop capture and polish instructions with AI')"
+                                                t-on-click.stop.prevent="this.onRecorderFinishCapture">
+                                            <i class="oi" data-icon="check"/> <t t-out="this.translate('Finish capture')"/>
+                                        </button>
+
+                                        <button t-if="this.state.recorderStatus !== 'idle'"
+                                                type="button"
+                                                class="btn btn-sm btn-danger"
+                                                t-on-click.stop.prevent="this.onRecorderFinish">
+                                            <i class="oi" data-icon="stop"/> <t t-out="this.translate('Discard')"/>
+                                        </button>
+                                    </div>
+
+                                <div class="o_ai_recorder_controls">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            t-att-disabled="this.state.recorderStatus === 'idle' or this.state.recorderPicking"
+                                            t-on-click.stop.prevent="this.onRecorderPick">
+                                        <t t-if="this.state.recorderPicking">
+                                            <i class="oi tutor-oi-spinner" data-icon="my_location"/> <t t-out="this.translate('Picking...')"/>
+                                        </t>
+                                        <t t-else="">
+                                            <i class="oi" data-icon="my_location"/> <t t-out="this.translate('Pick element')"/>
+                                        </t>
+                                    </button>
+
+                                    <button t-if="this.state.recorderPicked"
+                                            type="button"
+                                            class="btn btn-sm btn-outline-secondary"
+                                            t-on-click.stop.prevent="this.onRecorderClearPick">
+                                        <i class="oi" data-icon="close"/> <t t-out="this.translate('Clear')"/>
+                                    </button>
+
+                                    <div class="o_ai_recorder_pick" t-if="this.state.recorderPicked">
+                                        <i class="oi" data-icon="adjust"/>
+                                        <span t-out="this.state.recorderPicked.target_key"/>
+                                    </div>
+                                </div>
+
+                                <div class="o_ai_recorder_step" t-if="this.state.recorderPicked or (this.state.recorderNote || '').trim()">
+                                    <textarea class="form-control"
+                                              rows="2"
+                                              t-att-value="this.state.recorderNote" t-on-input="(ev) => this.state.recorderNote = ev.target.value"
+                                              t-att-placeholder="this.translate('Step instruction (optional)...')"></textarea>
+
+                                    <div class="o_ai_rec_step_actions">
+                                        <button type="button"
+                                                class="btn btn-sm btn-success"
+                                                t-att-disabled="this.state.recorderStatus === 'idle'"
+                                                t-on-click.stop.prevent="this.onRecorderSaveStep">
+                                            <i class="oi" data-icon="save"/> <t t-out="this.translate('Add step')"/>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="o_ai_recorder_feed">
+                                    <div t-if="this.state.dryRunActive and this.dryRunCurrentStep"
+                                         class="o_ai_rec_dry_run_banner d-flex flex-column gap-1 mb-2">
+                                        <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                            <span class="small fw-semibold">
+                                                <t t-if="this.state.dryRunPaused" t-out="this.translate('Dry-Run paused')"/>
+                                                <t t-else="" t-out="this.translate('Dry-Run active')"/>
+                                                <t t-out="' · ' + (this.state.dryRunStepIndex + 1) + '/' + (this.state.recorderSteps || []).length"/>
+                                            </span>
+                                            <div class="d-flex gap-1">
+                                                <button t-if="this.state.dryRunPaused"
+                                                        type="button"
+                                                        class="btn btn-sm btn-primary"
+                                                        t-on-click.stop.prevent="this.onRecorderResumeDryRun">
+                                                    <i class="oi" data-icon="play_arrow"/>
+                                                    <t t-out="this.translate('Resume test')"/>
+                                                </button>
+                                                <button t-else=""
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-primary"
+                                                        t-on-click.stop.prevent="this.onChatDryRunBackToBubble">
+                                                    <t t-out="this.translate('Bubble mode')"/>
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        t-on-click.stop.prevent="this.onRecorderStopDryRun">
+                                                    <t t-out="this.translate('Stop')"/>
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="small text-muted o_ai_rec_dry_run_step_preview"
+                                             t-out="this.dryRunCurrentStep.instruction"/>
+                                    </div>
+
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1 flex-wrap">
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <div class="o_ai_rec_feed_title mb-0" t-out="this.translate('Generated steps')"/>
+                                            <button t-if="(this.state.recorderSteps || []).length > 0 and this.state.recorderStatus !== 'idle'"
+                                                    type="button"
+                                                    class="o_ai_rec_insert_start_btn"
+                                                    t-att-class="{ 'is-active': this.state.recorderInsertAt === 0 }"
+                                                    t-att-title="this.translate('Insert a step before Step 1')"
+                                                    t-on-click.stop.prevent="() => this.onRecorderOpenInsertSlot(0)">
+                                                + <t t-out="this.translate('Insert at start')"/>
+                                            </button>
+                                            <span t-if="this.recorderSuspectCount > 0"
+                                                  class="o_ai_rec_suspect_count_pill"
+                                                  t-att-title="this.translate('Possible extra steps flagged for your review')">
+                                                <i class="oi" data-icon="warning"/>
+                                                <t t-out="this.recorderSuspectCount"/>
+                                                <t t-if="this.recorderSuspectCount === 1" t-out="' ' + this.translate('possible extra step')"/>
+                                                <t t-else="" t-out="' ' + this.translate('possible extra steps')"/>
+                                            </span>
+                                        </div>
+                                        <div class="o_ai_recorder_draft_actions">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary o_ai_rec_polish_btn"
+                                                    t-att-disabled="this.state.recorderPolishing or !(this.state.recorderSteps || []).length"
+                                                    t-att-title="this.translate('Polish step instructions and flag possible extra steps with AI')"
+                                                    t-on-click.stop.prevent="this.onRecorderPolishSteps">
+                                                <t t-if="this.state.recorderPolishing">
+                                                    <i class="oi tutor-oi-spinner" data-icon="refresh"/> <t t-out="this.translate('Polishing...')"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <i class="oi" data-icon="auto_awesome"/> <t t-out="this.translate('Polish with AI')"/>
+                                                </t>
+                                            </button>
+                                            <button t-if="!this.state.dryRunActive"
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    t-att-disabled="!(this.state.recorderSteps || []).length"
+                                                    t-on-click.stop.prevent="this.onRecorderStartDryRun">
+                                                <i class="oi" data-icon="play_arrow"/> <t t-out="this.translate('Test exercise')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-success"
+                                                    t-att-disabled="this.state.recorderSaving or !(this.state.recorderSteps || []).length"
+                                                    t-on-click.stop.prevent="this.onRecorderSaveForReview">
+                                                <i class="oi" data-icon="save"/> <t t-out="this.translate('Save for later review')"/>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div t-if="this.state.recorderPolishing"
+                                         class="o_ai_rec_polish_banner is-loading d-flex align-items-center gap-2 mb-2"
+                                         role="status"
+                                         aria-live="polite">
+                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                        <span class="small fw-semibold" t-out="this.translate('Polishing step instructions with AI...')"/>
+                                    </div>
+
+                                    <div t-elif="this.state.recorderPrePolishSnapshot"
+                                         class="o_ai_rec_polish_banner is-done d-flex align-items-center justify-content-between gap-2 mb-2">
+                                        <span class="small">
+                                            <i class="oi me-1" data-icon="auto_awesome"/>
+                                            <t t-out="this.translate('Instructions polished with AI')"/>
+                                        </span>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                t-on-click.stop.prevent="this.onRecorderUndoPolish">
+                                            <t t-out="this.translate('Undo')"/>
+                                        </button>
+                                    </div>
+
+                                    <t t-foreach="this.recorderOptionalBlockSuggestions" t-as="sug" t-key="sug.id">
+                                        <div class="o_ai_rec_suggestion_banner d-flex align-items-center justify-content-between gap-2 mb-2">
+                                            <span class="small">
+                                                <i class="oi me-1" data-icon="lightbulb"/>
+                                                <t t-out="sug.reason"/>
+                                            </span>
+                                            <div class="d-flex gap-1 flex-shrink-0">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-primary py-0 px-2"
+                                                        t-on-click.stop.prevent="() => this.onRecorderAcceptBlockSuggestion(sug)">
+                                                    <t t-out="this.translate('Mark optional')"/>
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                                        t-att-aria-label="this.translate('Dismiss suggestion')"
+                                                        t-on-click.stop.prevent="() => this.onRecorderDismissBlockSuggestion(sug.id)">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </t>
+
+                                    <div t-if="this.recorderLastUndoItem"
+                                         class="o_ai_rec_undo_banner d-flex align-items-center justify-content-between gap-2 mb-2"
+                                         role="status"
+                                         aria-live="polite">
+                                        <span class="small">
+                                            <t t-if="this.recorderLastUndoItem.count === 1" t-out="this.translate('Deleted 1 step')"/>
+                                            <t t-else="" t-out="this.recorderLastUndoItem.count + ' ' + this.translate('steps deleted')"/>
+                                        </span>
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary py-0 px-2"
+                                                    t-on-click.stop.prevent="this.onRecorderUndoDelete">
+                                                <t t-out="this.translate('Undo')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                                    t-att-aria-label="this.translate('Dismiss undo')"
+                                                    t-on-click.stop.prevent="this.onRecorderDismissUndo">
+                                                ×
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div t-if="(this.state.selectedRecorderStepIds || []).length > 0"
+                                         class="o_ai_rec_batch_bar d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap"
+                                         role="region"
+                                         t-att-aria-label="this.translate('Batch step actions')">
+                                        <span class="o_ai_rec_batch_count">
+                                            <t t-out="(this.state.selectedRecorderStepIds || []).length"/>
+                                            <t t-out="' ' + this.translate('selected')"/>
+                                        </span>
+                                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                                            <button type="button"
+                                                    class="o_ai_rec_batch_btn is-primary"
+                                                    t-on-click.stop.prevent="() => this.onRecorderBatchSetOptional(true)">
+                                                <t t-out="this.translate('Mark optional')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="o_ai_rec_batch_btn"
+                                                    t-on-click.stop.prevent="() => this.onRecorderBatchSetOptional(false)">
+                                                <t t-out="this.translate('Make required')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="o_ai_rec_batch_btn is-danger"
+                                                    t-on-click.stop.prevent="this.onRecorderBatchDeleteSelected">
+                                                <t t-out="this.translate('Delete')"/>
+                                            </button>
+                                            <button type="button"
+                                                    class="o_ai_rec_batch_clear"
+                                                    t-att-title="this.translate('Clear selection')"
+                                                    t-att-aria-label="this.translate('Clear selection')"
+                                                    t-on-click.stop.prevent="this.onRecorderClearSelectedSteps">×</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="o_ai_rec_feed_list"
+                                         t-att-class="this.state.recorderPolishing ? 'is-polishing' : ''"
+                                         t-att-aria-busy="this.state.recorderPolishing ? 'true' : 'false'">
+                                        <div t-if="!(this.state.recorderSteps || []).length" class="text-muted small">
+                                            <t t-out="this.translate('Start capture and interact with Odoo to generate editable steps.')"/>
+                                        </div>
+                                        <t t-foreach="this.state.recorderSteps" t-as="step" t-key="step.id">
+                                            <div t-if="this.state.recorderInsertAt === step_index"
+                                                 class="o_ai_rec_insert_slot"
+                                                 role="region"
+                                                 t-att-aria-label="this.translate('Insert step here')">
+                                                <div class="o_ai_rec_insert_slot_head d-flex align-items-center justify-content-between gap-2">
+                                                    <span class="o_ai_rec_insert_slot_badge">
+                                                        <t t-out="this.translate('Insert as Step') + ' #' + (step_index + 1)"/>
+                                                    </span>
+                                                    <button type="button"
+                                                            class="o_ai_rec_insert_slot_close"
+                                                            t-att-aria-label="this.translate('Cancel insert')"
+                                                            t-on-click.stop.prevent="this.onRecorderCancelInsert">
+                                                        ×
+                                                    </button>
+                                                </div>
+                                                <div class="o_ai_rec_insert_slot_actions d-flex align-items-center gap-1 flex-wrap">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-primary py-0 px-2"
+                                                            t-att-disabled="this.state.recorderPicking"
+                                                            t-on-click.stop.prevent="this.onRecorderStartLiveInsert">
+                                                        <i class="oi" data-icon="play_arrow"/>
+                                                        <t t-out="this.translate('Perform action')"/>
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                            t-att-disabled="this.state.recorderPicking"
+                                                            t-on-click.stop.prevent="this.onRecorderPickInsertStep">
+                                                        <i class="oi" data-icon="my_location"/>
+                                                        <t t-out="this.translate('Pick element')"/>
+                                                    </button>
+                                                    <button t-if="this.recorderInsertPreviousStep and this.recorderInsertPreviousStep.nav"
+                                                            type="button"
+                                                            class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                            t-att-title="this.translate('Navigate to the previous step screen')"
+                                                            t-on-click.stop.prevent="this.onRecorderGoToPreviousStepScreen">
+                                                        <t t-out="this.translate('Go to Step') + ' #' + step_index"/>
+                                                    </button>
+                                                </div>
+                                                <label class="o_ai_rec_insert_slot_multi d-inline-flex align-items-center gap-1 small mb-0">
+                                                    <input type="checkbox"
+                                                           t-att-checked="this.state.recorderInsertMulti"
+                                                           t-on-change="this.onRecorderToggleInsertMulti"/>
+                                                    <span t-out="this.translate('Keep inserting multiple steps')"/>
+                                                </label>
+                                            </div>
+                                            <t t-set="suspect" t-value="this.recorderSuspectWarnings[step.id]"/>
+                                            <t t-set="isCurrentDryRun" t-value="this.state.dryRunActive and this.dryRunCurrentStep and this.dryRunCurrentStep.id === step.id"/>
+                                            <div class="o_ai_rec_feed_item d-flex flex-column gap-1"
+                                                 t-att-data-recorder-step-id="step.id"
+                                                 t-on-dragover="(ev) => this.onRecorderDragOver(step.id, ev)"
+                                                 t-on-drop="(ev) => this.onRecorderDrop(step.id, ev)"
+                                                 t-att-class="{
+                                                     'is-optional-step': step.is_optional,
+                                                     'is-optional-block': !!step.optional_group,
+                                                     'is-suspect-step': !!suspect,
+                                                     'is-selected-step': this.isRecorderStepSelected(step.id),
+                                                     'is-dry-run-editing': this.state.dryRunEditStepId === step.id or isCurrentDryRun,
+                                                     'is-recently-inserted': this.state.recorderRecentInsertedStepId === step.id,
+                                                     'is-dragging-step': this.state.recorderDragStepId === step.id,
+                                                     'is-drag-over-before': this.state.recorderDragOverStepId === step.id and this.state.recorderDragOverPosition === 'before',
+                                                     'is-drag-over-after': this.state.recorderDragOverStepId === step.id and this.state.recorderDragOverPosition === 'after',
+                                                 }">
+                                                <div t-if="isCurrentDryRun" class="o_ai_rec_dry_run_current_pill">
+                                                    <span class="o_ai_rec_dry_run_current_dot" aria-hidden="true"/>
+                                                    <t t-out="this.translate('Current Dry-Run step')"/>
+                                                </div>
+                                                <div class="o_ai_rec_step_row d-flex gap-1 align-items-center">
+                                                    <button type="button"
+                                                            class="o_ai_rec_drag_handle"
+                                                            draggable="true"
+                                                            t-att-title="this.translate('Drag to reorder step')"
+                                                            t-att-aria-label="this.translate('Drag to reorder step')"
+                                                            t-on-dragstart="(ev) => this.onRecorderDragStart(step.id, ev)"
+                                                            t-on-dragend="this.onRecorderDragEnd"
+                                                            t-on-click.stop.prevent="() => {}">
+                                                        ⋮⋮
+                                                    </button>
+                                                    <input type="checkbox"
+                                                           class="o_ai_rec_step_checkbox"
+                                                           t-att-checked="this.isRecorderStepSelected(step.id)"
+                                                           t-att-title="this.translate('Select step for batch actions (Shift+click for range)')"
+                                                           t-att-aria-label="this.translate('Select step')"
+                                                           t-on-click.stop="(ev) => this.onRecorderToggleStepSelected(step.id, ev)"/>
+                                                    <span class="o_ai_rec_step_num" t-out="step_index + 1"/>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm o_ai_rec_step_input"
+                                                           t-att-value="step.instruction"
+                                                           t-on-input="(ev) => this.onRecorderUpdateStepInstruction(step.id, ev.target.value)"/>
+                                                    <button type="button"
+                                                            class="o_ai_rec_optional_pill"
+                                                            t-att-class="{ 'is-active': step.is_optional }"
+                                                            t-att-title="step.is_optional ? this.translate('Step is optional (click to make required)') : this.translate('Mark step as optional')"
+                                                            t-on-click.stop.prevent="() => this.onRecorderToggleStepOptional(step.id)">
+                                                        <t t-out="this.translate('Optional')"/>
+                                                    </button>
+                                                    <button t-if="this.state.recorderStatus !== 'idle'"
+                                                            type="button"
+                                                            class="btn btn-sm btn-outline-primary o_ai_rec_icon_btn o_ai_rec_insert_after_btn"
+                                                            t-att-class="{ 'is-active': this.state.recorderInsertAt === step_index + 1 }"
+                                                            t-att-title="this.translate('Insert step after') + ' #' + (step_index + 1)"
+                                                            t-att-aria-label="this.translate('Insert step after')"
+                                                            t-on-click.stop.prevent="() => this.onRecorderOpenInsertSlot(step_index + 1)">
+                                                        +
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn"
+                                                            t-att-disabled="!!this.state.recorderLocatingStepId"
+                                                            t-att-title="this.translate('Locate element on screen')"
+                                                            t-att-aria-label="this.translate('Locate element on screen')"
+                                                            t-on-click.stop.prevent="() => this.onRecorderLocateStep(step)">
+                                                        <i t-att-class="this.state.recorderLocatingStepId === step.id ? 'oi tutor-oi-spinner' : 'oi'"
+                                                           t-att-data-icon="this.state.recorderLocatingStepId === step.id ? 'refresh' : 'my_location'"/>
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-danger"
+                                                            t-att-aria-label="this.translate('Remove step')"
+                                                            t-on-click.stop.prevent="() => this.onRecorderRemoveStep(step.id)">
+                                                        <i class="oi" data-icon="close"/>
+                                                    </button>
+                                                </div>
+                                                <div class="line2 small text-muted">
+                                                    <span>
+                                                        <t t-out="step.target.action"/>
+                                                        <t t-if="step.nav and step.nav.breadcrumb"> · <t t-out="step.nav.breadcrumb"/></t>
+                                                    </span>
+                                                    <span class="d-inline-flex align-items-center gap-1">
+                                                        <span t-if="step.optional_group" class="o_ai_rec_optional_group_tag">
+                                                            <t t-out="this.translate('Optional block')"/>
+                                                        </span>
+                                                        <span class="o_ai_rec_target_key" t-out="step.target.target_key || step.target.field || '-'"/>
+                                                    </span>
+                                                </div>
+                                                <div t-if="suspect"
+                                                     class="o_ai_rec_suspect_row"
+                                                     role="status">
+                                                    <div class="o_ai_rec_suspect_copy">
+                                                        <span class="o_ai_rec_suspect_badge">
+                                                            <i class="oi" data-icon="warning"/>
+                                                            <t t-if="suspect.source === 'llm'" t-out="this.translate('AI review · Possible extra step')"/>
+                                                            <t t-else="" t-out="this.translate('Possible extra step')"/>
+                                                        </span>
+                                                        <span class="o_ai_rec_suspect_reason" t-out="suspect.reason"/>
+                                                    </div>
+                                                    <div class="o_ai_rec_suspect_actions">
+                                                        <button type="button"
+                                                                class="o_ai_rec_suspect_keep_btn"
+                                                                t-on-click.stop.prevent="() => this.onRecorderKeepSuspectStep(step.id)">
+                                                            <t t-out="this.translate('Keep')"/>
+                                                        </button>
+                                                        <button t-if="suspect.pairStepIds and suspect.pairStepIds.length === 2"
+                                                                type="button"
+                                                                class="o_ai_rec_suspect_remove_btn"
+                                                                t-on-click.stop.prevent="() => this.onRecorderRemoveStepIds(suspect.pairStepIds)">
+                                                            <t t-out="this.translate('Remove pair')"/>
+                                                        </button>
+                                                        <button type="button"
+                                                                class="o_ai_rec_suspect_remove_btn"
+                                                                t-on-click.stop.prevent="() => this.onRecorderRemoveStep(step.id)">
+                                                            <t t-out="this.translate('Remove')"/>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div t-if="step.suggested_optional and !step.is_optional and !step.optional_suggestion_dismissed"
+                                                     class="o_ai_rec_step_suggest_row d-flex align-items-center justify-content-between gap-2">
+                                                    <span class="o_ai_rec_step_suggest_text">
+                                                        <i class="oi me-1" data-icon="lightbulb"/>
+                                                        <t t-out="step.optional_reason || this.translate('Suggested optional')"/>
+                                                    </span>
+                                                    <div class="d-flex gap-1">
+                                                        <button type="button"
+                                                                class="o_ai_rec_step_suggest_btn"
+                                                                t-on-click.stop.prevent="() => this.onRecorderAcceptStepOptionalSuggestion(step.id)">
+                                                            <t t-out="this.translate('Mark optional')"/>
+                                                        </button>
+                                                        <button type="button"
+                                                                class="o_ai_rec_step_suggest_dismiss"
+                                                                t-att-aria-label="this.translate('Dismiss')"
+                                                                t-on-click.stop.prevent="() => this.onRecorderDismissStepOptionalSuggestion(step.id)">
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </t>
+                                        <div t-if="this.state.recorderInsertAt === (this.state.recorderSteps || []).length and (this.state.recorderSteps || []).length > 0"
+                                             class="o_ai_rec_insert_slot"
+                                             role="region"
+                                             t-att-aria-label="this.translate('Insert step here')">
+                                            <div class="o_ai_rec_insert_slot_head d-flex align-items-center justify-content-between gap-2">
+                                                <span class="o_ai_rec_insert_slot_badge">
+                                                    <t t-out="this.translate('Insert as Step') + ' #' + ((this.state.recorderSteps || []).length + 1)"/>
+                                                </span>
+                                                <button type="button"
+                                                        class="o_ai_rec_insert_slot_close"
+                                                        t-att-aria-label="this.translate('Cancel insert')"
+                                                        t-on-click.stop.prevent="this.onRecorderCancelInsert">
+                                                    ×
+                                                </button>
+                                            </div>
+                                            <div class="o_ai_rec_insert_slot_actions d-flex align-items-center gap-1 flex-wrap">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-primary py-0 px-2"
+                                                        t-att-disabled="this.state.recorderPicking"
+                                                        t-on-click.stop.prevent="this.onRecorderStartLiveInsert">
+                                                    <i class="oi" data-icon="play_arrow"/>
+                                                    <t t-out="this.translate('Perform action')"/>
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                        t-att-disabled="this.state.recorderPicking"
+                                                        t-on-click.stop.prevent="this.onRecorderPickInsertStep">
+                                                    <i class="oi" data-icon="my_location"/>
+                                                    <t t-out="this.translate('Pick element')"/>
+                                                </button>
+                                                <button t-if="this.recorderInsertPreviousStep and this.recorderInsertPreviousStep.nav"
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                        t-att-title="this.translate('Navigate to the previous step screen')"
+                                                        t-on-click.stop.prevent="this.onRecorderGoToPreviousStepScreen">
+                                                    <t t-out="this.translate('Go to Step') + ' #' + (this.state.recorderSteps || []).length"/>
+                                                </button>
+                                            </div>
+                                            <label class="o_ai_rec_insert_slot_multi d-inline-flex align-items-center gap-1 small mb-0">
+                                                <input type="checkbox"
+                                                       t-att-checked="this.state.recorderInsertMulti"
+                                                       t-on-change="this.onRecorderToggleInsertMulti"/>
+                                                <span t-out="this.translate('Keep inserting multiple steps')"/>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+
+                    <!-- Onboarding / Information panel shown before first chat session when required. -->
+                    <div t-if="this.showOnboardingOverlay"
+                         class="ai-onboarding-panel flex-grow-1 d-flex flex-column h-100"
+                         t-att-class="{
+                             'is-transitioning': this.state.onboardingPhase === 'transition',
+                             'is-exiting': this.state.onboardingPhase === 'exiting',
+                         }"
+                         data-ai-tutor-ignore-event="true">
+                        <div t-if="this.state.onboardingPhase === 'loading'" class="ai-onboard-loading">
+                            <span class="ai-onboard-spinner" aria-hidden="true"/>
+                            <span class="ai-onboard-loading-label" t-out="this.translate('Checking your workspace...')"/>
+                        </div>
+
+                        <div t-elif="this.state.onboardingPhase === 'transition' or this.state.onboardingPhase === 'exiting'"
+                             class="ai-onboard-stage"
+                             t-att-class="{ 'is-curtain-lift': this.state.onboardingPhase === 'exiting' }"
+                             role="status"
+                             aria-live="polite">
+                            <div class="ai-onboard-stage-grid" aria-hidden="true"/>
+                            <div class="ai-onboard-stage-inner">
+                                <div class="ai-onboard-medallion-wrap">
+                                    <span class="ai-onboard-ring ai-onboard-ring-ticks" aria-hidden="true"/>
+                                    <span class="ai-onboard-ring ai-onboard-ring-outer" aria-hidden="true"/>
+                                    <span class="ai-onboard-ring ai-onboard-ring-inner" aria-hidden="true"/>
+                                    <div class="ai-onboard-medallion">
+                                        <img t-att-src="this.assistantAvatarUrl" alt="Odoo Tutor"/>
+                                    </div>
+                                </div>
+
+                                <div class="ai-onboard-stage-eyebrow" t-out="this.translate('ODOO TUTOR')"/>
+                                <div class="ai-onboard-stage-title" role="heading" aria-level="2" t-out="this.onboardingStageGreeting"/>
+                                <div class="ai-onboard-stage-sub" t-out="this.translate('Preparing your interactive Odoo workspace')"/>
+
+                                <div t-if="(this.state.onboardingForm.topics || []).length" class="ai-onboard-stage-pills">
+                                    <t t-foreach="this.state.onboardingForm.topics" t-as="chosenTopic" t-key="chosenTopic">
+                                        <span class="ai-onboard-stage-pill"
+                                              t-att-class="{ 'is-armed': this.state.onboardingStep &gt;= 2 }"
+                                              t-attf-style="--pill-i: {{ chosenTopic_index }};">
+                                            <i class="oi" data-icon="check"/>
+                                            <t t-out="this.translate(chosenTopic)"/>
+                                        </span>
+                                    </t>
+                                </div>
+
+                                <div class="ai-onboard-stage-rail" aria-hidden="true">
+                                    <div class="ai-onboard-stage-rail-fill" t-attf-style="width: {{ this.state.onboardingProgress }}%;"/>
+                                </div>
+
+                                <ul class="ai-onboard-stage-steps">
+                                    <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 1, 'is-done': this.state.onboardingStep &gt; 1 }">
+                                        <span class="ai-onboard-stage-step-dot" aria-hidden="true">
+                                            <i t-if="this.state.onboardingStep &gt; 1" class="oi" data-icon="check"/>
+                                            <span t-else="">1</span>
+                                        </span>
+                                        <span t-out="this.translate('Profile saved')"/>
+                                    </li>
+                                    <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 2, 'is-done': this.state.onboardingStep &gt; 2 }">
+                                        <span class="ai-onboard-stage-step-dot" aria-hidden="true">
+                                            <i t-if="this.state.onboardingStep &gt; 2" class="oi" data-icon="check"/>
+                                            <span t-else="">2</span>
+                                        </span>
+                                        <span t-out="this.onboardingPrepStepLabel"/>
+                                    </li>
+                                    <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 3, 'is-done': this.state.onboardingStep &gt; 3 }">
+                                        <span class="ai-onboard-stage-step-dot" aria-hidden="true">
+                                            <i t-if="this.state.onboardingStep &gt; 3" class="oi" data-icon="check"/>
+                                            <span t-else="">3</span>
+                                        </span>
+                                        <span t-out="this.translate('First exercise queued in chat')"/>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <form t-else=""
+                              class="ai-onboard-form-shell flex-grow-1 d-flex flex-column h-100"
+                              t-att-class="{ 'is-folding': this.state.onboardingPhase === 'folding' }"
+                              t-on-submit.prevent="this.onOnboardingSubmit"
+                              novalidate="novalidate">
+                            <div class="ai-onboard-scroll flex-grow-1">
+                                <div class="ai-onboard-banner">
+                                    <div class="ai-onboard-banner-top">
+                                        <div class="ai-onboard-emblem">
+                                            <img t-att-src="this.assistantAvatarUrl" alt="Odoo Tutor"/>
+                                        </div>
+                                        <div class="ai-onboard-hero-copy">
+                                            <div class="ai-onboard-title" role="heading" aria-level="2" t-out="this.translate('Tailor your Odoo workspace')"/>
+                                            <div class="ai-onboard-subtitle" t-out="this.translate('Hands-on walkthroughs and live spotlights built right into your screens.')"/>
+                                        </div>
+                                    </div>
+                                    <div class="ai-onboard-pillars">
+                                        <div class="ai-onboard-pillar">
+                                            <span class="ai-onboard-pillar-num">01</span>
+                                            <span t-out="this.translate('Guided exercises')"/>
+                                        </div>
+                                        <div class="ai-onboard-pillar">
+                                            <span class="ai-onboard-pillar-num">02</span>
+                                            <span t-out="this.translate('Visual spotlights')"/>
+                                        </div>
+                                        <div class="ai-onboard-pillar">
+                                            <span class="ai-onboard-pillar-num">03</span>
+                                            <span t-out="this.translate('In-context answers')"/>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div t-if="this.state.onboardingSubmitError" class="ai-onboard-alert" role="alert">
+                                    <span t-out="this.state.onboardingSubmitError"/>
+                                </div>
+
+                                <div class="ai-onboard-fields">
+                                    <div class="ai-onboard-field">
+                                        <label class="ai-onboard-label" for="aiOnboardEmail">
+                                            <t t-out="this.translate('Work email')"/>
+                                            <span class="ai-onboard-req" aria-hidden="true">*</span>
+                                        </label>
+                                        <input
+                                            id="aiOnboardEmail"
+                                            type="email"
+                                            autocomplete="email"
+                                            class="ai-onboard-input"
+                                            t-att-class="{ 'is-invalid': !!this.state.onboardingErrors.email }"
+                                            t-att-value="this.state.onboardingForm.email"
+                                            t-att-placeholder="this.translate('you@company.com')"
+                                            t-on-input="(ev) => this.onOnboardingFieldInput('email', ev.target.value)"
+                                        />
+                                        <div t-if="this.state.onboardingErrors.email" class="ai-onboard-error" t-out="this.translate(this.state.onboardingErrors.email)"/>
+                                    </div>
+
+                                    <div class="ai-onboard-row">
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardFullName" t-out="this.translate('Full name')"/>
+                                            <input
+                                                id="aiOnboardFullName"
+                                                type="text"
+                                                autocomplete="name"
+                                                class="ai-onboard-input"
+                                                t-att-value="this.state.onboardingForm.fullName"
+                                                t-att-placeholder="this.translate('Alex Rivera')"
+                                                t-on-input="(ev) => this.onOnboardingFieldInput('fullName', ev.target.value)"
+                                            />
+                                        </div>
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardPhone" t-out="this.translate('Phone')"/>
+                                            <input
+                                                id="aiOnboardPhone"
+                                                type="tel"
+                                                autocomplete="tel"
+                                                class="ai-onboard-input"
+                                                t-att-value="this.state.onboardingForm.phone"
+                                                t-att-placeholder="this.translate('+34 600 000 000')"
+                                                t-on-input="(ev) => this.onOnboardingFieldInput('phone', ev.target.value)"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-onboard-row">
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardCompany" t-out="this.translate('Company')"/>
+                                            <input
+                                                id="aiOnboardCompany"
+                                                type="text"
+                                                autocomplete="organization"
+                                                class="ai-onboard-input"
+                                                t-att-value="this.state.onboardingForm.company"
+                                                t-att-placeholder="this.translate('Acme Corp')"
+                                                t-on-input="(ev) => this.onOnboardingFieldInput('company', ev.target.value)"
+                                            />
+                                        </div>
+                                        <div class="ai-onboard-field">
+                                            <label class="ai-onboard-label" for="aiOnboardRole" t-out="this.translate('Role')"/>
+                                            <select
+                                                id="aiOnboardRole"
+                                                class="ai-onboard-input ai-onboard-select"
+                                                t-att-value="this.state.onboardingForm.role"
+                                                t-on-change="(ev) => this.onOnboardingFieldInput('role', ev.target.value)"
+                                            >
+                                                <option value="" t-out="this.translate('Select role')"/>
+                                                <t t-foreach="this.onboardingRoleOptions" t-as="roleOpt" t-key="roleOpt.value">
+                                                    <option t-att-value="roleOpt.value" t-att-selected="this.state.onboardingForm.role === roleOpt.value" t-out="this.translate(roleOpt.label)"/>
+                                                </t>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-onboard-field">
+                                        <label class="ai-onboard-label" for="aiOnboardOdooVersion" t-out="this.translate('Which Odoo version are you currently using?')"/>
+                                        <select
+                                            id="aiOnboardOdooVersion"
+                                            class="ai-onboard-input ai-onboard-select"
+                                            t-att-value="this.state.onboardingForm.odooVersion"
+                                            t-on-change="(ev) => this.onOnboardingFieldInput('odooVersion', ev.target.value)"
+                                        >
+                                            <option value="" t-out="this.translate('Select Odoo version')"/>
+                                            <t t-foreach="this.onboardingOdooVersionOptions" t-as="verOpt" t-key="verOpt.value">
+                                                <option t-att-value="verOpt.value" t-att-selected="this.state.onboardingForm.odooVersion === verOpt.value" t-out="this.translate(verOpt.label)"/>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div class="ai-onboard-field ai-onboard-field-topics">
+                                        <div class="ai-onboard-label-bar">
+                                            <label class="ai-onboard-label">
+                                                <t t-out="this.translate('What do you want to learn?')"/>
+                                                <span class="ai-onboard-req" aria-hidden="true">*</span>
+                                            </label>
+                                            <span t-if="(this.state.onboardingForm.topics || []).length" class="ai-onboard-count">
+                                                <t t-out="this.translate('%s selected', this.state.onboardingForm.topics.length)"/>
+                                            </span>
+                                        </div>
+                                        <div class="ai-onboard-topics-grid" role="group" t-att-aria-label="this.translate('What do you want to learn?')">
+                                            <t t-foreach="this.onboardingTopicCards" t-as="topicCard" t-key="topicCard.id">
+                                                <button
+                                                    type="button"
+                                                    class="ai-onboard-topic-card"
+                                                    t-att-class="{ 'is-selected': (this.state.onboardingForm.topics || []).includes(topicCard.id) }"
+                                                    t-att-aria-pressed="(this.state.onboardingForm.topics || []).includes(topicCard.id) ? 'true' : 'false'"
+                                                    t-attf-style="--card-i: {{ topicCard_index }};"
+                                                    t-on-mousemove="this.onOnboardingTopicPointerMove"
+                                                    t-on-click.stop.prevent="() => this.onOnboardingToggleTopic(topicCard.id)"
+                                                >
+                                                    <span class="ai-onboard-topic-badge" aria-hidden="true">
+                                                        <img
+                                                            class="ai-onboard-topic-icon"
+                                                            t-att-src="topicCard.iconUrl"
+                                                            alt=""
+                                                            loading="lazy"
+                                                            t-on-error="this.onOnboardingTopicIconError"
+                                                        />
+                                                        <span class="ai-onboard-topic-code" t-out="topicCard.code"/>
+                                                    </span>
+                                                    <span class="ai-onboard-topic-copy">
+                                                        <span class="ai-onboard-topic-name" t-out="this.translate(topicCard.id)"/>
+                                                        <span class="ai-onboard-topic-sub" t-out="this.translate(topicCard.subtitle)"/>
+                                                    </span>
+                                                    <span class="ai-onboard-topic-check" aria-hidden="true">
+                                                        <i class="oi" data-icon="check"/>
+                                                    </span>
+                                                </button>
+                                            </t>
+                                        </div>
+                                        <div t-if="this.state.onboardingErrors.topics" class="ai-onboard-error" t-out="this.translate(this.state.onboardingErrors.topics)"/>
+                                    </div>
+                                </div>
+
+                                <div class="ai-onboard-preview" t-att-class="{ 'is-active': !!this.onboardingPreviewExercise }">
+                                    <div class="ai-onboard-preview-head">
+                                        <span class="ai-onboard-preview-kicker" t-out="this.translate('First suggested exercise in chat')"/>
+                                        <span t-if="this.onboardingPreviewExercise" class="ai-onboard-preview-tag" t-out="this.translate(this.onboardingPreviewExercise.topic)"/>
+                                    </div>
+                                    <t t-if="this.onboardingPreviewExercise">
+                                        <div class="ai-onboard-preview-body" t-key="this.onboardingPreviewExercise.topic">
+                                            <div class="ai-onboard-preview-title" t-out="this.translate(this.onboardingPreviewExercise.title)"/>
+                                            <div class="ai-onboard-preview-meta">
+                                                <t t-out="this.translate('%s guided steps', this.onboardingPreviewExercise.steps)"/>
+                                                <t t-if="this.onboardingPreviewExercise.extraCount &gt; 0">
+                                                    <span> · </span>
+                                                    <t t-out="this.translate('+%s more queued in chat', this.onboardingPreviewExercise.extraCount)"/>
+                                                </t>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-else="">
+                                        <div class="ai-onboard-preview-empty" t-out="this.translate('Pick any module above — we will suggest its first guided exercise right in your chat.')"/>
+                                    </t>
+                                </div>
+                            </div>
+
+                            <div class="ai-onboard-footer">
+                                <button
+                                    type="submit"
+                                    class="ai-onboard-submit"
+                                    t-att-class="{ 'is-ready': this.onboardingFormReady and !this.state.onboardingSubmitting }"
+                                    t-att-disabled="this.state.onboardingSubmitting"
+                                >
+                                    <t t-if="this.state.onboardingSubmitting">
+                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                        <span t-out="this.translate('Saving...')"/>
+                                    </t>
+                                    <t t-else="">
+                                        <span t-out="this.translate('Start learning')"/>
+                                        <span class="ai-onboard-submit-arrow" aria-hidden="true">→</span>
+                                    </t>
+                                </button>
+
+                                <button
+                                    t-if="this.state.onboardingCanSkip"
+                                    type="button"
+                                    class="ai-onboard-skip"
+                                    t-att-disabled="this.state.onboardingSubmitting"
+                                    t-on-click.stop.prevent="this.onOnboardingSkip"
+                                    t-out="this.translate('Skip for now')"
+                                />
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Keep the chat panel mounted and hide it when inactive. -->
+                    <div t-att-class="(this.state.showRecorderPanel or this.showOnboardingOverlay) ? 'd-none' : {
+                        'ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative': true,
+                        'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
+                        'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
+                        'is-onboarding-revealed': this.state.onboardingJustCompleted,
+                    }"
+                         t-ref="chatPanelRef">
+                        <div t-if="this.state.dryRunActive and this.dryRunCurrentStep"
+                             class="ai-chat-dry-run-bar"
+                             data-ai-tutor-ignore-event="true">
+                            <div class="ai-chat-dry-run-top">
+                                <div class="ai-chat-dry-run-badges">
+                                    <span class="ai-chat-dry-run-badge">
+                                        <t t-out="this.translate('Dry-Run')"/>
+                                        <t t-out="' · ' + (this.state.dryRunStepIndex + 1) + '/' + (this.state.recorderSteps || []).length"/>
+                                    </span>
+                                    <span t-if="this.state.dryRunPaused" class="ai-chat-dry-run-tag is-paused">
+                                        <t t-out="this.translate('Paused')"/>
+                                    </span>
+                                    <span t-if="this.dryRunCurrentStep.is_optional" class="ai-chat-dry-run-tag is-optional">
+                                        <t t-out="this.translate('Optional')"/>
+                                    </span>
+                                </div>
+                                <div class="ai-chat-dry-run-top-actions">
+                                    <button type="button"
+                                            class="ai-chat-dry-run-btn"
+                                            t-on-click.stop.prevent="this.onChatDryRunBackToBubble"
+                                            t-att-title="this.translate('Return to floating Dry-Run bubble')">
+                                        <t t-if="this.state.dryRunPaused" t-out="this.translate('Resume')"/>
+                                        <t t-else="" t-out="this.translate('Bubble')"/>
+                                    </button>
+                                    <button type="button"
+                                            class="ai-chat-dry-run-close"
+                                            t-on-click.stop.prevent="this.onRecorderStopDryRun"
+                                            t-att-title="this.translate('Stop Dry-Run')"
+                                            t-att-aria-label="this.translate('Stop Dry-Run')">×</button>
+                                </div>
+                            </div>
+                            <div class="ai-chat-dry-run-instruction" t-out="this.dryRunCurrentStep.instruction"/>
+                            <div t-if="this.state.dryRunAlreadySatisfied"
+                                 class="ai-chat-dry-run-satisfied"
+                                 role="status">
+                                <span class="ai-chat-dry-run-satisfied-text">
+                                    <i class="oi" data-icon="check_circle"/>
+                                    <t t-out="this.translate(this.state.dryRunAlreadySatisfied.label)"/>
+                                </span>
+                                <button type="button"
+                                        class="ai-chat-dry-run-satisfied-btn"
+                                        t-on-click.stop.prevent="this.onChatDryRunContinueSatisfied">
+                                    <t t-if="this.state.dryRunAlreadySatisfied.skipSaveStep"
+                                       t-out="this.translate('Continue (skip Save)')"/>
+                                    <t t-else="" t-out="this.translate('Continue')"/>
+                                </button>
+                            </div>
+                            <div class="ai-chat-dry-run-actions" role="group" t-att-aria-label="this.translate('Dry-Run actions')">
+                                <button type="button"
+                                        class="ai-chat-dry-run-btn"
+                                        t-on-click.stop.prevent="this.onChatDryRunLocate"
+                                        t-att-title="this.translate('Locate element on this screen')">
+                                    <i class="oi" data-icon="my_location"/>
+                                    <t t-out="this.translate('Locate')"/>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-dry-run-btn ai-chat-dry-run-btn-edit"
+                                        t-on-click.stop.prevent="this.onChatDryRunEdit"
+                                        t-att-title="this.translate('Edit this step in the recorder')">
+                                    <i class="oi" data-icon="edit"/>
+                                    <t t-out="this.translate('Edit')"/>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-dry-run-btn"
+                                        t-att-disabled="this.state.dryRunStepIndex &lt;= 0"
+                                        t-on-click.stop.prevent="this.onChatDryRunRestart"
+                                        t-att-title="this.translate('Restart Dry-Run from step 1')">
+                                    <i class="oi" data-icon="refresh"/>
+                                    <t t-out="this.translate('Restart')"/>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-dry-run-btn"
+                                        t-att-disabled="this.state.dryRunStepIndex &lt;= 0"
+                                        t-on-click.stop.prevent="this.onChatDryRunBack"
+                                        t-att-title="this.translate('Go back to previous step')">
+                                    <i class="oi" data-icon="skip_previous"/>
+                                    <t t-out="this.translate('Back')"/>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-dry-run-btn"
+                                        t-on-click.stop.prevent="this.onChatDryRunSkip"
+                                        t-att-title="this.translate('Skip to next step')">
+                                    <i class="oi" data-icon="skip_next"/>
+                                    <t t-out="this.translate('Skip')"/>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-dry-run-btn ai-chat-dry-run-btn-delete"
+                                        t-on-click.stop.prevent="this.onChatDryRunDelete"
+                                        t-att-title="this.translate('Delete this step and continue Dry-Run')"
+                                        t-att-aria-label="this.translate('Delete step')">
+                                    <i class="oi" data-icon="delete"/>
+                                    <t t-out="this.translate('Delete')"/>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-dry-run-opt-pill"
+                                        t-att-class="{ 'is-active': this.dryRunCurrentStep.is_optional }"
+                                        t-on-click.stop.prevent="this.onChatDryRunToggleOptional"
+                                        t-att-title="this.translate('Toggle optional')">
+                                    <t t-out="this.translate('Optional')"/>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Keep this as a normal element so libraries can mount into it. -->
+                        <div t-ref="chatUiRef"
+                             id="chat-ui-container"
+                             t-att-class="{
+                                 'h-100': true,
+                             }"
+                             t-att-aria-busy="this.state.isLoading ? 'true' : 'false'"></div>
+
+                        <button
+                            t-if="this.state.skipStepEnabled and this.state.processActive"
+                            type="button"
+                            class="ai-skip-step-button"
+                            data-ai-tutor-ignore-event="true"
+                            t-att-disabled="this.state.skipStepLoading"
+                            t-att-title="this.translate('Skip to next step')"
+                            t-att-aria-label="this.translate('Skip to next step')"
+                            t-on-click.stop.prevent="this.onSkipStep"
+                        >
+                            <i t-att-class="this.state.skipStepLoading ? 'oi tutor-oi-spinner' : 'oi'" t-att-data-icon="this.state.skipStepLoading ? 'refresh' : 'skip_next'"/>
+                        </button>
+
+                        <button t-if="showUnreadIndicator"
+                                type="button"
+                                class="ai-new-message-indicator"
+                                t-attf-style="bottom: {{ this.state.composerHeight + 16 }}px;"
+                                t-on-click.stop.prevent="this.jumpToNewestMessage"
+                                t-att-aria-label="this.unreadIndicatorLabel">
+                            <span class="ai-new-message-dot"/>
+                            <span class="ai-new-message-label" t-out="this.unreadIndicatorLabel"/>
+                        </button>
+
+                        <t t-if="this.state.hintVisible and this.state.hintMessage">
+                            <div t-att-class="{
+                                     'ai-inline-hint-container': true,
+                                     'ai-inline-hint-container-raised': this.state.skipStepEnabled and this.state.processActive,
+                                 }"
+                                 t-attf-style="bottom: {{ this.state.composerTopOffset + ((this.state.skipStepEnabled and this.state.processActive) ? 58 : 8) }}px;"
+                                 t-ref="inlineHintRef">
+                                <div class="ai-inline-hint"
+                                     t-key="this.state.hintCycle"
+                                     t-att-class="{
+                                         'is-exiting': this.state.hintExiting,
+                                         'is-paused': this.state.hintHovered,
+                                         'has-target-action': !!(this.state.hintTarget or this.state.activeStepTarget),
+                                     }"
+                                     t-on-mouseenter="this.pauseInlineHint"
+                                     t-on-mouseleave="this.resumeInlineHint">
+                                    <div class="ai-inline-hint-header">
+                                        <div class="ai-inline-hint-badge">
+                                            <span class="ai-inline-hint-badge-icon">
+                                                <i class="oi" data-icon="lightbulb"/>
+                                            </span>
+                                            <span class="ai-inline-hint-badge-text" t-out="this.translate('Context hint')"/>
+                                        </div>
+
+                                        <div class="ai-inline-hint-time">
+                                            <t t-out="this.hintTimeAgo"/>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        t-if="this.state.hintTarget or this.state.activeStepTarget"
+                                        type="button"
+                                        class="ai-inline-hint-locate"
+                                        data-ai-tutor-ignore-event="true"
+                                        t-on-click.stop.prevent="this.onShowTargetHint"
+                                        t-att-title="this.translate('Show me where')"
+                                        t-att-aria-label="this.translate('Show me where')"
+                                    ><i class="oi" data-icon="my_location"/></button>
+
+                                    <button
+                                        type="button"
+                                        class="ai-inline-hint-close"
+                                        t-on-click.stop.prevent="this.closeInlineHint"
+                                        t-att-aria-label="this.translate('Close hint')"
+                                    >×</button>
+
+                                    <div class="ai-inline-hint-text">
+                                        <t t-out="this.state.hintMessage"/>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+
+                        <div class="ai-buttons-container"
+                             t-att-class="{'visible': this.state.showButtons and this.state.processActive}"
+                             t-attf-style="bottom: {{ this.state.composerHeight + 25 }}px;">
+
+                            <div t-if="this.state.processActive" class="d-flex align-items-center">
+                                <button
+                                    class="dk-btn dk-btn-secondary me-2"
+                                    t-att-title="this.translate('Cancel')"
+                                    t-att-aria-label="this.translate('Cancel')"
+                                    t-on-click.stop.prevent="this.cancelProcess">
+                                    <i class="oi" data-icon="close"/>
+                                </button>
+
+                                <button class="dk-btn dk-btn-accent"
+                                        t-att-title="this.translate('Finish')"
+                                        t-att-aria-label="this.translate('Finish')"
+                                        t-on-click.stop.prevent="this.showResultModal"
+                                        t-att-disabled="this.state.finishLoading">
+                                    <t t-if="this.state.finishLoading">
+                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                    </t>
+                                    <i t-else="" class="oi" data-icon="check"/>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </t>
+</templates>

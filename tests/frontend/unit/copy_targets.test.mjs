@@ -3,7 +3,7 @@ import {
   buildCopySegments,
   normalizeForCopyTargetLookup,
   stripNewlinesAroundCopyTargets,
-} from "../../../odoo_tutor/static/src/core/copy_targets.js";
+} from "../../../odoo_mentor/static/src/core/copy_targets.js";
 
 describe("buildCopySegments", () => {
   it("returns the whole text as non-copy when there are no targets", () => {
@@ -128,6 +128,15 @@ describe("stripNewlinesAroundCopyTargets", () => {
     const text = "Hi, I'm Odoo Tutor.\n• Practice exercises\n• Answer questions";
     expect(stripNewlinesAroundCopyTargets(text, [{ text: "Odoo Tutor" }])).toBe(
       text
+    );
+  });
+
+  it("keeps punctuation on the previous line when no copy-target metadata exists", () => {
+    expect(stripNewlinesAroundCopyTargets("Create the rule\n.", [])).toBe(
+      "Create the rule."
+    );
+    expect(stripNewlinesAroundCopyTargets("Set the minimum to 10\r\n.")).toBe(
+      "Set the minimum to 10."
     );
   });
 

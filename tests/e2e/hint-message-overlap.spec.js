@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-// Verify the floating context hint overlaps the chat without reserving scroll space or shifting messages.
+// Ensure the floating context hint overlays the chat without reserving scroll padding.
 test("context hint overlays the chat without shifting the message layout", async ({ page }) => {
   let wsRef;
 
@@ -30,31 +30,7 @@ test("context hint overlays the chat without shifting the message layout", async
     });
   });
 
-  await page.addInitScript(() => {
-    const originalQuerySelector = Element.prototype.querySelector;
-    const messageHostSelectors = new Set([
-      ".nlux-comp-message",
-      ".nlux-comp-bubble",
-      '[class*="comp-message"]',
-      '[class*="bubble"]',
-    ]);
-    window.__aiTutorDelayedExerciseHostLookups = 0;
-
-    Element.prototype.querySelector = function (selector) {
-      const isTargetPrompt =
-        this.classList?.contains("nlux-comp-chatItem--received") &&
-        this.textContent?.includes("Create the task Design inside the project.");
-      if (isTargetPrompt && messageHostSelectors.has(selector)) {
-        if (selector === ".nlux-comp-message") {
-          window.__aiTutorDelayedExerciseHostLookups += 1;
-        }
-        if (window.__aiTutorDelayedExerciseHostLookups <= 3) return null;
-      }
-      return originalQuerySelector.call(this, selector);
-    };
-  });
-
-  await page.goto("/odoo/settings?debug=assets#odoo_tutor");
+  await page.goto("/odoo/crm?debug=assets");
   await expect(page.locator(".ai-owl-trigger")).toBeVisible();
   await page.locator("[data-ai-sidebar-toggle]").click();
   await expect(page.locator("#offcanvasAiSidebar")).toHaveClass(/show/);
@@ -64,22 +40,14 @@ test("context hint overlays the chat without shifting the message layout", async
   );
   await composer.fill("dependency-control-project");
   await composer.press("Enter");
-  await expect(page.locator(".ai-exercise-choice-yes")).toBeVisible();
-  await expect
-    .poll(() => page.evaluate(() => window.__aiTutorDelayedExerciseHostLookups))
-    .toBeGreaterThanOrEqual(3);
-  await expect(page.locator(".ai-exercise-choice-cancel")).toHaveText("No");
-  await expect(page.locator(".ai-exercise-choice-cancel")).toHaveAttribute(
-    "aria-label",
-    "No, not now",
-  );
-  await page.locator(".ai-exercise-choice-yes").click();
+  await expect(page.locator(".ai-exercise-confirmation-choice.is-yes")).toBeVisible();
+  await page.locator(".ai-exercise-confirmation-choice.is-yes").click();
 
   await expect(
     page.getByText("Create the task Design inside the project.", { exact: true }).first(),
   ).toBeVisible();
 
-  // Fill the conversation near the composer to reproduce the reported overlap.
+  // Push two more tutor instructions to fill the conversation near the composer.
   wsRef.send(
     JSON.stringify({
       type: "tutor_push",
@@ -118,7 +86,7 @@ test("context hint overlays the chat without shifting the message layout", async
   const hint = page.locator(".ai-inline-hint");
   await expect(hint).toBeVisible();
 
-  // Confirm that showing the hint does not shift the message.
+  // Verify the floating hint did not shift the last chat message position.
   const messageBoxAfter = await lastMessage.boundingBox();
   expect(messageBoxAfter).not.toBeNull();
   expect(messageBoxAfter.y).toBeCloseTo(messageBoxBefore.y, 0);

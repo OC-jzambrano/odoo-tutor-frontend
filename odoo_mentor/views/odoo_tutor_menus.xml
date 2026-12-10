@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem
+        id="menu_odoo_tutor_root"
+        name="Odoo Tutor"
+        web_icon="odoo_mentor,static/description/icon.png"
+        sequence="10"
+    />
+    <menuitem
+        id="menu_odoo_tutor_exercise_completions"
+        name="Exercise Completions"
+        parent="menu_odoo_tutor_root"
+        action="action_ai_exercise_completion"
+        groups="odoo_mentor.group_odoo_tutor_expert"
+        sequence="10"
+    />
+</odoo>

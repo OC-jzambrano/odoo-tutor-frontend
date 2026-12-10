@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ai_chat_feedback_user,ai.chat.feedback user,model_ai_chat_feedback,base.group_user,1,0,1,0
+access_ai_exercise_completion_user,ai.exercise.completion user,model_ai_exercise_completion,base.group_user,1,0,1,0
+access_ai_exercise_completion_expert,ai.exercise.completion expert,model_ai_exercise_completion,odoo_mentor.group_odoo_tutor_expert,1,0,0,0
+access_ai_exercise_completion_system,ai.exercise.completion system,model_ai_exercise_completion,base.group_system,1,1,1,1

@@ -1,0 +1,124 @@
+name: CI, Package & Trigger Demo Deploy
+
+on:
+  push:
+    branches:
+      - "20.0"
+      - "19.0"
+  pull_request:
+    branches:
+      - "20.0"
+      - "19.0"
+  workflow_dispatch:
+    inputs:
+      deploy_demo:
+        description: "Trigger demo deployment in odoo-tutor-backend after tests pass"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Frontend Unit Tests & Python Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend unit tests
+        run: npm run test:frontend
+
+      - name: Validate Odoo addon Python syntax
+        run: python3 -m compileall -q odoo_mentor
+
+  package_odoo_apps:
+    name: Build Odoo Apps Zip
+    needs: test
+    if: (github.ref == 'refs/heads/20.0' || github.ref == 'refs/heads/19.0') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pkg.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build clean odoo_mentor zip
+        id: pkg
+        run: |
+          VERSION=$(python3 -c "import ast; print(ast.literal_eval(open('odoo_mentor/__manifest__.py').read())['version'])")
+          ZIP_NAME="odoo_mentor-${VERSION}.zip"
+          mkdir -p dist
+          zip -r "dist/${ZIP_NAME}" odoo_mentor \
+            -x "*/__pycache__/*" "*.pyc" "*.pyo" "*/.DS_Store"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Odoo Apps zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: odoo_mentor-${{ steps.pkg.outputs.version }}
+          path: dist/${{ steps.pkg.outputs.zip_name }}
+          retention-days: 30
+
+  trigger_demo_deploy:
+    name: Trigger Demo Deploy (odoo-tutor-backend)
+    needs: [test, package_odoo_apps]
+    if: >
+      github.ref == 'refs/heads/20.0' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_demo == true))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check dispatch token
+        id: dispatch_check
+        env:
+          BACKEND_DISPATCH_TOKEN: ${{ secrets.BACKEND_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$BACKEND_DISPATCH_TOKEN" ]; then
+            echo "::notice::Skipping demo deploy trigger because BACKEND_DISPATCH_TOKEN secret is not configured yet."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dispatch deploy-demo-frontend to backend repo
+        if: steps.dispatch_check.outputs.configured == 'true'
+        env:
+          BACKEND_DISPATCH_TOKEN: ${{ secrets.BACKEND_DISPATCH_TOKEN }}
+          BACKEND_REPO: ${{ vars.BACKEND_DEPLOY_REPO || 'OC-jzambrano/odoo-tutor-backend' }}
+          ADDON_VERSION: ${{ needs.package_odoo_apps.outputs.version }}
+        run: |
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${BACKEND_DISPATCH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${BACKEND_REPO}/dispatches" \
+            -d "$(jq -n \
+              --arg sha "$GITHUB_SHA" \
+              --arg ref "$GITHUB_REF_NAME" \
+              --arg repo "$GITHUB_REPOSITORY" \
+              --arg version "$ADDON_VERSION" \
+              '{
+                event_type: "deploy-demo-frontend",
+                client_payload: {
+                  frontend_repo: $repo,
+                  frontend_ref: $ref,
+                  frontend_sha: $sha,
+                  addon_version: $version
+                }
+              }')"
+          echo "Triggered repository_dispatch (deploy-demo-frontend) on ${BACKEND_REPO} for ${GITHUB_SHA}."

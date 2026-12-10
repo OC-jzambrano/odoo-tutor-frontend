@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="group_odoo_tutor_expert" model="res.groups">
+        <field name="name">Odoo Tutor Expert</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="group_odoo_tutor_reviewer" model="res.groups">
+        <field name="name">Odoo Tutor Reviewer</field>
+        <field name="implied_ids" eval="[(4, ref('odoo_mentor.group_odoo_tutor_expert'))]"/>
+    </record>
+
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('odoo_mentor.group_odoo_tutor_reviewer'))]"/>
+    </record>
+
+    <record id="rule_ai_exercise_completion_user" model="ir.rule">
+        <field name="name">AI Exercise Completion: own records</field>
+        <field name="model_id" ref="model_ai_exercise_completion"/>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="rule_ai_exercise_completion_expert" model="ir.rule">
+        <field name="name">AI Exercise Completion: expert read all</field>
+        <field name="model_id" ref="model_ai_exercise_completion"/>
+        <field name="groups" eval="[(4, ref('odoo_mentor.group_odoo_tutor_expert'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="rule_ai_exercise_completion_system" model="ir.rule">
+        <field name="name">AI Exercise Completion: system full access</field>
+        <field name="model_id" ref="model_ai_exercise_completion"/>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+</odoo>

@@ -100,3 +100,6 @@ docs/_build/
 /playwright-report/
 /test-results/
 /tests/e2e/.auth/
+/odoo-tutor-repository/
+/.git-broken-pointer.backup
+.env

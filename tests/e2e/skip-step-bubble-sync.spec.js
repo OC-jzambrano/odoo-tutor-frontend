@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-// Verify that skipping from the floating bubble also adds the response to chat history.
+// Ensure skipping a step from the floating bubble also updates the reopened chat transcript.
 test("skipping a step from the owl bubble is reflected in the chat once reopened", async ({
   page,
 }) => {
@@ -58,7 +58,7 @@ test("skipping a step from the owl bubble is reflected in the chat once reopened
     });
   });
 
-  await page.goto("/odoo?debug=assets");
+  await page.goto("/odoo/action-crm.crm_lead_action_pipeline?debug=assets");
   await expect(page.locator(".ai-owl-trigger")).toBeVisible();
   await page.locator("[data-ai-sidebar-toggle]").click();
   await expect(page.locator("#offcanvasAiSidebar")).toHaveClass(/show/);
@@ -69,9 +69,12 @@ test("skipping a step from the owl bubble is reflected in the chat once reopened
   await composer.fill("crm-create-opportunity-manual");
   await composer.press("Enter");
 
-  await expect(page.locator(".ai-exercise-choice-yes")).toBeVisible();
+  const startExerciseButton = page
+    .getByRole("group", { name: "Choose whether to start the exercise" })
+    .getByRole("button", { name: "Yes", exact: true });
+  await expect(startExerciseButton).toBeVisible();
 
-  // Close the sidebar to use the floating bubble.
+  // Close the sidebar so the flow continues in the floating owl bubble.
   await page.locator("#offcanvasAiSidebar .btn-close").click();
   await expect(page.locator(".ai-owl-exercise-choice-yes")).toBeVisible();
   await page.locator(".ai-owl-exercise-choice-yes").click();
@@ -86,10 +89,43 @@ test("skipping a step from the owl bubble is reflected in the chat once reopened
     "Enter the opportunity name.",
   );
 
-  // Confirm the skipped instruction appears in chat history after reopening.
+  // Reopen the sidebar and verify the skipped step instruction appears in chat.
   await page.locator("[data-ai-sidebar-toggle]").click();
   await expect(page.locator("#offcanvasAiSidebar")).toHaveClass(/show/);
   await expect(
     page.getByText("Enter the opportunity name.", { exact: true }),
   ).toBeVisible();
+});
+
+test("a stuck step reveals the skip button even without an optional step", async ({ page }) => {
+  await page.goto("/odoo/action-crm.crm_lead_action_pipeline?debug=assets");
+  await expect(page.locator(".ai-owl-trigger")).toBeVisible();
+
+  await page.evaluate(() => {
+    window.__skipStepRequest = null;
+    window.addEventListener(
+      "ai:exercise_skip_step",
+      (event) => {
+        window.__skipStepRequest = event.detail;
+      },
+      { once: true },
+    );
+    window.dispatchEvent(
+      new CustomEvent("ai:tutor_stuck", {
+        detail: {
+          type: "tutor_stuck",
+          exercise_id: "ex-crm-required-step",
+          current_step: 0,
+          timestamp: Date.now() / 1000,
+        },
+      }),
+    );
+  });
+
+  const bubbleSkipButton = page.locator(".ai-owl-trigger-skip");
+  await expect(bubbleSkipButton).toBeVisible();
+  await bubbleSkipButton.click();
+  await expect
+    .poll(() => page.evaluate(() => window.__skipStepRequest))
+    .toEqual({ exerciseId: "ex-crm-required-step" });
 });

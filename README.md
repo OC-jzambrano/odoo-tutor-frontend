@@ -1,6 +1,6 @@
 # Odoo Tutor
 
-Odoo Tutor add-on source for Odoo 20. The installable module is in `odoo_tutor/`.
+Odoo Tutor add-on source for Odoo 20. The installable module is in `odoo_mentor/`.
 
 ## Optional exercise skip button
 
@@ -47,34 +47,25 @@ the administrator leaves the provider key empty. If a key is entered, Odoo
 sends `provider_config` (`provider` and `api_key`) only in its server-side
 ticket request. Supported providers are OpenAI, Anthropic, and Google Gemini.
 
-
 ## Odoo Apps listing and demonstration
 
-The customer-facing listing in `odoo_tutor/static/description/index.html`
-presents Odoo Tutor for Odoo 20, including guided exercises, suggested requests,
-local HTTPS setup and service requirements. Exercise identifiers and goals come
-from a read-only query of the connected service catalog. The product owner has
-confirmed that these exercises are compatible with Odoo 20; historical catalog
-version labels are not used as customer-facing branding.
+The customer-facing listing in `odoo_mentor/static/description/index.html`
+presents Odoo Tutor for Odoo 20, with local HTTPS setup, service requirements,
+and exact exercise requests from the connected catalog. Historical catalog
+names or version labels may refer to Odoo 19; those exercises are compatible
+with Odoo 20. The add-on, listing, supported version and all customer-facing
+branding remain Odoo 20.
 
-Featured exercise identifiers:
-- `create-opportunity-manual`
-- `create-b2b-sales-quotation`
-- `create-storable-product`
-- `activities-management`
-- `define-pipeline-stages`
-- `create-internal-transfer`
+Official Odoo 20 demo exercises:
 
-The old screenshots showed the retired shared-key setting, so they are not
-included in the customer-facing listing. The listing description instead
-documents the CRM exercise verified in a live Odoo 20 demo. Add a fresh capture
-of the current interface before publishing screenshots; do not reuse the old
-settings image.
+- How to configure task dependencies in Odoo Project?
+- How to create a sales quotation from scratch for a new B2B customer?
+- How to configure purchase warnings on products?
+- How to create a replenishment rule?
+- How to configure and manage activities in Odoo CRM?
 
-No exercise GIF is included yet. For a final GIF, use an Odoo 20 demo database
-through its HTTPS address, request `create-opportunity-manual`, confirm it,
-follow one step, show a hint and capture the tutor's actual progress response.
-Use sample data and exclude credentials and personal information. Keep a static
-image fallback. A recorded execution is required for a live-demo claim;
-owner-confirmed compatibility is not a claim that a recording has already
-been made.
+The listing includes an Odoo 20 banner, real CRM exercise screenshots, an
+animated walkthrough GIF (`demo_sales_quotation.gif`), and a link to the full
+1080p HD YouTube demo (`https://youtu.be/Ki0tSjDGM0k`) captured from a live
+Odoo 20 B2B sales quotation exercise run. Use sample records and exclude
+credentials and personal information from any future media.

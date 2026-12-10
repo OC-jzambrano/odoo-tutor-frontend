@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-// Verify skipped instructions remain ordered with queued tutor messages while the sidebar is closed.
+// Ensure bubble skip responses queue in order behind later tutor_push messages while closed.
 test("skip response from the bubble does not jump ahead of later tutor_push messages once chat reopens", async ({
   page,
 }) => {
@@ -20,7 +20,7 @@ test("skip response from the bubble does not jump ahead of later tutor_push mess
       if (message.type !== "chat") return;
 
       if (message.exercise_action === "next") {
-        // Delay the skip response until after the subsequent tutor_push messages.
+        // Delay the skip response so subsequent tutor_push messages arrive first.
         setTimeout(() => {
           ws.send(
             JSON.stringify({
@@ -63,7 +63,7 @@ test("skip response from the bubble does not jump ahead of later tutor_push mess
     });
   });
 
-  await page.goto("/odoo?debug=assets");
+  await page.goto("/odoo/crm?debug=assets");
   await expect(page.locator(".ai-owl-trigger")).toBeVisible();
   await page.locator("[data-ai-sidebar-toggle]").click();
   await expect(page.locator("#offcanvasAiSidebar")).toHaveClass(/show/);
@@ -73,8 +73,8 @@ test("skip response from the bubble does not jump ahead of later tutor_push mess
   );
   await composer.fill("crm-create-opportunity-manual");
   await composer.press("Enter");
-  await expect(page.locator(".ai-exercise-choice-yes")).toBeVisible();
-  await page.locator(".ai-exercise-choice-yes").click();
+  await expect(page.locator(".ai-exercise-confirmation-choice.is-yes")).toBeVisible();
+  await page.locator(".ai-exercise-confirmation-choice.is-yes").click();
   await expect(
     page.getByText("Please open the main Sales app.", { exact: true }),
   ).toBeVisible();
@@ -86,7 +86,7 @@ test("skip response from the bubble does not jump ahead of later tutor_push mess
   await expect(bubbleSkipButton).toBeVisible();
   await bubbleSkipButton.click();
 
-  // Push two progression messages while the skip response is still delayed.
+  // Push two tutor messages while the delayed skip response is still in flight.
   await page.waitForTimeout(50);
   wsRef.send(
     JSON.stringify({
