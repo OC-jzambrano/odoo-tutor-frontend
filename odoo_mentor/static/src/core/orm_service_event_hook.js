@@ -3,7 +3,7 @@
 
 import { patch } from "@web/core/utils/patch";
 import { registry } from "@web/core/registry";
-import "@web/core/orm_plugin";
+import "@web/core/orm_service";
 import {
   buildSuccessfulOrmEvent,
   buildValidationErrorEvent,

@@ -12,11 +12,11 @@
             id="offcanvasAiSidebar"
             aria-labelledby="offcanvasAiSidebarLabel"
             t-attf-style="width: {{ this.state.width }};"
-            t-ref="this.containerRef"
+            t-ref="containerRef"
         >
             <div
                 class="handle ai-sidebar-handle"
-                t-ref="this.handleRef"
+                t-ref="handleRef"
                 t-on-mousedown="this.onHandleMouseDown"
             />
 
@@ -1273,7 +1273,7 @@
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
                         'is-onboarding-revealed': this.state.onboardingJustCompleted,
                     }"
-                         t-ref="this.chatPanelRef">
+                         t-ref="chatPanelRef">
                         <div t-if="this.state.dryRunActive and this.dryRunCurrentStep"
                              class="ai-chat-dry-run-bar"
                              data-ai-tutor-ignore-event="true">
@@ -1378,7 +1378,7 @@
                         </div>
 
                         <!-- Keep this as a normal element so libraries can mount into it. -->
-                        <div t-ref="this.chatUiRef"
+                        <div t-ref="chatUiRef"
                              id="chat-ui-container"
                              t-att-class="{
                                  'h-100': true,
@@ -1414,7 +1414,7 @@
                                      'ai-inline-hint-container-raised': this.state.skipStepEnabled and this.state.processActive,
                                  }"
                                  t-attf-style="bottom: {{ this.state.composerTopOffset + ((this.state.skipStepEnabled and this.state.processActive) ? 58 : 8) }}px;"
-                                 t-ref="this.inlineHintRef">
+                                 t-ref="inlineHintRef">
                                 <div class="ai-inline-hint"
                                      t-key="this.state.hintCycle"
                                      t-att-class="{

@@ -1,13 +1,13 @@
 {
     "name": "Odoo Tutor",
-    "version": "20.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Extra Tools",
-    "summary": "Learn Odoo 20 with contextual AI guidance, hands-on exercises, and custom exercise recording for your company.",
+    "summary": "Learn Odoo 19 with contextual AI guidance, hands-on exercises, and custom exercise recording for your company.",
     "description": """
-Odoo Tutor — Contextual AI Learning Companion for Odoo 20
+Odoo Tutor — Contextual AI Learning Companion for Odoo 19
 =========================================================
 
-Learn Odoo 20 while you work with step-by-step interactive guidance, visual UI
+Learn Odoo 19 while you work with step-by-step interactive guidance, visual UI
 spotlights, and contextual hints directly inside your Odoo workspace.
 
 Try it out by sending the chatbot a message like this:
@@ -32,7 +32,7 @@ Watch the full 1080p HD demo video: https://youtu.be/Ki0tSjDGM0k
     "depends": ["base", "web"],
     "data": [
         "security/odoo_tutor_security.xml",
-        "security/ir.access.csv",
+        "security/ir.model.access.csv",
         "views/ai_exercise_completion_views.xml",
         "views/odoo_tutor_menus.xml",
         "views/res_config_settings_views.xml",

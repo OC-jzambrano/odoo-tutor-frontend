@@ -259,7 +259,7 @@ export function buildFeatureQuestWelcome(
             subtitle: translate("Explore the tools available in this version"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
-            prompt: "What can I do in Odoo 20, and which features are available to me?",
+            prompt: "What can I do in Odoo 19, and which features are available to me?",
         },
         {
             id: "question",

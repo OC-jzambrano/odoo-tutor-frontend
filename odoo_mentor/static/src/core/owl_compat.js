@@ -1,17 +1,7 @@
-/** Lightweight bridges for the Owl 2 state/ref API used by this addon. */
+/** @odoo-module **/
 
-import { proxy, signal } from "@odoo/owl";
+/** Native Owl 2 state/ref helpers for Odoo 19 compatibility. */
 
-export function useState(initialState) {
-  return proxy(initialState);
-}
+import { useRef, useState } from "@odoo/owl";
 
-export function useRef() {
-  const ref = signal.ref();
-  return {
-    signal: ref,
-    get el() {
-      return ref();
-    },
-  };
-}
+export { useRef, useState };

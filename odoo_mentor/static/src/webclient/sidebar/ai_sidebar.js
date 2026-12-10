@@ -1,7 +1,7 @@
 /* eslint-disable */
 /** @odoo-module **/
 
-import { Component, onMounted, onWillUnmount, proxy, signal, useLayoutEffect } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, useEffect, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { cookie } from "@web/core/browser/cookie";
 import { useService } from "@web/core/utils/hooks";
@@ -125,12 +125,6 @@ const TUTOR_PUSH_TYPES = new Set([
 ]);
 
 const INLINE_HINT_AUTO_HIDE_MS = 15000;
-
-function makeRef() {
-    const ref = signal(null);
-    Object.defineProperty(ref, "el", { get: () => ref() });
-    return ref;
-}
 
 function formatTimeAgo(ts) {
     if (!ts) return "";
@@ -302,13 +296,14 @@ export class AiSidebar extends Component {
         this.aiWs = useService("ai_ws");
         this.aiRecorder = useService("ai_recorder");
         this.aiChatStore = useService("ai_chat_store");
+        this.aiChatStoreState = this.aiChatStore?.state ? useState(this.aiChatStore.state) : null;
         this.rpc = rpc;
         // Refs
-        this.containerRef = makeRef();
-        this.chatPanelRef = makeRef();
-        this.chatUiRef = makeRef();
-        this.handleRef = makeRef();
-        this.inlineHintRef = makeRef();
+        this.containerRef = useRef("containerRef");
+        this.chatPanelRef = useRef("chatPanelRef");
+        this.chatUiRef = useRef("chatUiRef");
+        this.handleRef = useRef("handleRef");
+        this.inlineHintRef = useRef("inlineHintRef");
 
         this._offcanvasQueue = Promise.resolve();
         // Internal
@@ -356,7 +351,7 @@ export class AiSidebar extends Component {
             default: _t("How can I help you today?"),
         };
         // State
-        this.state = proxy({
+        this.state = useState({
             width: "600px",
             isResizing: false,
             isStreamingMode: false,
@@ -596,7 +591,7 @@ export class AiSidebar extends Component {
             this.state.onboardingJustCompleted = false;
         };
         // React to context changes
-        useLayoutEffect(
+        useEffect(
             (currentContext) => {
                 if (!currentContext) return;
 
@@ -1603,14 +1598,15 @@ export class AiSidebar extends Component {
     }
 
     get unreadCount() {
-        return this.aiChatStore?.state?.unreadCount || 0;
+        return this.aiChatStoreState?.unreadCount ?? this.aiChatStore?.state?.unreadCount ?? 0;
     }
 
     get showUnreadIndicator() {
+        const isAtBottom = this.aiChatStoreState?.isAtBottom ?? this.aiChatStore?.state?.isAtBottom;
         return (
             !this.state.showRecorderPanel &&
             this.unreadCount > 0 &&
-            !this.aiChatStore?.state?.isAtBottom
+            !isAtBottom
         );
     }
 

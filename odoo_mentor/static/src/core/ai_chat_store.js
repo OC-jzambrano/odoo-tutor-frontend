@@ -1,11 +1,11 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { proxy } from "@odoo/owl";
+import { reactive } from "@odoo/owl";
 
 export const aiChatStoreService = {
   start() {
-    const state = proxy({
+    const state = reactive({
       tutorPushes: [],  // Store pushed tutor messages for rendering.
       unreadCount: 0,
       isChatOpen: false,

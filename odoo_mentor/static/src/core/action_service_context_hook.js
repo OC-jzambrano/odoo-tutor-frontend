@@ -2,7 +2,7 @@
 /** @odoo-module **/
 
 import { patch } from "@web/core/utils/patch";
-import { actionService } from "@web/webclient/actions/action_plugin";
+import { actionService } from "@web/webclient/actions/action_service";
 import { detectActiveViewType } from "./normalize_event";
 import { normalizePersistentRecordId } from "./record_id";
 import { extractActionXmlId, resolveMenuXmlId } from "./screen_signature";

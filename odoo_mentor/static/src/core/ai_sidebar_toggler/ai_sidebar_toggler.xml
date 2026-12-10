@@ -5,7 +5,7 @@
             <div
                 class="ai-floating-button o-overlay-item"
                 data-ai-tutor-ignore-event="true"
-                t-ref="this.floatingRoot"
+                t-ref="floatingRoot"
                 t-att-class="{
                     'is-dragging': this.state.dragging,
                     'is-open': this.state.chatOpen,

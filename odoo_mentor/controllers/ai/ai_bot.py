@@ -17,10 +17,12 @@ class AiBot:
         self.env = env
         self.ws_session_id = ws_session_id
         self.ws_base_url = (
-            self.env["ir.config_parameter"]
-            .sudo()
-            .get_str("odoo_tutor.chatbot_ws_base_url", DEFAULT_CHATBOT_WS_BASE_URL)
-            .strip()
+            (
+                self.env["ir.config_parameter"]
+                .sudo()
+                .get_param("odoo_tutor.chatbot_ws_base_url", DEFAULT_CHATBOT_WS_BASE_URL)
+                or DEFAULT_CHATBOT_WS_BASE_URL
+            ).strip()
             or DEFAULT_CHATBOT_WS_BASE_URL
         )
 

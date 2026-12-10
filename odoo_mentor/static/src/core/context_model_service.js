@@ -1,12 +1,12 @@
 /* eslint-disable */
 /** @odoo-module **/
-import { proxy } from "@odoo/owl";
+import { reactive } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 
 export const contextService = {
   dependencies: [],
   start() {
-    const state = proxy({
+    const state = reactive({
       currentModel: null,
       view_type: null,
       mode: null,

@@ -1,10 +1,33 @@
 import os
+import re
 from urllib.parse import urlsplit
 
+ADDON_VERSION = "19.0.1.0.0"
+DEFAULT_ODOO_MAJOR_VERSION = "19"
 DEFAULT_CHATBOT_WS_BASE_URL = "wss://tutor-backend.iapps.bond/ws"
 DEV_CHATBOT_WS_BASE_URL = "ws://localhost:8001/ws"
 DEFAULT_TUTOR_PLANS_URL = "https://odoo-tutor.odoo.com/pricing"
 _DEV_ENV_VALUES = {"dev", "development", "local"}
+_MAJOR_VERSION_RE = re.compile(r"^(?:saas~)?(\d{1,3})\b")
+
+
+def current_odoo_major_version():
+    """Return the running Odoo major version string (e.g. '19'), defaulting to '19'."""
+    try:
+        from odoo import release
+    except ImportError:
+        return DEFAULT_ODOO_MAJOR_VERSION
+
+    version_info = getattr(release, "version_info", None)
+    if isinstance(version_info, (tuple, list)) and version_info:
+        major = str(version_info[0]).strip()
+        if major.isdigit():
+            return major
+    major_version = str(getattr(release, "major_version", "") or "").strip()
+    match = _MAJOR_VERSION_RE.match(major_version)
+    if match:
+        return match.group(1)
+    return DEFAULT_ODOO_MAJOR_VERSION
 
 
 def is_dev_environment():

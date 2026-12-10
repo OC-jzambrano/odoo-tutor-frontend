@@ -16,7 +16,7 @@ def test_settings_keep_public_configuration_but_remove_shared_service_key():
     assert "Tutor Service API Key" not in view
     assert 'name="chatbot_api_key"' not in view
     assert "chatbot_api_key = fields." not in model
-    assert 'params.set_str("odoo_tutor.chatbot_api_key", "")' in model
+    assert 'params.set_param("odoo_tutor.chatbot_api_key", "")' in model
     assert "installation_credential" not in model
 
 
@@ -28,13 +28,15 @@ def test_browser_configuration_and_ticket_responses_do_not_return_install_creden
     assert "installation_credential" not in config_route
     assert 'return {"ticket": ticket, "expires_at": expires_at}' in ticket_route
     assert 'return {"installation_credential"' not in ticket_route
-    assert 'headers={"Authorization": "Bearer " + credential}' in ticket_route
+    assert '"Authorization": "Bearer " + credential' in ticket_route
+    assert '"X-Odoo-Version": odoo_version' in ticket_route
 
 
 def test_shared_service_key_is_not_used_by_server_endpoints():
     controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text()
     ai_bot = (ROOT / "odoo_mentor/controllers/ai/ai_bot.py").read_text()
 
+    assert 'get_param("odoo_tutor.chatbot_api_key"' not in controller
     assert 'get_str("odoo_tutor.chatbot_api_key"' not in controller
     assert "X-API-Key" not in controller
     assert "chatbot_api_key" not in ai_bot
@@ -54,6 +56,6 @@ def test_ws_ticket_resets_stale_credentials_when_backend_target_changes():
     controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(encoding="utf-8")
     ticket_route = controller.split("def ws_ticket", 1)[1].split("@http.route", 1)[0]
 
-    assert 'params.get_str("odoo_tutor.installation_api_base", "")' in ticket_route
+    assert 'params.get_param("odoo_tutor.installation_api_base", "")' in ticket_route
     assert "if credential_api_base and credential_api_base != api_base:" in ticket_route
-    assert 'params.set_str("odoo_tutor.installation_api_base", api_base)' in ticket_route
+    assert 'params.set_param("odoo_tutor.installation_api_base", api_base)' in ticket_route

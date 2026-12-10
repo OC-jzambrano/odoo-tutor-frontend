@@ -1,7 +1,7 @@
 /* eslint-disable */
 /** @odoo-module **/
 
-import { Component, onMounted, onWillUnmount, proxy, signal } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { rpc } from "@web/core/network/rpc";
@@ -56,11 +56,6 @@ const OWL_NAVIGATION_VISIBILITY_GRACE_MS = 1800;
 const HINT_BADGE_AUTO_HIDE_MS = 30000;
 const HINT_HOVER_CLOSE_DELAY_MS = 160;
 
-function makeRef() {
-    const ref = signal(null);
-    Object.defineProperty(ref, "el", { get: () => ref() });
-    return ref;
-}
 function normalizePreviewTimestamp(ts) {
     const now = Date.now();
 
@@ -455,9 +450,9 @@ class AiFloatingButton extends Component {
         this._suppressNextClick = false;
         this._rafDrag = null;
         this._showButtonGraceUntil = 0;
-        this.floatingRoot = makeRef();
+        this.floatingRoot = useRef("floatingRoot");
 
-        this.state = proxy({
+        this.state = useState({
             showButton: false,
             chatOpen: false,
             dragging: false,

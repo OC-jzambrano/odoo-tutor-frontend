@@ -11,7 +11,9 @@ from odoo.http import request
 _logger = logging.getLogger(__name__)
 
 from ..constants import (
+    ADDON_VERSION,
     DEFAULT_CHATBOT_WS_BASE_URL,
+    current_odoo_major_version,
     default_chatbot_ws_base_url,
     default_tutor_plans_url,
 )
@@ -70,7 +72,7 @@ class AiChatController(http.Controller):
         ws_base_url = (
             request.env["ir.config_parameter"]
             .sudo()
-            .get_str("odoo_tutor.chatbot_ws_base_url", default_ws_url)
+            .get_param("odoo_tutor.chatbot_ws_base_url", default_ws_url)
         )
         return (ws_base_url or "").strip() or default_ws_url
 
@@ -89,27 +91,29 @@ class AiChatController(http.Controller):
     def ws_ticket(self, **kwargs):
         """Request a short-lived ticket from the backend for the logged-in Odoo user."""
         params = request.env["ir.config_parameter"].sudo()
-        installation_id = params.get_str("odoo_tutor.installation_id", "")
-        credential = params.get_str("odoo_tutor.installation_credential", "")
-        activation_status = params.get_str("odoo_tutor.activation_status", "inactive")
+        installation_id = params.get_param("odoo_tutor.installation_id", "") or ""
+        credential = params.get_param("odoo_tutor.installation_credential", "") or ""
+        activation_status = params.get_param("odoo_tutor.activation_status", "inactive") or "inactive"
+        odoo_version = current_odoo_major_version()
         try:
             installation_id = str(uuid.UUID(installation_id))
             origin = canonical_https_origin(
                 request.httprequest.headers.get("Origin")
                 or request.httprequest.url_root
-                or params.get_str("web.base.url", "")
+                or params.get_param("web.base.url", "")
+                or ""
             )
             api_base = _server_api_base_for_request(
                 backend_api_base_from_ws_url(self._get_ws_base_url())
             )
         except (TypeError, ValueError, UnicodeError):
             return {"error": "Odoo public HTTPS URL is not configured"}
-        credential_api_base = params.get_str("odoo_tutor.installation_api_base", "").strip()
+        credential_api_base = (params.get_param("odoo_tutor.installation_api_base", "") or "").strip()
         if credential_api_base and credential_api_base != api_base:
             # Backend target changed; drop credentials/status bound to the previous backend.
-            params.set_str("odoo_tutor.installation_credential", "")
-            params.set_str("odoo_tutor.activation_status", "inactive")
-            params.set_str("odoo_tutor.installation_api_base", "")
+            params.set_param("odoo_tutor.installation_credential", "")
+            params.set_param("odoo_tutor.activation_status", "inactive")
+            params.set_param("odoo_tutor.installation_api_base", "")
             credential = ""
             activation_status = "inactive"
         if activation_status == "revoked":
@@ -120,7 +124,7 @@ class AiChatController(http.Controller):
                 "SELECT pg_advisory_xact_lock(hashtext(%s))",
                 ("odoo_tutor_trial_installation:" + installation_id,),
             )
-            credential = params.get_str("odoo_tutor.installation_credential", "")
+            credential = params.get_param("odoo_tutor.installation_credential", "") or ""
             if not credential:
                 try:
                     provisioned = requests.post(
@@ -128,8 +132,10 @@ class AiChatController(http.Controller):
                         json={
                             "installation_id": installation_id,
                             "origin": origin,
-                            "addon_version": "20.0.1.0.0",
+                            "addon_version": ADDON_VERSION,
+                            "odoo_version": odoo_version,
                         },
+                        headers={"X-Odoo-Version": odoo_version},
                         timeout=(3, 10),
                         allow_redirects=False,
                     )
@@ -138,9 +144,9 @@ class AiChatController(http.Controller):
                     credential = parse_activation_response(
                         provisioned.json(), installation_id
                     )
-                    params.set_str("odoo_tutor.installation_credential", credential)
-                    params.set_str("odoo_tutor.activation_status", "active")
-                    params.set_str("odoo_tutor.installation_api_base", api_base)
+                    params.set_param("odoo_tutor.installation_credential", credential)
+                    params.set_param("odoo_tutor.activation_status", "active")
+                    params.set_param("odoo_tutor.installation_api_base", api_base)
                 except (requests.RequestException, ValueError, TypeError):
                     return {"error": "Tutor trial service is unavailable"}
         if (
@@ -157,10 +163,11 @@ class AiChatController(http.Controller):
                 "database": request.env.cr.dbname,
                 "origin": origin,
                 "protocol_version": 1,
+                "odoo_version": odoo_version,
             }
-            provider_key = params.get_str("odoo_tutor.llm_api_key", "").strip()
+            provider_key = (params.get_param("odoo_tutor.llm_api_key", "") or "").strip()
             if provider_key:
-                provider = params.get_str("odoo_tutor.llm_provider", "openai")
+                provider = params.get_param("odoo_tutor.llm_provider", "openai") or "openai"
                 if provider not in {"openai", "anthropic", "google"}:
                     return {"error": "Configured AI provider is invalid"}
                 ticket_payload["provider_config"] = {
@@ -170,14 +177,17 @@ class AiChatController(http.Controller):
             response = requests.post(
                 api_base + "/odoo/ws-ticket",
                 json=ticket_payload,
-                headers={"Authorization": "Bearer " + credential},
+                headers={
+                    "Authorization": "Bearer " + credential,
+                    "X-Odoo-Version": odoo_version,
+                },
                 timeout=(3, 8),
                 allow_redirects=False,
             )
             if response.status_code != 200:
                 if response.status_code in (401, 403):
-                    params.set_str("odoo_tutor.activation_status", "revoked")
-                    params.set_str("odoo_tutor.installation_credential", "")
+                    params.set_param("odoo_tutor.activation_status", "revoked")
+                    params.set_param("odoo_tutor.installation_credential", "")
                     return {"error": "Tutor service installation was revoked; activate it again"}
                 detail_text = (response.text or "")[:400]
                 _logger.warning(
@@ -203,7 +213,7 @@ class AiChatController(http.Controller):
             except (TypeError, ValueError):
                 return {"error": "Tutor ticket service returned an invalid response"}
             if not credential_api_base:
-                params.set_str("odoo_tutor.installation_api_base", api_base)
+                params.set_param("odoo_tutor.installation_api_base", api_base)
             return {"ticket": ticket, "expires_at": expires_at}
         except (requests.RequestException, ValueError, TypeError, UnicodeError):
             return {"error": "Tutor ticket service is unavailable"}
@@ -268,14 +278,13 @@ class AiChatController(http.Controller):
 
         config_params = request.env['ir.config_parameter'].sudo()
 
-        session_token = config_params.get_str(
-            "odoo_tutor.chatbot_session_token",
-            "0"
+        session_token = (
+            config_params.get_param("odoo_tutor.chatbot_session_token", "0") or "0"
         )
 
-        base_url = config_params.get_str(
-            "odoo_tutor.chatbot_base_url",
-            "http://0.0.0.0:8001"
+        base_url = (
+            config_params.get_param("odoo_tutor.chatbot_base_url", "http://0.0.0.0:8001")
+            or "http://0.0.0.0:8001"
         )
 
         url = base_url + "/validate_exercise"
@@ -315,11 +324,11 @@ class AiChatController(http.Controller):
         if not request.env.user.has_group(required_group):
             return {"error": "You do not have permission for this recording action", "status": 403}, None
         params = request.env["ir.config_parameter"].sudo()
-        activation_status = params.get_str("odoo_tutor.activation_status", "inactive")
+        activation_status = params.get_param("odoo_tutor.activation_status", "inactive") or "inactive"
         if activation_status == "revoked":
             return {"error": "Tutor service installation was revoked", "status": 403}, None
-        raw_installation_id = params.get_str("odoo_tutor.installation_id", "")
-        credential = params.get_str("odoo_tutor.installation_credential", "")
+        raw_installation_id = params.get_param("odoo_tutor.installation_id", "") or ""
+        credential = params.get_param("odoo_tutor.installation_credential", "") or ""
         try:
             installation_id = str(uuid.UUID(raw_installation_id))
             api_base = _server_api_base_for_request(
@@ -339,6 +348,7 @@ class AiChatController(http.Controller):
             "X-Odoo-User-Id": str(request.env.user.id),
             "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-User-Name": self._safe_header_value(request.env.user.name),
+            "X-Odoo-Version": current_odoo_major_version(),
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/recording-drafts"
         return None, (base_path, headers)
@@ -516,9 +526,9 @@ class AiChatController(http.Controller):
         }
 
         params = request.env["ir.config_parameter"].sudo()
-        provider_key = params.get_str("odoo_tutor.llm_api_key", "").strip()
+        provider_key = (params.get_param("odoo_tutor.llm_api_key", "") or "").strip()
         if provider_key:
-            provider = params.get_str("odoo_tutor.llm_provider", "openai")
+            provider = params.get_param("odoo_tutor.llm_provider", "openai") or "openai"
             if provider not in {"openai", "anthropic", "google"}:
                 return {"error": "Configured AI provider is invalid", "status": 400}
             payload["provider_config"] = {
@@ -829,18 +839,20 @@ class AiChatController(http.Controller):
     def _onboarding_proxy_context(self):
         """Resolve authenticated backend URL and server-trusted headers for onboarding."""
         params = request.env["ir.config_parameter"].sudo()
-        activation_status = params.get_str("odoo_tutor.activation_status", "inactive")
+        activation_status = params.get_param("odoo_tutor.activation_status", "inactive") or "inactive"
         if activation_status == "revoked":
             return {"error": "Tutor service installation was revoked", "status": 403}, None
 
-        raw_installation_id = params.get_str("odoo_tutor.installation_id", "")
-        credential = params.get_str("odoo_tutor.installation_credential", "")
+        raw_installation_id = params.get_param("odoo_tutor.installation_id", "") or ""
+        credential = params.get_param("odoo_tutor.installation_credential", "") or ""
+        odoo_version = current_odoo_major_version()
         try:
             installation_id = str(uuid.UUID(raw_installation_id))
             origin = canonical_https_origin(
                 request.httprequest.headers.get("Origin")
                 or request.httprequest.url_root
-                or params.get_str("web.base.url", "")
+                or params.get_param("web.base.url", "")
+                or ""
             )
             api_base = _server_api_base_for_request(
                 backend_api_base_from_ws_url(self._get_ws_base_url())
@@ -848,11 +860,11 @@ class AiChatController(http.Controller):
         except (TypeError, ValueError, UnicodeError):
             return {"error": "Tutor installation is not configured", "status": 503}, None
 
-        credential_api_base = params.get_str("odoo_tutor.installation_api_base", "").strip()
+        credential_api_base = (params.get_param("odoo_tutor.installation_api_base", "") or "").strip()
         if credential_api_base and credential_api_base != api_base:
-            params.set_str("odoo_tutor.installation_credential", "")
-            params.set_str("odoo_tutor.activation_status", "inactive")
-            params.set_str("odoo_tutor.installation_api_base", "")
+            params.set_param("odoo_tutor.installation_credential", "")
+            params.set_param("odoo_tutor.activation_status", "inactive")
+            params.set_param("odoo_tutor.installation_api_base", "")
             credential = ""
 
         if not credential:
@@ -860,7 +872,7 @@ class AiChatController(http.Controller):
                 "SELECT pg_advisory_xact_lock(hashtext(%s))",
                 ("odoo_tutor_trial_installation:" + installation_id,),
             )
-            credential = params.get_str("odoo_tutor.installation_credential", "")
+            credential = params.get_param("odoo_tutor.installation_credential", "") or ""
             if not credential:
                 try:
                     provisioned = requests.post(
@@ -868,8 +880,10 @@ class AiChatController(http.Controller):
                         json={
                             "installation_id": installation_id,
                             "origin": origin,
-                            "addon_version": "20.0.1.0.0",
+                            "addon_version": ADDON_VERSION,
+                            "odoo_version": odoo_version,
                         },
+                        headers={"X-Odoo-Version": odoo_version},
                         timeout=(3, 10),
                         allow_redirects=False,
                     )
@@ -878,9 +892,9 @@ class AiChatController(http.Controller):
                     credential = parse_activation_response(
                         provisioned.json(), installation_id
                     )
-                    params.set_str("odoo_tutor.installation_credential", credential)
-                    params.set_str("odoo_tutor.activation_status", "active")
-                    params.set_str("odoo_tutor.installation_api_base", api_base)
+                    params.set_param("odoo_tutor.installation_credential", credential)
+                    params.set_param("odoo_tutor.activation_status", "active")
+                    params.set_param("odoo_tutor.installation_api_base", api_base)
                 except (requests.RequestException, ValueError, TypeError):
                     return {"error": "Tutor trial service is unavailable", "status": 503}, None
 
@@ -897,6 +911,7 @@ class AiChatController(http.Controller):
             "X-Odoo-User-Id": str(request.env.user.id),
             "X-Odoo-User-Login": str(request.env.user.login or ""),
             "X-Odoo-Origin": origin,
+            "X-Odoo-Version": odoo_version,
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/onboarding"
         return None, (base_path, headers, origin)

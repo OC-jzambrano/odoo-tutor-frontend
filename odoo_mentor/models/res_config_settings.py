@@ -27,11 +27,11 @@ class ResConfigSettings(models.TransientModel):
         """Create stable per-database settings as soon as the addon is used."""
         params = self.env["ir.config_parameter"].sudo()
         # Clear the retired shared API key on initialization and save.
-        params.set_str("odoo_tutor.chatbot_api_key", "")
-        if not params.get_str("odoo_tutor.installation_id", ""):
-            params.set_str("odoo_tutor.installation_id", str(uuid.uuid4()))
-        if not params.get_str("odoo_tutor.chatbot_ws_base_url", ""):
-            params.set_str("odoo_tutor.chatbot_ws_base_url", default_chatbot_ws_base_url())
+        params.set_param("odoo_tutor.chatbot_api_key", "")
+        if not params.get_param("odoo_tutor.installation_id", ""):
+            params.set_param("odoo_tutor.installation_id", str(uuid.uuid4()))
+        if not params.get_param("odoo_tutor.chatbot_ws_base_url", ""):
+            params.set_param("odoo_tutor.chatbot_ws_base_url", default_chatbot_ws_base_url())
 
     @api.model
     def _register_hook(self):
@@ -42,13 +42,13 @@ class ResConfigSettings(models.TransientModel):
     def set_values(self):
         res = super().set_values()
         params = self.env["ir.config_parameter"].sudo()
-        params.set_str(
+        params.set_param(
             "odoo_tutor.chatbot_ws_base_url",
             (self.chatbot_ws_base_url or default_chatbot_ws_base_url()).strip(),
         )
-        params.set_str("odoo_tutor.llm_provider", self.chatbot_llm_provider or "openai")
+        params.set_param("odoo_tutor.llm_provider", self.chatbot_llm_provider or "openai")
         if self.chatbot_llm_api_key:
-            params.set_str("odoo_tutor.llm_api_key", self.chatbot_llm_api_key)
+            params.set_param("odoo_tutor.llm_api_key", self.chatbot_llm_api_key)
         return res
 
     def get_values(self):
@@ -56,10 +56,13 @@ class ResConfigSettings(models.TransientModel):
         res = super().get_values()
         params = self.env["ir.config_parameter"].sudo()
         res.update(
-            chatbot_ws_base_url=params.get_str("odoo_tutor.chatbot_ws_base_url", default_chatbot_ws_base_url()),
-            chatbot_installation_id=params.get_str("odoo_tutor.installation_id", ""),
-            chatbot_activation_status=params.get_str("odoo_tutor.activation_status", "inactive"),
-            chatbot_llm_provider=params.get_str("odoo_tutor.llm_provider", "openai"),
+            chatbot_ws_base_url=(
+                params.get_param("odoo_tutor.chatbot_ws_base_url", default_chatbot_ws_base_url())
+                or default_chatbot_ws_base_url()
+            ),
+            chatbot_installation_id=params.get_param("odoo_tutor.installation_id", "") or "",
+            chatbot_activation_status=params.get_param("odoo_tutor.activation_status", "inactive") or "inactive",
+            chatbot_llm_provider=params.get_param("odoo_tutor.llm_provider", "openai") or "openai",
             # Keep the provider key server-side; a blank password input preserves its stored value.
             chatbot_llm_api_key="",
         )

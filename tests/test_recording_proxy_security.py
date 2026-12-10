@@ -124,12 +124,13 @@ def test_recording_proxy_forwards_author_identity_and_enriches_author_names():
 
 def test_exercise_completion_model_views_and_endpoint_registered():
     manifest = (ROOT / "odoo_mentor/__manifest__.py").read_text(encoding="utf-8")
-    access_csv = (ROOT / "odoo_mentor/security/ir.access.csv").read_text(encoding="utf-8")
+    access_csv = (ROOT / "odoo_mentor/security/ir.model.access.csv").read_text(encoding="utf-8")
     menus_xml = (ROOT / "odoo_mentor/views/odoo_tutor_menus.xml").read_text(encoding="utf-8")
     controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(encoding="utf-8")
 
     assert '"views/ai_exercise_completion_views.xml"' in manifest
-    assert "ai.exercise.completion" in access_csv
+    assert '"security/ir.model.access.csv"' in manifest
+    assert "model_ai_exercise_completion" in access_csv
     assert 'action="action_ai_exercise_completion"' in menus_xml
     assert '/ai_chat/exercise_completion' in controller
     completion_route = controller.split("def record_exercise_completion", 1)[1]
