@@ -37,6 +37,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           TARGET_BRANCH: "19.0"
         run: |
@@ -52,15 +53,34 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin "${TARGET_BRANCH}" "${MERGE_SHA}"
+          git fetch origin "${TARGET_BRANCH}" "20.0" "${MERGE_SHA}"
           git checkout -B "${BACKPORT_BRANCH}" "origin/${TARGET_BRANCH}"
 
           CHERRY_OK=true
-          CHERRY_FLAG=""
+          CHERRY_CMD="git cherry-pick -x ${MERGE_SHA}"
           if git rev-parse --verify "${MERGE_SHA}^2" >/dev/null 2>&1; then
-            CHERRY_FLAG="-m 1"
+            # Standard merge commit
+            CHERRY_CMD="git cherry-pick -x -m 1 ${MERGE_SHA}"
             if ! git cherry-pick -x -m 1 "${MERGE_SHA}"; then
               CHERRY_OK=false
+            fi
+          elif [ "${PR_COMMITS}" -gt 1 ]; then
+            if [ "${PR_COMMITS}" -gt 100 ]; then
+              gh pr comment "${PR_NUMBER}" --body "⚠️ Automatic backport to \`${TARGET_BRANCH}\` skipped: PR #${PR_NUMBER} has ${PR_COMMITS} commits (>100); please backport manually."
+              exit 0
+            fi
+            # Distinguish rebase-and-merge (PR_COMMITS commits ending at MERGE_SHA) from squash-and-merge (single commit).
+            PR_SUBJECTS="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" --jq '.[].commit.message | split("\n")[0]')"
+            HIST_SUBJECTS="$(git log --reverse --format='%s' "${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}" 2>/dev/null || true)"
+            if [ -n "${HIST_SUBJECTS}" ] && [ "${PR_SUBJECTS}" = "${HIST_SUBJECTS}" ]; then
+              CHERRY_CMD="git cherry-pick -x ${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}"
+              if ! git cherry-pick -x "${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}"; then
+                CHERRY_OK=false
+              fi
+            else
+              if ! git cherry-pick -x "${MERGE_SHA}"; then
+                CHERRY_OK=false
+              fi
             fi
           else
             if ! git cherry-pick -x "${MERGE_SHA}"; then
@@ -81,9 +101,9 @@ jobs:
 
           Resolve manually with:
           \`\`\`bash
-          git fetch origin ${TARGET_BRANCH}
+          git fetch origin ${TARGET_BRANCH} 20.0
           git checkout -b ${BACKPORT_BRANCH} origin/${TARGET_BRANCH}
-          git cherry-pick -x ${CHERRY_FLAG:+${CHERRY_FLAG} }${MERGE_SHA}
+          ${CHERRY_CMD}
           # resolve conflicts, then:
           git push -u origin ${BACKPORT_BRANCH}
           gh pr create --base ${TARGET_BRANCH} --head ${BACKPORT_BRANCH} --title "backport(${TARGET_BRANCH}): ${PR_TITLE}"
