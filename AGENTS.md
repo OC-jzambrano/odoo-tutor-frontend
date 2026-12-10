@@ -9,6 +9,6 @@
 
 ## Production Deployment & PR Automation
 
-- **Always follow the Git/PR/CI/CD flow for production changes:** never apply ad-hoc/manual changes directly to production servers out of band. Make every change on a feature branch, open a PR targeting the default branch, and let CI/CD deploy automatically upon merge.
+- **Always follow the Git/PR/CI/CD flow for production changes:** never apply ad-hoc/manual changes directly to production servers out of band. Make every change on a feature branch, open a PR targeting the default branch. 
 - **Automated PR review & CodeRabbit gate:** on every PR, inspect CI checks and CodeRabbit review comments. Verify every **Major** finding against the real codebase, fix all valid issues (and note why if any finding is not applicable), push updates, and re-check until CI is green and valid Major findings are resolved.
 - **NEVER auto-merge PRs:** the automated agent loop MUST stop once CI is 100% green and all valid **Major** CodeRabbit (and P1/P2 Codex) findings are resolved. Leave the PR open so the user can manually inspect functionality and code before merging.
