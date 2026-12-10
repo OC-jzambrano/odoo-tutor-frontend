@@ -20,11 +20,11 @@ test.describe("Odoo Tutor live webclient smoke", () => {
     page.on("console", (msg) => {
       if (msg.type() !== "error") return;
       const text = msg.text();
-      // Ignore expected offline WebSocket connection errors when backend WS is not running in CI.
+      // Ignore only expected offline WebSocket connection failures when backend WS is not running in CI.
+      // Preserve application-level errors such as "[ai_ws] listener error" and unrelated resource failures.
       if (
-        /websocket|ws:\/\/|wss:\/\/|ai_ws|ws_ticket|ERR_CONNECTION_REFUSED|Failed to load resource/i.test(
-          text,
-        )
+        /websocket|ws:\/\/|wss:\/\/|ws_ticket|ERR_CONNECTION_REFUSED/i.test(text) &&
+        !/\[ai_ws\]\s+listener error/i.test(text)
       ) {
         return;
       }
@@ -70,15 +70,15 @@ test.describe("Odoo Tutor live webclient smoke", () => {
     const tutorSidebar = page.locator("#offcanvasAiSidebar");
     await expect(tutorSidebar).toBeAttached({ timeout: 15000 });
 
-    const floatingBtn = page.locator(".ai-floating-button");
-    if (await floatingBtn.isVisible().catch(() => false)) {
-      await floatingBtn.click();
-      await page.waitForTimeout(800);
-      await page.screenshot({
-        path: path.join(OUT_DIR, "02-tutor-sidebar-opened.png"),
-        fullPage: true,
-      });
-    }
+    const launcherBtn = page.locator('button[data-ai-sidebar-toggle="1"]');
+    await expect(launcherBtn).toBeVisible({ timeout: 15000 });
+    await launcherBtn.click();
+    await expect(tutorSidebar).toBeVisible({ timeout: 10000 });
+    await expect(tutorSidebar).toHaveClass(/\bshow\b/, { timeout: 10000 });
+    await page.screenshot({
+      path: path.join(OUT_DIR, "02-tutor-sidebar-opened.png"),
+      fullPage: true,
+    });
 
     expect(pageErrors, `Uncaught page errors:\n${pageErrors.join("\n")}`).toEqual([]);
     expect(

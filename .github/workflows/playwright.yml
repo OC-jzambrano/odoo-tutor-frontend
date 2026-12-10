@@ -9,25 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       run_visual:
-        description: "Run Playwright visual sidebar checks (fast, ~1.5 min, no Odoo container)"
+        description: "Run Playwright visual sidebar checks (fast, ~1 min, no Odoo container)"
         type: boolean
         default: true
       run_e2e:
         description: "Run live Odoo + Postgres + Playwright E2E smoke test (~4-5 min)"
         type: boolean
         default: false
-      odoo_version:
-        description: "Odoo Docker tag for E2E (auto detects from __manifest__.py)"
-        type: choice
-        options:
-          - auto
-          - "20.0"
-          - "19.0"
-        default: auto
-
-concurrency:
-  group: playwright-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -38,6 +26,12 @@ jobs:
     if: >
       (github.event_name == 'workflow_dispatch' && inputs.run_visual == true) ||
       (github.event_name == 'pull_request' && github.event.action != 'labeled')
+    concurrency:
+      group: playwright-visual-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -56,7 +50,8 @@ jobs:
           fi
           BASE_SHA="${{ github.event.pull_request.base.sha }}"
           HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(odoo_mentor/static/src/|tests/frontend/visual/|package\.json|package-lock\.json|\.github/workflows/playwright\.yml)'; then
+          CHANGED_FILES="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          if grep -qE '^(odoo_mentor/static/src/|tests/frontend/visual/|package\.json|package-lock\.json|\.github/workflows/playwright\.yml)' <<< "$CHANGED_FILES"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -111,6 +106,172 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+      - name: Publish mobile preview screenshots to ci-visual-previews branch
+        id: publish_previews
+        if: >
+          success() &&
+          steps.filter.outputs.run == 'true' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -d test-results/visual ] || [ -z "$(find test-results/visual -maxdepth 1 -type f -name '*.png' -print -quit)" ]; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PREVIEW_BRANCH="ci-visual-previews"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
+          for attempt in 1 2 3; do
+            rm -rf "${TMP_DIR}/repo"
+            mkdir -p "${TMP_DIR}/repo"
+            cd "${TMP_DIR}/repo"
+            git init -q
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+            EXPECTED_OLD_SHA=""
+            if git ls-remote --exit-code --heads origin "${PREVIEW_BRANCH}" >/dev/null 2>&1; then
+              git fetch -q --depth=1 origin "${PREVIEW_BRANCH}"
+              EXPECTED_OLD_SHA="$(git rev-parse FETCH_HEAD)"
+              git checkout -q -B "${PREVIEW_BRANCH}" FETCH_HEAD
+            fi
+
+            # Replace only this PR's folder and squash into a single orphan commit so repo size stays ~1.6 MB fixed.
+            rm -rf "pr-${PR_NUMBER}"
+            mkdir -p "pr-${PR_NUMBER}"
+            cp "${GITHUB_WORKSPACE}/test-results/visual/"*.png "pr-${PR_NUMBER}/"
+
+            git checkout -q --orphan fresh-previews
+            git add -A
+            git commit -q -m "chore(ci): update visual previews for PR #${PR_NUMBER} (${HEAD_SHA:0:7})"
+            if git push -q "--force-with-lease=refs/heads/${PREVIEW_BRANCH}:${EXPECTED_OLD_SHA}" origin "fresh-previews:${PREVIEW_BRANCH}"; then
+              PREVIEW_SHA="$(git rev-parse HEAD)"
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "branch=${PREVIEW_BRANCH}" >> "$GITHUB_OUTPUT"
+              echo "sha=${PREVIEW_SHA}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Failed to push visual previews after 3 attempts" >&2
+          exit 1
+
+      - name: Post or update PR visual gallery comment
+        if: >
+          success() &&
+          steps.publish_previews.outputs.published == 'true' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_BRANCH: ${{ steps.publish_previews.outputs.branch }}
+          PREVIEW_SHA: ${{ steps.publish_previews.outputs.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        with:
+          script: |
+            const fs = require("node:fs");
+            const path = require("node:path");
+
+            const marker = "<!-- playwright-visual-gallery -->";
+            const { owner, repo } = context.repo;
+            const prNumber = context.issue.number;
+            const branch = process.env.PREVIEW_BRANCH;
+            const previewSha = process.env.PREVIEW_SHA;
+            const headShort = (process.env.HEAD_SHA || "").slice(0, 7);
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const folderUrl = `${context.serverUrl}/${owner}/${repo}/tree/${branch}/pr-${prNumber}`;
+
+            const visualDir = path.resolve(process.cwd(), "test-results", "visual");
+            const files = fs
+              .readdirSync(visualDir)
+              .filter((f) => f.endsWith(".png"))
+              .sort();
+
+            const rawUrl = (f) =>
+              `${context.serverUrl}/${owner}/${repo}/blob/${previewSha}/pr-${prNumber}/${encodeURIComponent(f)}?raw=true`;
+
+            const heroFiles = [
+              "sidebar-desktop-light.png",
+              "sidebar-desktop-dark.png",
+              "sidebar-mobile-light.png",
+              "floating-bubble-desktop.png",
+            ].filter((f) => files.includes(f));
+
+            const remainingFiles = files.filter((f) => !heroFiles.includes(f));
+
+            const lines = [
+              marker,
+              `### 📸 Playwright Visual Previews (\`${headShort}\`)`,
+              "",
+              `Generated **${files.length} screenshots** · [View workflow run](${runUrl}) · [Browse all PNGs](${folderUrl})`,
+              "",
+            ];
+
+            if (heroFiles.length > 0) {
+              lines.push("| Desktop Light | Desktop Dark |");
+              lines.push("| :---: | :---: |");
+              const row1 = heroFiles.slice(0, 2).map((f) => `[${f}](${rawUrl(f)})<br><img src="${rawUrl(f)}" alt="${f}" width="320" />`);
+              if (row1.length === 1) row1.push("");
+              lines.push(`| ${row1.join(" | ")} |`);
+              if (heroFiles.length > 2) {
+                lines.push("");
+                lines.push("| Mobile | Floating Bubble |");
+                lines.push("| :---: | :---: |");
+                const row2 = heroFiles.slice(2, 4).map((f) => `[${f}](${rawUrl(f)})<br><img src="${rawUrl(f)}" alt="${f}" width="320" />`);
+                if (row2.length === 1) row2.push("");
+                lines.push(`| ${row2.join(" | ")} |`);
+              }
+              lines.push("");
+            }
+
+            if (remainingFiles.length > 0) {
+              lines.push(`<details>`);
+              lines.push(`<summary>Ver las otras ${remainingFiles.length} capturas (Onboarding, Recorder, Spotlight, etc.)</summary>`);
+              lines.push("");
+              for (const f of remainingFiles) {
+                lines.push(`#### [${f}](${rawUrl(f)})`);
+                lines.push(`<img src="${rawUrl(f)}" alt="${f}" width="420" />`);
+                lines.push("");
+              }
+              lines.push("</details>");
+            }
+
+            const body = lines.join("\n");
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: prNumber,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.login === "github-actions[bot]" && c.body?.includes(marker),
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: prNumber,
+                body,
+              });
+            }
+
       - name: Publish visual check summary
         if: always()
         run: |
@@ -132,29 +293,27 @@ jobs:
     if: >
       (github.event_name == 'workflow_dispatch' && inputs.run_e2e == true) ||
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-e2e'))
+    concurrency:
+      group: playwright-e2e-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve target Odoo Docker version
+      - name: Resolve target Odoo Docker version from __manifest__.py
         id: odoo_ver
         run: |
           set -euo pipefail
-          REQUESTED="${{ inputs.odoo_version || 'auto' }}"
-          if [ "$REQUESTED" = "auto" ]; then
-            MAJOR="$(python3 -c "import ast; v = ast.literal_eval(open('odoo_mentor/__manifest__.py').read())['version']; print(v.split('.')[0])")"
-            TAG="${MAJOR}.0"
-          else
-            TAG="$REQUESTED"
-          fi
+          MAJOR="$(python3 -c "import ast; v = ast.literal_eval(open('odoo_mentor/__manifest__.py').read())['version']; print(v.split('.')[0])")"
+          TAG="${MAJOR}.0"
           if ! [[ "$TAG" =~ ^(19|20)\.0$ ]]; then
             echo "Unsupported Odoo Docker tag: $TAG"
             exit 1
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Using official Docker image odoo:${TAG}"
+          echo "Using official Docker image odoo:${TAG} (matched from odoo_mentor/__manifest__.py)"
 
       - name: Boot isolated Postgres 16 + Odoo ${{ steps.odoo_ver.outputs.tag }} with odoo_mentor
         run: |
