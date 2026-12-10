@@ -1,0 +1,180 @@
+name: Backport to 19.0
+
+on:
+  pull_request:
+    branches:
+      - "20.0"
+    types: [closed, labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  backport:
+    name: Backport merged PR to 19.0
+    if: >
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'backport-19.0') &&
+      (github.event.action == 'closed' || (github.event.action == 'labeled' && github.event.label.name == 'backport-19.0'))
+    concurrency:
+      group: backport-19-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: "19.0"
+
+      - name: Cherry-pick merged commit and open backport PR to 19.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          TARGET_BRANCH: "19.0"
+        run: |
+          set -euo pipefail
+          BACKPORT_BRANCH="backport/${TARGET_BRANCH}/pr-${PR_NUMBER}"
+
+          EXISTING_PR="$(gh pr list --base "${TARGET_BRANCH}" --head "${BACKPORT_BRANCH}" --state all --json url --jq '.[0].url // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Backport PR already exists: ${EXISTING_PR}"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin "${TARGET_BRANCH}" "20.0" "${MERGE_SHA}"
+          EXPECTED_BACKPORT_SHA=""
+          if git ls-remote --exit-code --heads origin "${BACKPORT_BRANCH}" >/dev/null 2>&1; then
+            git fetch origin "${BACKPORT_BRANCH}"
+            EXPECTED_BACKPORT_SHA="$(git rev-parse FETCH_HEAD)"
+          fi
+          git checkout -B "${BACKPORT_BRANCH}" "origin/${TARGET_BRANCH}"
+
+          CHERRY_OK=true
+          CHERRY_CMD="git cherry-pick -x ${MERGE_SHA}"
+          if git rev-parse --verify "${MERGE_SHA}^2" >/dev/null 2>&1; then
+            # Standard merge commit
+            CHERRY_CMD="git cherry-pick -x -m 1 ${MERGE_SHA}"
+            if ! git cherry-pick -x -m 1 "${MERGE_SHA}"; then
+              CHERRY_OK=false
+            fi
+          elif [ "${PR_COMMITS}" -gt 1 ]; then
+            if [ "${PR_COMMITS}" -gt 100 ]; then
+              gh pr comment "${PR_NUMBER}" --body "⚠️ Automatic backport to \`${TARGET_BRANCH}\` skipped: PR #${PR_NUMBER} has ${PR_COMMITS} commits (>100); please backport manually."
+              exit 0
+            fi
+            # Reliably distinguish rebase-and-merge from squash-and-merge by matching
+            # (author_email, author_timestamp, full_commit_message) for all PR_COMMITS commits ending at MERGE_SHA.
+            PR_JSON_FILE="$(mktemp)"
+            trap 'rm -f "$PR_JSON_FILE"' EXIT
+            gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" > "${PR_JSON_FILE}"
+            IS_REBASE="$(python3 - "${MERGE_SHA}" "${PR_COMMITS}" "${PR_JSON_FILE}" <<'PYEOF'
+          import datetime, json, subprocess, sys
+
+          merge_sha = sys.argv[1]
+          pr_commits = int(sys.argv[2])
+          with open(sys.argv[3], "r", encoding="utf-8") as fh:
+              pr_data = json.load(fh)
+          if len(pr_data) != pr_commits:
+              print("false")
+              sys.exit(0)
+
+          pr_sigs = []
+          for item in pr_data:
+              c = item["commit"]
+              email = (c["author"]["email"] or "").strip().lower()
+              ts = int(datetime.datetime.fromisoformat(c["author"]["date"].replace("Z", "+00:00")).timestamp())
+              msg = (c["message"] or "").strip()
+              pr_sigs.append((email, ts, msg))
+
+          proc = subprocess.run(
+              ["git", "log", "--reverse", "--format=%ae%x1f%at%x1f%B%x1e", f"{merge_sha}~{pr_commits}..{merge_sha}"],
+              capture_output=True,
+              text=True,
+          )
+          if proc.returncode != 0:
+              print("false")
+              sys.exit(0)
+
+          hist_sigs = []
+          for rec in proc.stdout.split("\x1e"):
+              rec = rec.strip()
+              if not rec:
+                  continue
+              parts = rec.split("\x1f", 2)
+              if len(parts) != 3:
+                  continue
+              hist_sigs.append((parts[0].strip().lower(), int(parts[1].strip()), parts[2].strip()))
+
+          print("true" if hist_sigs == pr_sigs else "false")
+          PYEOF
+          )"
+            if [ "${IS_REBASE}" = "true" ]; then
+              CHERRY_CMD="git cherry-pick -x ${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}"
+              if ! git cherry-pick -x "${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}"; then
+                CHERRY_OK=false
+              fi
+            else
+              if ! git cherry-pick -x "${MERGE_SHA}"; then
+                CHERRY_OK=false
+              fi
+            fi
+          else
+            if ! git cherry-pick -x "${MERGE_SHA}"; then
+              CHERRY_OK=false
+            fi
+          fi
+
+          if [ "$CHERRY_OK" != "true" ]; then
+            CONFLICTS="$(git diff --name-only --diff-filter=U || true)"
+            git cherry-pick --abort || true
+            gh pr comment "${PR_NUMBER}" --body "$(cat <<EOF
+          ⚠️ **Automatic backport to \`${TARGET_BRANCH}\` hit merge conflicts** while cherry-picking \`${MERGE_SHA:0:7}\`.
+
+          Conflicting files:
+          \`\`\`
+          ${CONFLICTS:-unknown}
+          \`\`\`
+
+          Resolve manually with:
+          \`\`\`bash
+          git fetch origin ${TARGET_BRANCH} 20.0
+          git checkout -b ${BACKPORT_BRANCH} origin/${TARGET_BRANCH}
+          ${CHERRY_CMD}
+          # resolve conflicts, then stage and complete the cherry-pick:
+          git add <resolved-files>
+          git cherry-pick --continue
+          git push -u origin ${BACKPORT_BRANCH}
+          gh pr create --base ${TARGET_BRANCH} --head ${BACKPORT_BRANCH} --title "backport(${TARGET_BRANCH}): ${PR_TITLE}"
+          \`\`\`
+          EOF
+          )"
+            echo "Cherry-pick conflicted; posted manual instructions on PR #${PR_NUMBER}."
+            exit 0
+          fi
+
+          git push "--force-with-lease=refs/heads/${BACKPORT_BRANCH}:${EXPECTED_BACKPORT_SHA}" -u origin "${BACKPORT_BRANCH}"
+
+          PR_URL="$(gh pr create \
+            --base "${TARGET_BRANCH}" \
+            --head "${BACKPORT_BRANCH}" \
+            --title "backport(${TARGET_BRANCH}): ${PR_TITLE}" \
+            --body "$(cat <<EOF
+          Automated backport of #${PR_NUMBER} (\`${MERGE_SHA:0:7}\`) to \`${TARGET_BRANCH}\`.
+
+          > **Note:** PRs created with \`GITHUB_TOKEN\` do not automatically trigger \`pull_request\` workflows due to GitHub's recursion safeguard. Close & reopen this PR (or push an empty commit) if you want CI checks to run before merging.
+          EOF
+          )")"
+
+          gh pr comment "${PR_NUMBER}" --body "✅ Opened automatic backport PR to \`${TARGET_BRANCH}\`: ${PR_URL}"
