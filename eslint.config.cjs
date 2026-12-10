@@ -9,6 +9,9 @@ const config = [{
         globals: {
             _: "readonly",
             $: "readonly",
+            console: "readonly",
+            crypto: "readonly",
+            CustomEvent: "readonly",
             fuzzy: "readonly",
             jQuery: "readonly",
             moment: "readonly",
@@ -16,6 +19,8 @@ const config = [{
             openerp: "readonly",
             owl: "readonly",
             luxon: "readonly",
+            URL: "readonly",
+            URLSearchParams: "readonly",
         },
 
         ecmaVersion: 2024,
@@ -134,7 +139,7 @@ const config = [{
         "no-unused-expressions": "error",
         "no-unused-labels": "error",
         "no-unused-vars": "error",
-        "no-use-before-define": "error",
+        "no-use-before-define": ["error", { functions: false }],
         "no-useless-call": "warn",
         "no-useless-computed-key": "warn",
         "no-useless-concat": "warn",

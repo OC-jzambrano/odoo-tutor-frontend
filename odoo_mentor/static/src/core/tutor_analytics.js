@@ -61,7 +61,7 @@ export function recordCompletedExercise(
 
     const next = [...existing];
     const index = next.findIndex((item) => item.exerciseId === id);
-    let entry;
+    let entry = null;
     if (index >= 0) {
         const prev = next[index];
         const prevBest = Number(prev.bestDurationSeconds);

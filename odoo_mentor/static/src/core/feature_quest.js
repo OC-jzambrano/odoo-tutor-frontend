@@ -206,14 +206,12 @@ export function buildFeatureQuestWelcome(
     {
         catalog = ONBOARDING_TOPIC_META,
         questState = null,
-        canRecord = true,
-        rewardDays = CREATOR_REWARD_DAYS,
     } = {}
 ) {
     const state = questState || createEmptyFeatureQuestState();
     const progress = getFeatureQuestProgress(state);
     const firstName = extractOnboardingFirstName(profile?.fullName ?? profile?.full_name);
-    const { primaryTopic, primaryExercise } = pickPrimaryTopicAndExercise(profile, catalog);
+    const { primaryExercise } = pickPrimaryTopicAndExercise(profile, catalog);
 
     const leadText = firstName
         ? translate("Welcome, **%s**! Learn Odoo by doing — start a live exercise below or ask any question about this screen.").replace(
