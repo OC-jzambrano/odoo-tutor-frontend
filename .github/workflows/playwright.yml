@@ -137,8 +137,10 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 
+            EXPECTED_OLD_SHA=""
             if git ls-remote --exit-code --heads origin "${PREVIEW_BRANCH}" >/dev/null 2>&1; then
               git fetch -q --depth=1 origin "${PREVIEW_BRANCH}"
+              EXPECTED_OLD_SHA="$(git rev-parse FETCH_HEAD)"
               git checkout -q -B "${PREVIEW_BRANCH}" FETCH_HEAD
             fi
 
@@ -150,7 +152,7 @@ jobs:
             git checkout -q --orphan fresh-previews
             git add -A
             git commit -q -m "chore(ci): update visual previews for PR #${PR_NUMBER} (${HEAD_SHA:0:7})"
-            if git push -q --force origin "fresh-previews:${PREVIEW_BRANCH}"; then
+            if git push -q "--force-with-lease=refs/heads/${PREVIEW_BRANCH}:${EXPECTED_OLD_SHA}" origin "fresh-previews:${PREVIEW_BRANCH}"; then
               PREVIEW_SHA="$(git rev-parse HEAD)"
               echo "published=true" >> "$GITHUB_OUTPUT"
               echo "branch=${PREVIEW_BRANCH}" >> "$GITHUB_OUTPUT"
