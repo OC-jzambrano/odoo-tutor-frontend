@@ -1,0 +1,266 @@
+name: Playwright Visual & Odoo E2E
+
+on:
+  pull_request:
+    branches:
+      - "20.0"
+      - "19.0"
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      run_visual:
+        description: "Run Playwright visual sidebar checks (fast, ~1.5 min, no Odoo container)"
+        type: boolean
+        default: true
+      run_e2e:
+        description: "Run live Odoo + Postgres + Playwright E2E smoke test (~4-5 min)"
+        type: boolean
+        default: false
+      odoo_version:
+        description: "Odoo Docker tag for E2E (auto detects from __manifest__.py)"
+        type: choice
+        options:
+          - auto
+          - "20.0"
+          - "19.0"
+        default: auto
+
+concurrency:
+  group: playwright-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  visual-check:
+    name: Playwright Visual Check
+    if: >
+      (github.event_name == 'workflow_dispatch' && inputs.run_visual == true) ||
+      (github.event_name == 'pull_request' && github.event.action != 'labeled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check if UI/visual files changed
+        id: filter
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -qE '^(odoo_mentor/static/src/|tests/frontend/visual/|package\.json|package-lock\.json|\.github/workflows/playwright\.yml)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No UI/visual files changed; skipping Playwright visual run to save CI minutes."
+          fi
+
+      - name: Set up Node.js
+        if: steps.filter.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        if: steps.filter.outputs.run == 'true'
+        run: npm ci
+
+      - name: Resolve Playwright version for cache key
+        if: steps.filter.outputs.run == 'true'
+        id: pw_ver
+        run: |
+          PW_VERSION="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+          echo "version=${PW_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium browser
+        if: steps.filter.outputs.run == 'true'
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw_ver.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.filter.outputs.run == 'true'
+        run: |
+          if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Run visual regression checks
+        if: steps.filter.outputs.run == 'true'
+        run: npm run test:visual
+
+      - name: Upload visual screenshots (7-day retention)
+        if: always() && steps.filter.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-visual-screenshots
+          path: test-results/visual/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Publish visual check summary
+        if: always()
+        run: |
+          {
+            echo "## Playwright Visual Check"
+            echo ""
+            if [ "${{ steps.filter.outputs.run }}" != "true" ]; then
+              echo "Skipped (no UI/visual files changed in this PR — saving CI minutes)."
+            elif [ -d test-results/visual ]; then
+              COUNT="$(find test-results/visual -type f -name '*.png' | wc -l | tr -d ' ')"
+              echo "Generated **${COUNT}** PNG screenshots (uploaded to artifact \`playwright-visual-screenshots\`, 7-day retention)."
+            else
+              echo "Visual run did not produce screenshots."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  odoo-e2e-smoke:
+    name: Live Odoo + Playwright E2E Smoke
+    if: >
+      (github.event_name == 'workflow_dispatch' && inputs.run_e2e == true) ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-e2e'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve target Odoo Docker version
+        id: odoo_ver
+        run: |
+          set -euo pipefail
+          REQUESTED="${{ inputs.odoo_version || 'auto' }}"
+          if [ "$REQUESTED" = "auto" ]; then
+            MAJOR="$(python3 -c "import ast; v = ast.literal_eval(open('odoo_mentor/__manifest__.py').read())['version']; print(v.split('.')[0])")"
+            TAG="${MAJOR}.0"
+          else
+            TAG="$REQUESTED"
+          fi
+          if ! [[ "$TAG" =~ ^(19|20)\.0$ ]]; then
+            echo "Unsupported Odoo Docker tag: $TAG"
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Using official Docker image odoo:${TAG}"
+
+      - name: Boot isolated Postgres 16 + Odoo ${{ steps.odoo_ver.outputs.tag }} with odoo_mentor
+        run: |
+          set -euo pipefail
+          mkdir -p test-results/e2e-smoke
+          docker network create odoo-e2e-net
+          docker run -d --name odoo-e2e-db --network odoo-e2e-net \
+            -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres \
+            postgres:16-alpine
+
+          for i in $(seq 1 30); do
+            if docker exec odoo-e2e-db pg_isready -U odoo -d postgres >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          # Initialize DB with odoo_mentor + es_ES translations (fails fast on any install/XML/security error).
+          docker run --rm --name odoo-e2e-init --network odoo-e2e-net \
+            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            -e HOST=odoo-e2e-db -e USER=odoo -e PASSWORD=odoo \
+            "odoo:${{ steps.odoo_ver.outputs.tag }}" \
+            odoo --database=odoo_e2e --init=odoo_mentor --load-language=es_ES \
+                 --stop-after-init --without-demo=all \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --log-level=warn
+
+          # Start live Odoo HTTP server for Playwright E2E.
+          docker run -d --name odoo-e2e-app --network odoo-e2e-net \
+            -p 127.0.0.1:8069:8069 \
+            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            -e HOST=odoo-e2e-db -e USER=odoo -e PASSWORD=odoo \
+            -e APP_ENV=dev \
+            "odoo:${{ steps.odoo_ver.outputs.tag }}" \
+            odoo --database=odoo_e2e --db-filter=^odoo_e2e$ \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --log-level=warn
+
+          for i in $(seq 1 60); do
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8069/web/login || true)"
+            if [ "$CODE" = "200" ]; then
+              echo "Odoo ${{ steps.odoo_ver.outputs.tag }} is ready at http://127.0.0.1:8069/web/login"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs odoo-e2e-app || true
+          echo "Odoo failed to become ready within 120s"
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Resolve Playwright version for cache key
+        id: pw_ver
+        run: |
+          PW_VERSION="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+          echo "version=${PW_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium browser
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw_ver.outputs.version }}
+
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Run Playwright live Odoo E2E smoke test
+        env:
+          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_LOGIN: admin
+          ODOO_PASSWORD: admin
+        run: npm run test:e2e:smoke
+
+      - name: Capture Odoo container logs
+        if: always()
+        run: |
+          mkdir -p test-results/e2e-smoke
+          docker logs odoo-e2e-app > test-results/e2e-smoke/odoo.log 2>&1 || true
+
+      - name: Upload E2E screenshots, logs & report (7-day retention)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-odoo-e2e-${{ steps.odoo_ver.outputs.tag }}
+          path: |
+            test-results/e2e-smoke/
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Tear down E2E containers
+        if: always()
+        run: |
+          docker rm -f odoo-e2e-app odoo-e2e-db 2>/dev/null || true
+          docker network rm odoo-e2e-net 2>/dev/null || true
