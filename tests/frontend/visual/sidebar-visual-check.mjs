@@ -35,7 +35,7 @@ const avatarBase64 = fs
   .toString("base64");
 const avatarDataUrl = `data:image/png;base64,${avatarBase64}`;
 
-function buildFixtureHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
+function buildFixtureHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
   const isDark = theme === "dark";
   const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
   const scheme = isDark ? "dark" : "light";
@@ -54,6 +54,9 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
     height: 100%;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     background: ${isDark ? "#0b101b" : "#f1f5f9"};
+  }
+  body {
+    font-size: 0.875rem;
   }
   .d-flex { display: flex !important; }
   .flex-column { flex-direction: column !important; }
@@ -181,13 +184,14 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
 </html>`;
 }
 
-function buildFeatureQuestHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
+function buildFeatureQuestHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
   const isDark = theme === "dark";
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; width: 100%; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; background: ${isDark ? "#0b101b" : "#f1f5f9"}; }
+  body { font-size: 0.875rem; }
   .d-flex { display:flex!important; } .flex-column { flex-direction:column!important; } .flex-grow-1 { flex-grow:1; } .h-100 { height:100%; } .position-relative { position:relative; }
   .offcanvas { position:fixed; inset:0 0 0 auto; visibility:visible; transform:none; }
   .nlux-comp-chatItem { display:flex; width:100%; align-items:flex-start; gap:12px; }
@@ -449,7 +453,7 @@ function buildSpotlightHtml() {
 </html>`;
 }
 
-function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
+function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
   const isDark = theme === "dark";
   const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
   const optionsHtml = buildRecorderModuleOptions()
@@ -470,6 +474,9 @@ function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "420px" } = {}
     height: 100%;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     background: ${isDark ? "#0b101b" : "#f1f5f9"};
+  }
+  body {
+    font-size: 0.875rem;
   }
   .d-flex { display: flex !important; }
   .flex-column { flex-direction: column !important; }
@@ -722,15 +729,15 @@ const SCENARIOS = [
     name: "sidebar-desktop-light",
     kind: "sidebar",
     theme: "light",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "sidebar-desktop-dark",
     kind: "sidebar",
     theme: "dark",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "sidebar-mobile-light",
@@ -743,15 +750,15 @@ const SCENARIOS = [
     name: "feature-quest-light",
     kind: "feature_quest",
     theme: "light",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "feature-quest-dark",
     kind: "feature_quest",
     theme: "dark",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "floating-bubble-desktop",
@@ -787,8 +794,8 @@ const SCENARIOS = [
     name: "recorder-panel-light",
     kind: "recorder",
     theme: "light",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "recorder-panel-mobile", kind: "recorder", theme: "light", viewport: { width: 320, height: 760 }, sidebarWidth: "320px",
@@ -797,20 +804,20 @@ const SCENARIOS = [
     name: "recorder-steps-mobile", kind: "recorder", theme: "light", viewport: { width: 320, height: 1200 }, sidebarWidth: "320px",
   },
   {
-    name: "recorder-review-dark", kind: "recorder", review: true, theme: "dark", viewport: { width: 1280, height: 760 }, sidebarWidth: "420px",
+    name: "recorder-review-dark", kind: "recorder", review: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
-    name: "recorder-exercises-light", kind: "recorder", exercises: true, theme: "light", viewport: { width: 1280, height: 760 }, sidebarWidth: "420px",
+    name: "recorder-exercises-light", kind: "recorder", exercises: true, theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
-    name: "recorder-exercises-dark", kind: "recorder", exercises: true, theme: "dark", viewport: { width: 1280, height: 760 }, sidebarWidth: "420px",
+    name: "recorder-exercises-dark", kind: "recorder", exercises: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
     name: "recorder-panel-dark",
     kind: "recorder",
     theme: "dark",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "onboarding-form-light",
@@ -827,8 +834,8 @@ const SCENARIOS = [
     phase: "form",
     canSkip: true,
     theme: "dark",
-    viewport: { width: 1280, height: 760 },
-    sidebarWidth: "420px",
+    viewport: { width: 1440, height: 900 },
+    sidebarWidth: "600px",
   },
   {
     name: "onboarding-form-tall-light",
