@@ -54,6 +54,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git fetch origin "${TARGET_BRANCH}" "20.0" "${MERGE_SHA}"
+          EXPECTED_BACKPORT_SHA=""
+          if git ls-remote --exit-code --heads origin "${BACKPORT_BRANCH}" >/dev/null 2>&1; then
+            git fetch origin "${BACKPORT_BRANCH}"
+            EXPECTED_BACKPORT_SHA="$(git rev-parse FETCH_HEAD)"
+          fi
           git checkout -B "${BACKPORT_BRANCH}" "origin/${TARGET_BRANCH}"
 
           CHERRY_OK=true
@@ -69,10 +74,50 @@ jobs:
               gh pr comment "${PR_NUMBER}" --body "⚠️ Automatic backport to \`${TARGET_BRANCH}\` skipped: PR #${PR_NUMBER} has ${PR_COMMITS} commits (>100); please backport manually."
               exit 0
             fi
-            # Distinguish rebase-and-merge (PR_COMMITS commits ending at MERGE_SHA) from squash-and-merge (single commit).
-            PR_SUBJECTS="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" --jq '.[].commit.message | split("\n")[0]')"
-            HIST_SUBJECTS="$(git log --reverse --format='%s' "${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}" 2>/dev/null || true)"
-            if [ -n "${HIST_SUBJECTS}" ] && [ "${PR_SUBJECTS}" = "${HIST_SUBJECTS}" ]; then
+            # Reliably distinguish rebase-and-merge from squash-and-merge by matching
+            # (author_email, author_timestamp, full_commit_message) for all PR_COMMITS commits ending at MERGE_SHA.
+            PR_JSON="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100")"
+            IS_REBASE="$(PR_JSON="${PR_JSON}" python3 - "${MERGE_SHA}" "${PR_COMMITS}" <<'PYEOF'
+          import datetime, json, os, subprocess, sys
+
+          merge_sha = sys.argv[1]
+          pr_commits = int(sys.argv[2])
+          pr_data = json.loads(os.environ["PR_JSON"])
+          if len(pr_data) != pr_commits:
+              print("false")
+              sys.exit(0)
+
+          pr_sigs = []
+          for item in pr_data:
+              c = item["commit"]
+              email = (c["author"]["email"] or "").strip().lower()
+              ts = int(datetime.datetime.fromisoformat(c["author"]["date"].replace("Z", "+00:00")).timestamp())
+              msg = (c["message"] or "").strip()
+              pr_sigs.append((email, ts, msg))
+
+          proc = subprocess.run(
+              ["git", "log", "--reverse", "--format=%ae%x1f%at%x1f%B%x1e", f"{merge_sha}~{pr_commits}..{merge_sha}"],
+              capture_output=True,
+              text=True,
+          )
+          if proc.returncode != 0:
+              print("false")
+              sys.exit(0)
+
+          hist_sigs = []
+          for rec in proc.stdout.split("\x1e"):
+              rec = rec.strip()
+              if not rec:
+                  continue
+              parts = rec.split("\x1f", 2)
+              if len(parts) != 3:
+                  continue
+              hist_sigs.append((parts[0].strip().lower(), int(parts[1].strip()), parts[2].strip()))
+
+          print("true" if hist_sigs == pr_sigs else "false")
+          PYEOF
+          )"
+            if [ "${IS_REBASE}" = "true" ]; then
               CHERRY_CMD="git cherry-pick -x ${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}"
               if ! git cherry-pick -x "${MERGE_SHA}~${PR_COMMITS}..${MERGE_SHA}"; then
                 CHERRY_OK=false
@@ -104,7 +149,9 @@ jobs:
           git fetch origin ${TARGET_BRANCH} 20.0
           git checkout -b ${BACKPORT_BRANCH} origin/${TARGET_BRANCH}
           ${CHERRY_CMD}
-          # resolve conflicts, then:
+          # resolve conflicts, then stage and complete the cherry-pick:
+          git add <resolved-files>
+          git cherry-pick --continue
           git push -u origin ${BACKPORT_BRANCH}
           gh pr create --base ${TARGET_BRANCH} --head ${BACKPORT_BRANCH} --title "backport(${TARGET_BRANCH}): ${PR_TITLE}"
           \`\`\`
@@ -114,7 +161,7 @@ jobs:
             exit 0
           fi
 
-          git push -u origin "${BACKPORT_BRANCH}"
+          git push "--force-with-lease=refs/heads/${BACKPORT_BRANCH}:${EXPECTED_BACKPORT_SHA}" -u origin "${BACKPORT_BRANCH}"
 
           PR_URL="$(gh pr create \
             --base "${TARGET_BRANCH}" \
