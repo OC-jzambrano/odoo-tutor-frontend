@@ -447,7 +447,7 @@ class AiChatController(http.Controller):
             body = response.json() if response.content else {}
         except ValueError:
             body = {}
-        if response.status_code >= 400:
+        if not (200 <= response.status_code < 300):
             detail = body.get("detail") if isinstance(body, dict) else None
             return {
                 "error": detail or f"Recording service returned status {response.status_code}",
@@ -840,9 +840,6 @@ class AiChatController(http.Controller):
         """Resolve authenticated backend URL and server-trusted headers for onboarding."""
         params = request.env["ir.config_parameter"].sudo()
         activation_status = params.get_param("odoo_tutor.activation_status", "inactive") or "inactive"
-        if activation_status == "revoked":
-            return {"error": "Tutor service installation was revoked", "status": 403}, None
-
         raw_installation_id = params.get_param("odoo_tutor.installation_id", "") or ""
         credential = params.get_param("odoo_tutor.installation_credential", "") or ""
         odoo_version = current_odoo_major_version()
@@ -866,6 +863,9 @@ class AiChatController(http.Controller):
             params.set_param("odoo_tutor.activation_status", "inactive")
             params.set_param("odoo_tutor.installation_api_base", "")
             credential = ""
+            activation_status = "inactive"
+        if activation_status == "revoked":
+            return {"error": "Tutor service installation was revoked", "status": 403}, None
 
         if not credential:
             request.env.cr.execute(
@@ -1042,7 +1042,7 @@ class AiChatController(http.Controller):
                     "auto_open": False,
                     "unsupported": True,
                 }
-            if response.status_code >= 400:
+            if not (200 <= response.status_code < 300):
                 if force_dev:
                     return {
                         "ok": True,

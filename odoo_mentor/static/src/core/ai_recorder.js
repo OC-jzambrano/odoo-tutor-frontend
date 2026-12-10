@@ -722,9 +722,10 @@ export const aiRecorderService = {
                 ? Math.max(0, Math.min(recordedSteps.length, rawIdx))
                 : recordedSteps.length;
 
+            const autoStopFlag = autoStop !== false;
             insertTarget = {
                 index: targetIdx,
-                autoStop: autoStop !== false,
+                autoStop: autoStopFlag,
             };
             status = "recording";
             lastSeen.clear();
@@ -745,7 +746,7 @@ export const aiRecorderService = {
             return {
                 sessionId,
                 insertIndex: targetIdx,
-                autoStop: insertTarget.autoStop,
+                autoStop: autoStopFlag,
             };
         }
 
@@ -802,7 +803,6 @@ export const aiRecorderService = {
                 status: "recording_finished",
             };
             pushLog({ ...payload, event_type: "SESSION", target: "-" });
-            await sendWS("recording_finished", payload).catch(() => {});
 
             sessionId = null;
             exerciseId = null;
@@ -816,6 +816,7 @@ export const aiRecorderService = {
             recordedDryRun = null;
             lastSeen.clear();
             clearPersistedRecordingSession(getStorage(), getStorageKey());
+            await sendWS("recording_finished", payload).catch(() => {});
         }
 
         // Let the user interactively pick a DOM target element.

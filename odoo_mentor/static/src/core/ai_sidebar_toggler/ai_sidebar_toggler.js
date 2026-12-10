@@ -943,6 +943,10 @@ class AiFloatingButton extends Component {
             this.closePreview();
         };
 
+        onWillUnmount(() => {
+            this.onWillUnmount();
+        });
+
         onMounted(() => {
             this.aiWs?.ensureConnected?.().catch(() => {});
             this.aiWs?.subscribe?.(this._onPreviewMessage);

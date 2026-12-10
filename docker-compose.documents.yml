@@ -25,6 +25,8 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8069:8069"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       HOST: db
       USER: odoo

@@ -5574,17 +5574,22 @@ export class AiSidebar extends Component {
     async inspectExplorerExercise(item) {
         if (!item?.id) return;
         if (this.state.explorerSelectedId === item.id && this.state.explorerDetail) {
+            this._explorerDetailReqSeq = (this._explorerDetailReqSeq || 0) + 1;
             this.state.explorerSelectedId = null;
             this.state.explorerDetail = null;
             this.state.explorerConfirmDeleteId = null;
+            this.state.explorerDetailLoading = false;
             return;
         }
+        const reqSeq = (this._explorerDetailReqSeq || 0) + 1;
+        this._explorerDetailReqSeq = reqSeq;
         this.state.explorerSelectedId = item.id;
         this.state.explorerConfirmDeleteId = null;
         this.state.explorerDetailLoading = true;
         try {
             if (item.source === "exercise" && !this.state.explorerUsingFallback) {
                 const result = await rpc("/ai_chat/exercises/detail", { exercise_id: item.id });
+                if (reqSeq !== this._explorerDetailReqSeq) return;
                 if (result?.ok && result.data) {
                     const mergedRaw = {
                         scope: item.scope,
@@ -5602,17 +5607,22 @@ export class AiSidebar extends Component {
                     recording_id: item.recordingId,
                     author_id: item.authorId,
                 });
+                if (reqSeq !== this._explorerDetailReqSeq) return;
                 if (result?.ok && result.data) {
                     const norm = normalizeExerciseExplorerItem(result.data, { source: "draft" });
                     this.state.explorerDetail = norm || item;
                     return;
                 }
             }
+            if (reqSeq !== this._explorerDetailReqSeq) return;
             this.state.explorerDetail = item;
         } catch {
+            if (reqSeq !== this._explorerDetailReqSeq) return;
             this.state.explorerDetail = item;
         } finally {
-            this.state.explorerDetailLoading = false;
+            if (reqSeq === this._explorerDetailReqSeq) {
+                this.state.explorerDetailLoading = false;
+            }
         }
     }
 

@@ -45,7 +45,10 @@ def default_tutor_plans_url():
     raw = (os.getenv("ODOO_TUTOR_PLANS_URL") or "").strip()
     if not raw:
         return DEFAULT_TUTOR_PLANS_URL
-    parsed = urlsplit(raw)
+    try:
+        parsed = urlsplit(raw)
+    except ValueError:
+        return DEFAULT_TUTOR_PLANS_URL
     if parsed.scheme in ("https", "http") and parsed.netloc:
         return raw
     return DEFAULT_TUTOR_PLANS_URL
