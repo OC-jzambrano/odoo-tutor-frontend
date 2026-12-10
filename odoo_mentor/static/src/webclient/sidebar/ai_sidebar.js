@@ -4546,7 +4546,7 @@ export class AiSidebar extends Component {
             autoStop: !this.state.recorderInsertMulti,
         });
         this.state.recorderSessionId = res.sessionId;
-        this.state.recorderStatus = "recording";
+        this.state.recorderStatus = this.aiRecorder?.status || "recording";
         this.state.wsStatus = this.aiWs?.isOpen?.() ? "online" : "offline";
     }
 
@@ -5572,14 +5572,14 @@ export class AiSidebar extends Component {
     }
 
     async inspectExplorerExercise(item) {
-        if (!item?.id) return;
+        if (!item?.id) return { cancelled: true, detail: null };
         if (this.state.explorerSelectedId === item.id && this.state.explorerDetail) {
             this._explorerDetailReqSeq = (this._explorerDetailReqSeq || 0) + 1;
             this.state.explorerSelectedId = null;
             this.state.explorerDetail = null;
             this.state.explorerConfirmDeleteId = null;
             this.state.explorerDetailLoading = false;
-            return;
+            return { cancelled: false, detail: null };
         }
         const reqSeq = (this._explorerDetailReqSeq || 0) + 1;
         this._explorerDetailReqSeq = reqSeq;
@@ -5589,7 +5589,9 @@ export class AiSidebar extends Component {
         try {
             if (item.source === "exercise" && !this.state.explorerUsingFallback) {
                 const result = await rpc("/ai_chat/exercises/detail", { exercise_id: item.id });
-                if (reqSeq !== this._explorerDetailReqSeq) return;
+                if (reqSeq !== this._explorerDetailReqSeq) {
+                    return { cancelled: true, detail: null };
+                }
                 if (result?.ok && result.data) {
                     const mergedRaw = {
                         scope: item.scope,
@@ -5598,27 +5600,35 @@ export class AiSidebar extends Component {
                         can_delete: item.canDelete,
                         ...result.data,
                     };
-                    const norm = normalizeExerciseExplorerItem(mergedRaw, { source: "exercise" });
-                    this.state.explorerDetail = norm || item;
-                    return;
+                    const detail = normalizeExerciseExplorerItem(mergedRaw, { source: "exercise" }) || item;
+                    this.state.explorerDetail = detail;
+                    return { cancelled: false, detail };
                 }
             } else if (this.state.canReviewRecordings && item.recordingId) {
                 const result = await rpc("/ai_chat/recording_drafts/review_detail", {
                     recording_id: item.recordingId,
                     author_id: item.authorId,
                 });
-                if (reqSeq !== this._explorerDetailReqSeq) return;
+                if (reqSeq !== this._explorerDetailReqSeq) {
+                    return { cancelled: true, detail: null };
+                }
                 if (result?.ok && result.data) {
-                    const norm = normalizeExerciseExplorerItem(result.data, { source: "draft" });
-                    this.state.explorerDetail = norm || item;
-                    return;
+                    const detail = normalizeExerciseExplorerItem(result.data, { source: "draft" }) || item;
+                    this.state.explorerDetail = detail;
+                    return { cancelled: false, detail };
                 }
             }
-            if (reqSeq !== this._explorerDetailReqSeq) return;
+            if (reqSeq !== this._explorerDetailReqSeq) {
+                return { cancelled: true, detail: null };
+            }
             this.state.explorerDetail = item;
+            return { cancelled: false, detail: item };
         } catch {
-            if (reqSeq !== this._explorerDetailReqSeq) return;
+            if (reqSeq !== this._explorerDetailReqSeq) {
+                return { cancelled: true, detail: null };
+            }
             this.state.explorerDetail = item;
+            return { cancelled: false, detail: item };
         } finally {
             if (reqSeq === this._explorerDetailReqSeq) {
                 this.state.explorerDetailLoading = false;
@@ -5633,8 +5643,9 @@ export class AiSidebar extends Component {
 
         let fullItem = target;
         if (!Array.isArray(fullItem.steps) || !fullItem.steps.length) {
-            await this.inspectExplorerExercise(target);
-            fullItem = this.state.explorerDetail || target;
+            const inspected = await this.inspectExplorerExercise(target);
+            if (inspected?.cancelled || !inspected?.detail) return;
+            fullItem = inspected.detail;
         }
         if (fullItem.readOnly || !fullItem.canEdit) return;
 

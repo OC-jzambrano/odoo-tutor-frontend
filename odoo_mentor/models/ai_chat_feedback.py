@@ -28,9 +28,10 @@ class AiChatFeedback(models.Model):
     context_res_id = fields.Integer(index=True)
     context_json = fields.Json()
 
-    _sql_constraints = [
-        ("uniq_user_msg_vote", "unique(user_id, message_uid, vote)", "Duplicate vote for the same message."),
-    ]
+    _uniq_user_msg_vote = models.Constraint(
+        "unique(user_id, message_uid, vote)",
+        "Duplicate vote for the same message.",
+    )
 
     @api.model_create_multi
     def create(self, vals_list):
