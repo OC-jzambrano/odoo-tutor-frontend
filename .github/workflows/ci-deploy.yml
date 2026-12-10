@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   test:
-    name: Frontend Unit Tests & Python Check
+    name: Frontend Unit Tests, Lint & Python Checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,14 +35,78 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install dependencies
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Node dependencies
         run: npm ci
 
-      - name: Run frontend unit tests
+      - name: Run JavaScript lint (ESLint)
+        run: npm run lint:js
+
+      - name: Run frontend unit tests (Vitest)
         run: npm run test:frontend
 
-      - name: Validate Odoo addon Python syntax
-        run: python3 -m compileall -q odoo_mentor
+      - name: Install Python test & lint tools
+        run: pip install --no-cache-dir "pytest==8.3.5" "ruff==0.8.4"
+
+      - name: Validate Odoo addon Python syntax, manifest & XML
+        run: |
+          python3 -m compileall -q odoo_mentor
+          python3 -c "
+          import ast, xml.etree.ElementTree as ET
+          from pathlib import Path
+          root = Path('odoo_mentor')
+          manifest = ast.literal_eval((root / '__manifest__.py').read_text(encoding='utf-8'))
+          for rel in manifest.get('data', []):
+              p = root / rel
+              assert p.exists(), f'Missing manifest data file: {rel}'
+          for xml_path in sorted(root.rglob('*.xml')):
+              ET.parse(xml_path)
+          print('Manifest and XML validation passed.')
+          "
+
+      - name: Run Python lint (Ruff)
+        run: ruff check odoo_mentor tests
+
+      - name: Run Python addon security & contract tests (Pytest)
+        run: pytest -q tests/
+
+  security-audit:
+    name: JS Dependency Security Audit (npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Run npm audit
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npm audit --audit-level=high | tee npm-audit-report.txt
+
+      - name: Publish npm audit summary
+        if: always()
+        run: |
+          {
+            echo "## Frontend JS Dependency Audit (\`npm audit\`)"
+            echo ""
+            if [ -s npm-audit-report.txt ]; then
+              echo '```'
+              cat npm-audit-report.txt
+              echo '```'
+            else
+              echo "No high/critical vulnerabilities reported."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   package_odoo_apps:
     name: Build Odoo Apps Zip

@@ -1,4 +1,5 @@
 import uuid
+
 from odoo import api, fields, models
 
 from ..constants import default_chatbot_ws_base_url

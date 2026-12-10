@@ -3,25 +3,26 @@ import logging
 import os
 import time
 import uuid
-import requests
 from urllib.parse import quote, urlsplit, urlunsplit
+
+import requests
+
 from odoo import http
 from odoo.http import request
 
-_logger = logging.getLogger(__name__)
-
 from ..constants import (
-    DEFAULT_CHATBOT_WS_BASE_URL,
     default_chatbot_ws_base_url,
     default_tutor_plans_url,
 )
 from ..services.tutor_service_config import (
     backend_api_base_from_ws_url,
     canonical_https_origin,
-    parse_ticket_response,
     parse_activation_response,
+    parse_ticket_response,
 )
 from .ai.ai_bot import AiBot
+
+_logger = logging.getLogger(__name__)
 
 
 def _server_api_base_for_request(api_base):
@@ -247,7 +248,6 @@ class AiChatController(http.Controller):
 
             message = data.get("message")
             context = data.get("context", {})
-            history = data.get("history", [])
 
             # Validate required message text.
             if not message or not isinstance(message, str):
@@ -388,7 +388,7 @@ class AiChatController(http.Controller):
                     user_ids.add(parsed_id)
             for key in ("draft", "items", "exercises", "data"):
                 child = node.get(key)
-                if isinstance(child, (dict, list)):
+                if isinstance(child, dict | list):
                     _collect(child)
 
         _collect(payload)

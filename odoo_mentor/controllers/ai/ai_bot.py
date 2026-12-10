@@ -1,5 +1,6 @@
 import json
 import logging
+
 from odoo.http import request
 
 from ...constants import DEFAULT_CHATBOT_WS_BASE_URL
