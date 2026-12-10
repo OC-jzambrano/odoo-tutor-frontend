@@ -3072,7 +3072,10 @@ export class AiSidebar extends Component {
                     creatorRewardEnabled: this._creatorRewardEnabled,
                 });
                 this.rpc("/ai_chat/exercises/progress", {}).then((progress) => {
-                    this._publishCreatorPromo({ completedCount: Number(progress?.completed_count) || 0 });
+                    const completedCount = Number(
+                        progress?.data?.completed_count ?? progress?.completed_count
+                    ) || 0;
+                    this._publishCreatorPromo({ completedCount });
                 }).catch(() => {});
                 this._welcomeExercises = status.availableExercises;
                 this.state.onboardingChecked = true;

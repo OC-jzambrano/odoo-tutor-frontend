@@ -909,7 +909,7 @@ class AiChatController(http.Controller):
             "Authorization": "Bearer " + credential,
             "X-Odoo-Database": request.env.cr.dbname,
             "X-Odoo-User-Id": str(request.env.user.id),
-            "X-Odoo-User-Login": str(request.env.user.login or ""),
+            "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-Origin": origin,
             "X-Odoo-Version": odoo_version,
         }

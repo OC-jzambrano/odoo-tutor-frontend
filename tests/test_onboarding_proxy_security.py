@@ -16,7 +16,7 @@ def test_onboarding_proxy_derives_server_identity_and_blocks_redirects():
     assert '"Authorization": "Bearer " + credential' in section
     assert '"X-Odoo-Database": request.env.cr.dbname' in section
     assert '"X-Odoo-User-Id": str(request.env.user.id)' in section
-    assert '"X-Odoo-User-Login": str(request.env.user.login or "")' in section
+    assert '"X-Odoo-User-Login": self._safe_header_value(request.env.user.login)' in section
     assert '"X-Odoo-Origin": origin' in section
     assert '"X-Odoo-Visitor-Id": safe_visitor_id' in section
     assert "def _sanitize_visitor_id" in section
