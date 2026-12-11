@@ -264,8 +264,11 @@ export const aiWsService = {
     st.recentEventFingerprints ||= new Map();
 
     let installedModulesPromise = null;
-    async function getInstalledModules() {
-      if (!installedModulesPromise) {
+    function invalidateInstalledModulesCache() {
+      installedModulesPromise = null;
+    }
+    async function getInstalledModules({ force = false } = {}) {
+      if (force || !installedModulesPromise) {
         installedModulesPromise = env.services.orm
           .searchRead("ir.module.module", [["state", "=", "installed"]], ["name"])
           .then((modules) =>
@@ -590,6 +593,10 @@ export const aiWsService = {
               } catch {}
             }
 
+            // Always refresh installed_modules on (re)connect so post-install reloads
+            // overwrite any cached list in the backend Redis session.
+            invalidateInstalledModulesCache();
+
             // Flush only the latest pending context update.
             if (st.pendingContextModel) {
               const m = st.pendingContextModel;
@@ -601,6 +608,12 @@ export const aiWsService = {
               } else {
                 sendLiveContext({ context_model: m, force: true }).catch(() => {});
               }
+            } else {
+              sendEvent({
+                type: "ui_event",
+                event_name: "context_update",
+                event_data: { type: "context_update", context: {} },
+              }).catch(() => {});
             }
           }
 
@@ -889,6 +902,13 @@ export const aiWsService = {
         return false;
       }
 
+      if (
+        context_model === "ir.module.module" ||
+        st.lastSentContextModel === "ir.module.module"
+      ) {
+        invalidateInstalledModulesCache();
+      }
+
       const payload = {
         type: "live_context",
         session_id: sid,
@@ -1059,6 +1079,7 @@ export const aiWsService = {
       },
       getLastHistory: () => st.lastHistory,
       getLastConnectionInfo: () => st.lastConnectionInfo,
+      refreshInstalledModules: () => getInstalledModules({ force: true }),
       clearPersistedSession,
     };
 
