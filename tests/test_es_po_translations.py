@@ -1,7 +1,7 @@
 """Regression guards for odoo_mentor/i18n/es.po completeness and placeholder integrity."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "odoo_mentor"
 PO_PATH = ROOT / "i18n" / "es.po"
