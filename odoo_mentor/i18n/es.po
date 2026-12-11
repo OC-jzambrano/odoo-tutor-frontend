@@ -962,3 +962,1144 @@ msgstr "¡Grabación guardada! Lo verificaremos y te enviaremos tus %s días gra
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Recording saved! We will verify your exercise and send your 15 extra free days to your email."
 msgstr "¡Grabación guardada! Verificaremos tu ejercicio y te enviaremos tus 15 días gratis extra al correo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "+34 600 000 000"
+msgstr "+34 600 000 000"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "AI flagged %s possible extra step(s) for your review."
+msgstr "La IA marcó %s posible(s) paso(s) adicional(es) para tu revisión."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "AI review · Possible extra step"
+msgstr "Revisión IA · Posible paso adicional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Acme Corp"
+msgstr "Acme Corp"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Add step"
+msgstr "Añadir paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Alex Rivera"
+msgstr "Alex Rivera"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "All"
+msgstr "Todos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "All apps"
+msgstr "Todas las apps"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "All statuses"
+msgstr "Todos los estados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "All steps removed. Dry-Run stopped."
+msgstr "Se eliminaron todos los pasos. Prueba detenida."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "App required · Refresh after installing"
+msgstr "App requerida · Actualiza tras instalar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Approve"
+msgstr "Aprobar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Approved, but publishing failed."
+msgstr "Aprobado, pero falló la publicación."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Approved, but search indexing failed."
+msgstr "Aprobado, pero falló la indexación de búsqueda."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Ask an administrator to install this app from Odoo Apps."
+msgstr "Pide a un administrador que instale esta app desde Aplicaciones de Odoo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Back"
+msgstr "Volver"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Back to chat"
+msgstr "Volver al chat"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Batch step actions"
+msgstr "Acciones por lote de pasos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Bubble"
+msgstr "Burbuja"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Bubble mode"
+msgstr "Modo burbuja"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "By %s"
+msgstr "Por %s"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Cancel insert"
+msgstr "Cancelar inserción"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Capture finished. AI polish unavailable — kept instant step labels."
+msgstr "Captura finalizada. Pulido con IA no disponible: se conservaron las etiquetas instantáneas."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Clear selection"
+msgstr "Limpiar selección"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Click Edit to inspect and modify steps in the Recorder."
+msgstr "Haz clic en Editar para revisar y modificar los pasos en el Grabador."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Complete title, app, and steps first."
+msgstr "Completa primero el título, la app y los pasos."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Confirm"
+msgstr "Confirmar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Continue"
+msgstr "Continuar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Continue (skip Save)"
+msgstr "Continuar (omitir Guardar)"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Copied!"
+msgstr "¡Copiado!"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Copy failed"
+msgstr "Error al copiar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not delete exercise."
+msgstr "No se pudo eliminar el ejercicio."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not load draft details."
+msgstr "No se pudieron cargar los detalles del borrador."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not load exercises."
+msgstr "No se pudieron cargar los ejercicios."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not load review queue."
+msgstr "No se pudo cargar la cola de revisión."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not polish step instructions."
+msgstr "No se pudieron pulir las instrucciones de los pasos."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not retry exercise publishing."
+msgstr "No se pudo reintentar la publicación del ejercicio."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not save recording draft."
+msgstr "No se pudo guardar el borrador de grabación."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not send your feedback."
+msgstr "No se pudo enviar tu feedback."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not send your reply."
+msgstr "No se pudo enviar tu respuesta."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not skip to the next step."
+msgstr "No se pudo saltar al siguiente paso."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Could not submit review decision."
+msgstr "No se pudo enviar la decisión de revisión."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Created by %s"
+msgstr "Creado por %s"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Current Dry-Run step"
+msgstr "Paso actual de la prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Delete"
+msgstr "Eliminar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Delete requires the backend /exercises endpoint or reviewer permission."
+msgstr "Eliminar requiere el endpoint /exercises del backend o permisos de revisor."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Delete step"
+msgstr "Eliminar paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Delete this exercise permanently?"
+msgstr "¿Eliminar este ejercicio de forma permanente?"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Delete this step and continue Dry-Run"
+msgstr "Eliminar este paso y continuar la prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Deleted 1 step"
+msgstr "1 paso eliminado"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Discard"
+msgstr "Descartar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Dismiss"
+msgstr "Descartar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Dismiss undo"
+msgstr "Ocultar deshacer"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Draft"
+msgstr "Borrador"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Drag to reorder step"
+msgstr "Arrastra para reordenar el paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Dry-Run"
+msgstr "Prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Dry-Run actions"
+msgstr "Acciones de prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Dry-Run active"
+msgstr "Prueba activa"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Dry-Run completed! All steps verified."
+msgstr "¡Prueba completada! Todos los pasos verificados."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Dry-Run paused"
+msgstr "Prueba en pausa"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Dry-Run reached the end of the exercise."
+msgstr "La prueba llegó al final del ejercicio."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Dry-Run restarted from step 1."
+msgstr "Prueba reiniciada desde el paso 1."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Edit"
+msgstr "Editar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Edit this step in the recorder"
+msgstr "Editar este paso en el grabador"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Enter an exercise title and select an app/module before starting capture."
+msgstr "Ingresa un título de ejercicio y selecciona una app/módulo antes de iniciar la captura."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise approved for same-tenant learners."
+msgstr "Ejercicio aprobado para usuarios de tu organización."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise approved, but publishing failed. Click Retry Publish to try again."
+msgstr "Ejercicio aprobado, pero falló la publicación. Haz clic en Reintentar publicación."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise approved, but search indexing failed. Click Retry Publish to index it for learners."
+msgstr "Ejercicio aprobado, pero falló la indexación. Haz clic en Reintentar publicación para indexarlo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Exercise completed"
+msgstr "Ejercicio completado"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.js:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise completed! Great job."
+msgstr "¡Ejercicio completado! Excelente trabajo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise deleted."
+msgstr "Ejercicio eliminado."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise published and indexed for same-tenant learners."
+msgstr "Ejercicio publicado e indexado para usuarios de tu organización."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Exercise rejected."
+msgstr "Ejercicio rechazado."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Exercise source"
+msgstr "Origen del ejercicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Exercise title"
+msgstr "Título del ejercicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Exercises"
+msgstr "Ejercicios"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Explore the tools available in this version"
+msgstr "Explora las herramientas disponibles en esta versión"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Feedback sent. Thank you for helping improve the tutor!"
+msgstr "Feedback enviado. ¡Gracias por ayudar a mejorar el tutor!"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Finish capture"
+msgstr "Finalizar captura"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "General catalog"
+msgstr "Catálogo general"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Generated steps"
+msgstr "Pasos generados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Get step-by-step help for this screen"
+msgstr "Obtén ayuda paso a paso para esta pantalla"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Go back to previous step"
+msgstr "Volver al paso anterior"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Go to Step"
+msgstr "Ir al paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Hide recording banner"
+msgstr "Ocultar aviso de grabación"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Hide steps"
+msgstr "Ocultar pasos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Insert a step before Step 1"
+msgstr "Insertar un paso antes del Paso 1"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Insert as Step"
+msgstr "Insertar como Paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Insert at start"
+msgstr "Insertar al inicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Insert step after"
+msgstr "Insertar paso después"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Insert step here"
+msgstr "Insertar paso aquí"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Inserted step #%s."
+msgstr "Paso #%s insertado."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Inserted step #%s. Perform the next action or pause."
+msgstr "Paso #%s insertado. Realiza la siguiente acción o pausa."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Instructions polished with AI"
+msgstr "Instrucciones pulidas con IA"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Keep"
+msgstr "Conservar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Keep inserting multiple steps"
+msgstr "Seguir insertando varios pasos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Loaded exercise into Recorder. Edit steps and save to update it."
+msgstr "Ejercicio cargado en el Grabador. Edita los pasos y guarda para actualizarlo."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Loaded recording into Recorder. Edit steps and click Save for later review to update it."
+msgstr "Grabación cargada en el Grabador. Edita los pasos y haz clic en Guardar para revisión."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Loading steps..."
+msgstr "Cargando pasos..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Loading..."
+msgstr "Cargando..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Locate"
+msgstr "Ubicar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Locate element on screen"
+msgstr "Ubicar elemento en pantalla"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Locate element on this screen"
+msgstr "Ubicar elemento en esta pantalla"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Make required"
+msgstr "Hacer obligatorio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Mark as optional?"
+msgstr "¿Marcar como opcional?"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Mark optional"
+msgstr "Marcar opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Mark step as optional"
+msgstr "Marcar paso como opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Marked %s step(s) as optional."
+msgstr "%s paso(s) marcado(s) como opcional(es)."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Marked %s step(s) as required."
+msgstr "%s paso(s) marcado(s) como obligatorio(s)."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Marked step as optional."
+msgstr "Paso marcado como opcional."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Marked steps %s–%s as an optional block."
+msgstr "Pasos %s–%s marcados como bloque opcional."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Missing Odoo app"
+msgstr "Falta una app de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "My exercises"
+msgstr "Mis ejercicios"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Navigate to the previous step screen"
+msgstr "Ir a la pantalla del paso anterior"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Nice work completing an exercise! Record 1 workflow for your team and unlock"
+msgstr "¡Buen trabajo completando un ejercicio! Graba 1 flujo para tu equipo y desbloquea"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "No"
+msgstr "No"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "No matching exercises found."
+msgstr "No se encontraron ejercicios que coincidan."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "No pending recordings in this tenant."
+msgstr "No hay grabaciones pendientes en esta organización."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "No steps available for this exercise."
+msgstr "No hay pasos disponibles para este ejercicio."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "No target element information is available for this step."
+msgstr "No hay información del elemento objetivo para este paso."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "No, not now"
+msgstr "No, ahora no"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "ODOO TUTOR"
+msgstr "ODOO TUTOR"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Odoo app / module"
+msgstr "App / módulo de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Open Apps"
+msgstr "Abrir Aplicaciones"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.js:1
+msgid "Open Settings"
+msgstr "Abrir Ajustes"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Opened %s — open its parent menu to view \"%s\"."
+msgstr "Se abrió %s — abre su menú principal para ver \"%s\"."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Opened %s — open the dialog/modal to view this element."
+msgstr "Se abrió %s — abre el cuadro de diálogo para ver este elemento."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Opening the required app..."
+msgstr "Abriendo la app requerida..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Optional"
+msgstr "Opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Optional block"
+msgstr "Bloque opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Pause and edit this step in the sidebar"
+msgstr "Pausar y editar este paso en la barra lateral"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Paused"
+msgstr "En pausa"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Pending"
+msgstr "Pendiente"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Pending Drafts"
+msgstr "Borradores pendientes"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Pending review"
+msgstr "Pendiente de revisión"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Perform action"
+msgstr "Realizar acción"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Perform the steps in Odoo. Click the owl when ready to pause or finish."
+msgstr "Realiza los pasos en Odoo. Haz clic en el búho cuando quieras pausar o finalizar."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Polish step instructions and flag possible extra steps with AI"
+msgstr "Pulir instrucciones y marcar posibles pasos extra con IA"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Polish with AI"
+msgstr "Pulir con IA"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Polished %s step instruction(s) with AI."
+msgstr "Se pulieron %s instrucción(es) con IA."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Polished %s step(s) and flagged %s possible extra step(s) for review."
+msgstr "Se pulieron %s paso(s) y se marcaron %s posible(s) paso(s) extra para revisión."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Polishing step instructions with AI..."
+msgstr "Puliendo instrucciones de los pasos con IA..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Polishing..."
+msgstr "Puliendo..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Possible extra step"
+msgstr "Posible paso adicional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Possible extra steps flagged for your review"
+msgstr "Posibles pasos adicionales marcados para tu revisión"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Publish retry failed."
+msgstr "Falló el reintento de publicación."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Published"
+msgstr "Publicado"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Quick replies"
+msgstr "Respuestas rápidas"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Read-only"
+msgstr "Solo lectura"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Record an exercise"
+msgstr "Grabar un ejercicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Record at least one step before polishing."
+msgstr "Graba al menos un paso antes de pulir."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Record at least one step before testing."
+msgstr "Graba al menos un paso antes de probar."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Recording exercise"
+msgstr "Grabando ejercicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.js:1
+msgid "Recording exercise - click to open recorder"
+msgstr "Grabando ejercicio — haz clic para abrir el grabador"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.js:1
+msgid "Recording exercise - open Odoo Tutor recorder"
+msgstr "Grabando ejercicio — abrir el grabador de Odoo Tutor"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.js:1
+msgid "Recording paused - click to open recorder"
+msgstr "Grabación en pausa — haz clic para abrir el grabador"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.js:1
+msgid "Recording paused - open Odoo Tutor recorder"
+msgstr "Grabación en pausa — abrir el grabador de Odoo Tutor"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Refresh"
+msgstr "Actualizar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Reject"
+msgstr "Rechazar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Rejected"
+msgstr "Rechazado"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Remove"
+msgstr "Quitar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Remove pair"
+msgstr "Quitar par"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Remove step"
+msgstr "Quitar paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Required App"
+msgstr "App requerida"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Restart"
+msgstr "Reiniciar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Restart Dry-Run from step 1"
+msgstr "Reiniciar prueba desde el paso 1"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Restored %s deleted steps."
+msgstr "Se restauraron %s pasos eliminados."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Restored deleted step."
+msgstr "Se restauró el paso eliminado."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Resume"
+msgstr "Reanudar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Resume test"
+msgstr "Reanudar prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Retry Publish"
+msgstr "Reintentar publicación"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Retry completed, but search indexing still failed."
+msgstr "Reintento completado, pero la indexación de búsqueda sigue fallando."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Return to floating Dry-Run bubble"
+msgstr "Volver a la burbuja flotante de prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Review"
+msgstr "Revisar"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Review comment (optional)..."
+msgstr "Comentario de revisión (opcional)..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Save for later review"
+msgstr "Guardar para revisión posterior"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Saved draft, but the backend does not persist 'Optional' step flags yet."
+msgstr "Borrador guardado, pero el backend aún no persiste la marca 'Opcional' de los pasos."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Search by title, module, or step..."
+msgstr "Buscar por título, módulo o paso..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Select Odoo version"
+msgstr "Seleccionar versión de Odoo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Select app / module..."
+msgstr "Seleccionar app / módulo..."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Select step"
+msgstr "Seleccionar paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Select step for batch actions (Shift+click for range)"
+msgstr "Seleccionar paso para acciones por lote (Shift+clic para rango)"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Skip"
+msgstr "Omitir"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Skip optional step"
+msgstr "Omitir paso opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Skip to next step"
+msgstr "Saltar al siguiente paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Skipped %s optional step(s)."
+msgstr "Se omitieron %s paso(s) opcional(es)."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Skipped Step"
+msgstr "Paso omitido"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Start capture and interact with Odoo to generate editable steps."
+msgstr "Inicia la captura e interactúa con Odoo para generar pasos editables."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Start recording"
+msgstr "Iniciar grabación"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Start this exercise"
+msgstr "Iniciar este ejercicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Step instructions are already clear."
+msgstr "Las instrucciones de los pasos ya están claras."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Step is optional (click to make required)"
+msgstr "El paso es opcional (clic para hacerlo obligatorio)"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Step removed — Dry-Run completed! All remaining steps verified."
+msgstr "Paso eliminado — ¡Prueba completada! Todos los pasos restantes verificados."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Step removed. Continuing Dry-Run."
+msgstr "Paso eliminado. Continuando la prueba."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Step-by-step walkthrough with live spotlights"
+msgstr "Recorrido paso a paso con focos en vivo"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Stop"
+msgstr "Detener"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Stop Dry-Run"
+msgstr "Detener prueba"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Stop capture and polish instructions with AI"
+msgstr "Detener captura y pulir instrucciones con IA"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "Subscription actions"
+msgstr "Acciones de suscripción"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Suggested optional"
+msgstr "Sugerido como opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Suggestions"
+msgstr "Sugerencias"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Test exercise"
+msgstr "Probar ejercicio"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "This element belongs to %s and is not currently visible on screen."
+msgstr "Este elemento pertenece a %s y no está visible actualmente en pantalla."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Toggle optional"
+msgstr "Alternar opcional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/feature_quest.js:1
+msgid "Understand this page and its purpose"
+msgstr "Entender esta pantalla y su propósito"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Undo"
+msgstr "Deshacer"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Upgrade"
+msgstr "Mejorar plan"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "User #%s"
+msgstr "Usuario #%s"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "View"
+msgstr "Ver"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Welcome to Odoo Tutor! Click here anytime for guided exercises or help."
+msgstr "¡Bienvenido a Odoo Tutor! Haz clic aquí cuando necesites ejercicios guiados o ayuda."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Welcome to Odoo Tutor! Starting \"%s\"."
+msgstr "¡Bienvenido a Odoo Tutor! Iniciando \"%s\"."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Welcome, %s! Click here anytime for guided exercises or help."
+msgstr "¡Bienvenido, %s! Haz clic aquí cuando necesites ejercicios guiados o ayuda."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:1
+msgid "Welcome, %s! Starting \"%s\"."
+msgstr "¡Bienvenido, %s! Iniciando \"%s\"."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "Which Odoo version are you currently using?"
+msgstr "¿Qué versión de Odoo estás usando actualmente?"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "You are recording an exercise. Perform the steps in Odoo, then click the owl to pause or finish."
+msgstr "Estás grabando un ejercicio. Realiza los pasos en Odoo y luego haz clic en el búho para pausar o finalizar."
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "e.g. Create a sales quotation"
+msgstr "ej. Crear un presupuesto de venta"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "possible extra step"
+msgstr "posible paso adicional"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "possible extra steps"
+msgstr "posibles pasos adicionales"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "selected"
+msgstr "seleccionados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+msgid "step"
+msgstr "paso"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:1
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "steps"
+msgstr "pasos"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "steps deleted"
+msgstr "pasos eliminados"
+
+#. module: odoo_mentor
+#: odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:1
+msgid "you@company.com"
+msgstr "tu@empresa.com"
