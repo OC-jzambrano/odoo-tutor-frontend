@@ -7,6 +7,76 @@ function clean(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
+function foldText(value) {
+  return clean(value)
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+const UI_LABEL_EQUIVALENCE_GROUPS = [
+  ["new", "nuevo", "nueva"],
+  ["create", "crear"],
+  ["save", "guardar", "guardar manualmente"],
+  ["discard", "descartar"],
+  ["confirm", "confirmar"],
+  ["validate", "validar"],
+  ["cancel", "cancelar"],
+  ["send by email", "enviar por correo electronico", "enviar por correo"],
+  ["create invoice", "crear factura"],
+  ["register payment", "registrar pago"],
+  ["confirm order", "confirmar pedido"],
+  ["receive products", "recibir productos"],
+  ["deliver", "entregar", "delivery", "entrega"],
+  ["add a line", "agregar una linea", "anadir una linea"],
+  ["add a section", "agregar una seccion", "anadir una seccion"],
+  ["add a note", "agregar una nota", "anadir una nota"],
+  ["add a product", "agregar un producto", "anadir un producto"],
+  ["order lines", "lineas del pedido"],
+  ["other info", "otra informacion"],
+  ["optional products", "productos opcionales"],
+  ["invoice lines", "lineas de factura"],
+  ["journal items", "apuntes contables"],
+  ["general information", "informacion general"],
+  ["inventory", "inventario"],
+  ["sales", "ventas"],
+  ["purchase", "compras"],
+  ["accounting", "contabilidad"],
+  ["invoicing", "facturacion"],
+  ["settings", "ajustes", "configuracion"],
+  ["configuration", "configuracion"],
+  ["products", "productos"],
+  ["customers", "clientes"],
+  ["vendors", "proveedores"],
+  ["quotations", "presupuestos", "cotizaciones"],
+  ["orders", "pedidos", "ordenes"],
+  ["invoices", "facturas"],
+  ["receipts", "recepciones"],
+  ["deliveries", "entregas"],
+  ["post", "publicar", "confirmar"],
+  ["print", "imprimir"],
+  ["action", "accion"],
+  ["edit", "editar"],
+  ["delete", "eliminar", "suprimir"],
+  ["duplicate", "duplicar"],
+  ["apply", "aplicar"],
+  ["close", "cerrar"],
+];
+
+function getLabelEquivalents(label) {
+  const folded = foldText(label);
+  if (!folded) return [];
+  const matches = new Set([folded]);
+  for (const group of UI_LABEL_EQUIVALENCE_GROUPS) {
+    if (group.includes(folded)) {
+      for (const item of group) {
+        matches.add(item);
+      }
+    }
+  }
+  return Array.from(matches);
+}
+
 function escapeAttr(value) {
   return String(value ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 }
@@ -86,8 +156,8 @@ function findFirstVisible(root, selectors) {
 }
 
 function findByLabel(root, selector, label) {
-  const needle = clean(label).toLowerCase();
-  if (!needle) return null;
+  const equivalents = getLabelEquivalents(label);
+  if (!equivalents.length) return null;
   let matches = [];
   try {
     matches = Array.from(root.querySelectorAll(selector));
@@ -95,9 +165,13 @@ function findByLabel(root, selector, label) {
     matches = [];
   }
   const visible = matches.filter(isVisibleElement);
+  const elText = (el) => foldText(el.textContent || el.getAttribute?.("title"));
   return (
-    visible.find((el) => clean(el.textContent || el.getAttribute?.("title")).toLowerCase() === needle) ||
-    visible.find((el) => clean(el.textContent || el.getAttribute?.("title")).toLowerCase().includes(needle)) ||
+    visible.find((el) => equivalents.includes(elText(el))) ||
+    visible.find((el) => {
+      const txt = elText(el);
+      return txt && equivalents.some((needle) => txt.includes(needle));
+    }) ||
     null
   );
 }
@@ -143,15 +217,18 @@ export function resolveTargetElement(target, root = typeof document !== "undefin
 
   if (target.kind === "button") {
     const btnName = target.name || target.field;
-    const lowered = clean(btnName).toLowerCase();
-    if (lowered === "form.save" || lowered === "save") {
+    const lowered = foldText(btnName);
+    if (lowered === "form.save" || lowered === "save" || lowered === "guardar") {
       const saveBtn = findFirstVisible(root, ["button.o_form_button_save", 'button[name="execute"]']);
       if (saveBtn) return saveBtn;
     } else if (
       lowered === "list.create" ||
       lowered === "form.create" ||
       lowered === "create" ||
-      lowered === "new"
+      lowered === "new" ||
+      lowered === "nuevo" ||
+      lowered === "nueva" ||
+      lowered === "crear"
     ) {
       const createBtn = findFirstVisible(root, [
         "button.o_list_button_add",
@@ -159,7 +236,7 @@ export function resolveTargetElement(target, root = typeof document !== "undefin
         "button.o_form_button_create",
       ]);
       if (createBtn) return createBtn;
-    } else if (lowered === "form.discard" || lowered === "discard") {
+    } else if (lowered === "form.discard" || lowered === "discard" || lowered === "descartar") {
       const discardBtn = findFirstVisible(root, ["button.o_form_button_cancel"]);
       if (discardBtn) return discardBtn;
     } else if (btnName) {
