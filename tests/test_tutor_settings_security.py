@@ -27,7 +27,8 @@ def test_browser_configuration_and_ticket_responses_do_not_return_install_creden
     assert "installation_credential" not in config_route
     assert 'return {"ticket": ticket, "expires_at": expires_at}' in ticket_route
     assert 'return {"installation_credential"' not in ticket_route
-    assert 'headers={"Authorization": "Bearer " + credential}' in ticket_route
+    assert '"Authorization": "Bearer " + credential' in ticket_route
+    assert '"X-Odoo-Lang": user_lang' in ticket_route
 
 
 def test_shared_service_key_is_not_used_by_server_endpoints():

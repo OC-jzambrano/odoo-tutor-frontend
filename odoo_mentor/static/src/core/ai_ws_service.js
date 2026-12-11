@@ -23,6 +23,7 @@ import {
   shouldRetryWithoutStoredSession,
 } from "./ws_ticket_protocol";
 import { TRIAL_QUOTA_EXHAUSTED_MESSAGE } from "./settings_navigation";
+import { detectOdooUserLang, normalizeTutorLang } from "./user_lang";
 
 const WS_CONNECTING = 0;
 const WS_OPEN = 1;
@@ -249,6 +250,8 @@ async function getWsConfig() {
     enableSkipStep: config?.enable_skip_step === true,
     hintBadgeAutoHideMs: resolveHintBadgeAutoHideMs(config?.hint_badge_auto_hide_ms),
     plansUrl: resolveTutorPlansUrl(config?.plans_url),
+    userLang: normalizeTutorLang(config?.user_lang || config?.odoo_lang),
+    odooLang: String(config?.odoo_lang || "").trim() || null,
   };
 }
 
@@ -259,8 +262,11 @@ export const aiWsService = {
       return window.__AI_TUTOR_WS_API_SINGLETON;
     }
 
-    const { wsBaseUrl: baseUrl, enableSkipStep, hintBadgeAutoHideMs, plansUrl } = await getWsConfig();
+    const wsConfig = await getWsConfig();
+    const { wsBaseUrl: baseUrl, enableSkipStep, hintBadgeAutoHideMs, plansUrl } = wsConfig;
+    const resolvedUserLang = detectOdooUserLang({ wsConfig });
     const st = getState();
+    st.userLang = resolvedUserLang;
     st.recentEventFingerprints ||= new Map();
 
     let installedModulesPromise = null;
@@ -718,11 +724,17 @@ export const aiWsService = {
     async function chat({ message, context = {}, timeoutMs = 30000, payloadExtra = {} }) {
       await connect();
       const installed_modules = await getInstalledModules();
+      const lang = st.userLang || detectOdooUserLang({ wsConfig });
       const payload = {
         ...payloadExtra,
         type: "chat",
         message,
-        context: { ...context, installed_modules },
+        ...(lang ? { lang } : {}),
+        context: {
+          ...context,
+          installed_modules,
+          ...(lang ? { lang } : {}),
+        },
       };
 
       return new Promise((resolve, reject) => {
@@ -904,15 +916,20 @@ export const aiWsService = {
         invalidateInstalledModules();
       }
 
+      const lang = st.userLang || detectOdooUserLang({ wsConfig });
       const payload = {
         type: "live_context",
         session_id: sid,
         context_model,
         route: contextRoute || null,
+        ...(lang ? { lang } : {}),
         ...(cleanViewType ? { view_type: cleanViewType } : {}),
         ...(cleanActionXmlId ? { action_xml_id: cleanActionXmlId } : {}),
         ...(cleanMenuXmlId ? { menu_xml_id: cleanMenuXmlId } : {}),
-        context: { installed_modules: await getInstalledModules() },
+        context: {
+          installed_modules: await getInstalledModules(),
+          ...(lang ? { lang } : {}),
+        },
         timestamp: new Date().toISOString(),
       };
 
@@ -1072,6 +1089,9 @@ export const aiWsService = {
       enableSkipStep,
       hintBadgeAutoHideMs,
       plansUrl,
+      get userLang() {
+        return st.userLang || detectOdooUserLang({ wsConfig });
+      },
       get wsSessionId() {
         return st.wsSessionId;
       },
