@@ -37,7 +37,7 @@
                     >
                         <div class="ai-owl-hint-hover-header">
                             <span class="ai-owl-hint-hover-icon" aria-hidden="true">
-                                <i class="oi" data-icon="lightbulb"/>
+                                <i class="fa fa-lightbulb-o" aria-hidden="true"/>
                             </span>
                             <t t-out="this.translate('New hint')"/>
                         </div>
@@ -117,7 +117,7 @@
                              class="ai-owl-dry-run-satisfied"
                              role="status">
                             <span class="ai-owl-dry-run-satisfied-text">
-                                <i class="oi" data-icon="check_circle"/>
+                                <i class="fa fa-check-circle" aria-hidden="true"/>
                                 <t t-out="this.translate(this.state.dryRun.alreadySatisfied.label)"/>
                             </span>
                             <button
@@ -142,7 +142,7 @@
                                 t-on-click.stop.prevent="this.onDryRunLocate"
                                 t-att-title="this.translate('Locate element on this screen')"
                             >
-                                <i class="oi" data-icon="my_location"/>
+                                <i class="fa fa-crosshairs" aria-hidden="true"/>
                                 <t t-out="this.translate('Locate')"/>
                             </button>
 
@@ -154,7 +154,7 @@
                                 t-on-click.stop.prevent="this.onDryRunEdit"
                                 t-att-title="this.translate('Pause and edit this step in the sidebar')"
                             >
-                                <i class="oi" data-icon="edit"/>
+                                <i class="fa fa-pencil" aria-hidden="true"/>
                                 <t t-out="this.translate('Edit')"/>
                             </button>
 
@@ -167,7 +167,7 @@
                                 t-on-click.stop.prevent="this.onDryRunRestart"
                                 t-att-title="this.translate('Restart Dry-Run from step 1')"
                             >
-                                <i class="oi" data-icon="refresh"/>
+                                <i class="fa fa-refresh" aria-hidden="true"/>
                                 <t t-out="this.translate('Restart')"/>
                             </button>
 
@@ -180,7 +180,7 @@
                                 t-on-click.stop.prevent="this.onDryRunBack"
                                 t-att-title="this.translate('Go back to previous step')"
                             >
-                                <i class="oi" data-icon="skip_previous"/>
+                                <i class="fa fa-step-backward" aria-hidden="true"/>
                                 <t t-out="this.translate('Back')"/>
                             </button>
 
@@ -192,7 +192,7 @@
                                 t-on-click.stop.prevent="this.onDryRunSkip"
                                 t-att-title="this.translate('Skip to next step')"
                             >
-                                <i class="oi" data-icon="skip_next"/>
+                                <i class="fa fa-step-forward" aria-hidden="true"/>
                                 <t t-out="this.translate('Skip')"/>
                             </button>
 
@@ -205,7 +205,7 @@
                                 t-att-title="this.translate('Delete this step and continue Dry-Run')"
                                 t-att-aria-label="this.translate('Delete step')"
                             >
-                                <i class="oi" data-icon="delete"/>
+                                <i class="fa fa-trash-o" aria-hidden="true"/>
                                 <t t-out="this.translate('Delete')"/>
                             </button>
 
@@ -368,8 +368,8 @@
                                     t-on-touchstart.stop.prevent="this.noop"
                                     t-on-click.stop.prevent="this.onExerciseCtaStart"
                                 >
-                                    <i t-if="this.exerciseCtaBusy" class="oi tutor-oi-spinner" data-icon="refresh"/>
-                                    <i t-else="" class="oi" data-icon="check"/>
+                                    <i t-if="this.exerciseCtaBusy" class="fa fa-refresh tutor-oi-spinner" aria-hidden="true"/>
+                                    <i t-else="" class="fa fa-check" aria-hidden="true"/>
                                     <t t-if="this.exerciseCtaBusy" t-out="this.translate('Starting...')"/>
                                     <t t-else="" t-out="this.translate('Yes')"/>
                                 </button>
@@ -382,7 +382,7 @@
                                     t-on-touchstart.stop.prevent="this.noop"
                                     t-on-click.stop.prevent="this.onExerciseCtaCancel"
                                 >
-                                    <i class="oi" data-icon="close"/>
+                                    <i class="fa fa-times" aria-hidden="true"/>
                                     <t t-out="this.translate('Cancel')"/>
                                 </button>
                             </div>
@@ -443,7 +443,7 @@
                     t-on-touchstart.stop.prevent="this.noop"
                     t-on-click.stop.prevent="this.onOpenHintInChat"
                 >
-                    <i class="oi" data-icon="lightbulb"/>
+                    <i class="fa fa-lightbulb-o" aria-hidden="true"/>
                 </button>
                 <button
                     t-if="this.state.optionalStepVisible"
@@ -456,7 +456,7 @@
                     t-on-touchstart.stop.prevent="this.noop"
                     t-on-click.stop.prevent="this.onSkipOptionalStep"
                 >
-                    <i t-att-class="this.state.optionalStepLoading ? 'oi tutor-oi-spinner' : 'oi'" t-att-data-icon="this.state.optionalStepLoading ? 'refresh' : 'skip_next'"/>
+                    <i t-att-class="this.state.optionalStepLoading ? 'fa fa-refresh tutor-oi-spinner' : 'fa fa-step-forward'" aria-hidden="true"/>
                 </button>
             </div>
         </t>

@@ -201,7 +201,8 @@
     color: #ffffff;
 }
 
-#offcanvasAiSidebar .ai-sidebar-brand-mark .oi {
+#offcanvasAiSidebar .ai-sidebar-brand-mark .oi,
+#offcanvasAiSidebar .ai-sidebar-brand-mark .fa {
     font-size: 17px;
 }
 
@@ -1976,7 +1977,8 @@
     margin: 0 !important;
 }
 
-#offcanvasAiSidebar .dk-btn .oi {
+#offcanvasAiSidebar .dk-btn .oi,
+#offcanvasAiSidebar .dk-btn .fa {
     font-size: 18px;
 }
 

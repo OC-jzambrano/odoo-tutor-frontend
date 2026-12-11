@@ -1035,11 +1035,39 @@ function buildOnboardingPanelHtml({
 </html>`;
 }
 
+function auditOdoo19TemplatesAndAssets() {
+  const srcRoot = path.join(ROOT, "odoo_mentor", "static", "src");
+  const issues = [];
+  const stack = [srcRoot];
+  while (stack.length) {
+    const dir = stack.pop();
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(fullPath);
+      } else if (entry.name.endsWith(".xml") || entry.name.endsWith(".js")) {
+        const text = fs.readFileSync(fullPath, "utf8");
+        const rel = path.relative(ROOT, fullPath);
+        if (text.includes("data-icon=") || text.includes("oi-filled")) {
+          issues.push(`${rel}: contains Odoo 20 data-icon/oi-filled syntax unsupported in Odoo 19`);
+        }
+        for (const m of text.matchAll(/\/odoo_mentor\/static\/[^"'`\s)]+/g)) {
+          const assetRel = m[0].replace(/^\/odoo_mentor\//, "");
+          if (!fs.existsSync(path.join(ROOT, "odoo_mentor", assetRel))) {
+            issues.push(`${rel}: missing static asset ${m[0]}`);
+          }
+        }
+      }
+    }
+  }
+  return issues;
+}
+
 async function run() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const browser = await chromium.launch();
   const report = [];
-  const failures = [];
+  const failures = auditOdoo19TemplatesAndAssets();
 
   try {
     for (const scenario of SCENARIOS) {
@@ -1406,9 +1434,28 @@ async function run() {
         });
       }
 
+      const imageAudit = await page.evaluate(() => {
+        const imgs = Array.from(document.querySelectorAll("img"));
+        const broken = imgs
+          .filter((img) => {
+            const rect = img.getBoundingClientRect();
+            return !img.complete || img.naturalWidth === 0 || rect.width === 0 || rect.height === 0;
+          })
+          .map((img) => img.getAttribute("alt") || img.getAttribute("src")?.slice(0, 60) || "img");
+        const badIcons = Array.from(document.querySelectorAll("i[data-icon]")).length;
+        return { totalImages: imgs.length, brokenImages: broken, badIcons };
+      });
+      if (imageAudit.brokenImages.length) {
+        failures.push(`${scenario.name}: broken or zero-size images: ${imageAudit.brokenImages.join(", ")}`);
+      }
+      if (imageAudit.badIcons > 0) {
+        failures.push(`${scenario.name}: found ${imageAudit.badIcons} unsupported data-icon elements`);
+      }
+
       report.push({
         scenario: scenario.name,
         screenshot: path.relative(ROOT, screenshotPath),
+        imageAudit,
         metrics,
       });
 

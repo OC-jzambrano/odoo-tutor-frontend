@@ -264,8 +264,11 @@ export const aiWsService = {
     st.recentEventFingerprints ||= new Map();
 
     let installedModulesPromise = null;
-    async function getInstalledModules() {
-      if (!installedModulesPromise) {
+    function invalidateInstalledModulesCache() {
+      installedModulesPromise = null;
+    }
+    async function getInstalledModules({ force = false } = {}) {
+      if (force || !installedModulesPromise) {
         installedModulesPromise = env.services.orm
           .searchRead("ir.module.module", [["state", "=", "installed"]], ["name"])
           .then((modules) =>
@@ -590,6 +593,10 @@ export const aiWsService = {
               } catch {}
             }
 
+            // Always refresh installed_modules on (re)connect so post-install reloads
+            // overwrite any cached list in the backend Redis session.
+            invalidateInstalledModulesCache();
+
             // Flush only the latest pending context update.
             if (st.pendingContextModel) {
               const m = st.pendingContextModel;
@@ -601,6 +608,12 @@ export const aiWsService = {
               } else {
                 sendLiveContext({ context_model: m, force: true }).catch(() => {});
               }
+            } else {
+              sendEvent({
+                type: "ui_event",
+                event_name: "context_update",
+                event_data: { type: "context_update", context: {} },
+              }).catch(() => {});
             }
           }
 
@@ -850,6 +863,8 @@ export const aiWsService = {
         menu_xml_id: cleanMenuXmlId,
       };
 
+      const previousContextModel = st.lastSentContextModel;
+
       // Deduplicate identical context updates unless forced.
       if (!force) {
         if (
@@ -880,12 +895,30 @@ export const aiWsService = {
         return false;
       }
 
+      const navSeq = (st.liveContextSeq = (st.liveContextSeq || 0) + 1);
+
       // Wait briefly for wsSessionId if it is not yet populated.
       let sid = null;
       try {
         sid = st.wsSessionId || (await waitWsSessionId(2500));
       } catch (e) {
         st.pendingContextModel = pendingPayload;
+        return false;
+      }
+
+      if (navSeq !== st.liveContextSeq) {
+        return false;
+      }
+
+      if (
+        context_model === "ir.module.module" ||
+        previousContextModel === "ir.module.module"
+      ) {
+        invalidateInstalledModulesCache();
+      }
+
+      const installedModules = await getInstalledModules();
+      if (navSeq !== st.liveContextSeq) {
         return false;
       }
 
@@ -897,7 +930,7 @@ export const aiWsService = {
         ...(cleanViewType ? { view_type: cleanViewType } : {}),
         ...(cleanActionXmlId ? { action_xml_id: cleanActionXmlId } : {}),
         ...(cleanMenuXmlId ? { menu_xml_id: cleanMenuXmlId } : {}),
-        context: { installed_modules: await getInstalledModules() },
+        context: { installed_modules: installedModules },
         timestamp: new Date().toISOString(),
       };
 
@@ -1059,6 +1092,7 @@ export const aiWsService = {
       },
       getLastHistory: () => st.lastHistory,
       getLastConnectionInfo: () => st.lastConnectionInfo,
+      refreshInstalledModules: () => getInstalledModules({ force: true }),
       clearPersistedSession,
     };
 
