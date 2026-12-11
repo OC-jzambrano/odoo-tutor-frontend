@@ -81,3 +81,29 @@ def test_odoo19_config_parameters_and_version_headers():
     assert '"odoo_version": odoo_version' in controller
     assert '"addon_version": ADDON_VERSION' in controller
     assert current_odoo_major_version() == "19"
+
+
+def test_odoo19_icons_and_static_images_are_valid():
+    """Odoo 19 bundles FontAwesome 4.7 (fa fa-*) and class-based odoo_ui_icons (oi oi-*),
+    not Odoo 20's Material Symbols `data-icon` attribute or `oi-filled` class."""
+    import re
+
+    src_dir = ADDON_DIR / "static/src"
+    for asset_file in list(src_dir.rglob("*.xml")) + list(src_dir.rglob("*.js")):
+        text = asset_file.read_text(encoding="utf-8")
+        assert "data-icon=" not in text, (
+            f"Odoo 20 data-icon attribute found in {asset_file}; use FontAwesome (fa fa-*) in Odoo 19"
+        )
+        assert "oi-filled" not in text, (
+            f"Odoo 20 oi-filled class found in {asset_file}; use FontAwesome (fa fa-*) in Odoo 19"
+        )
+        for match in re.finditer(r"/odoo_mentor/static/[^\"'`\s)]+", text):
+            rel = match.group(0).removeprefix("/odoo_mentor/")
+            assert (ADDON_DIR / rel).is_file(), (
+                f"Missing static asset {match.group(0)} referenced in {asset_file}"
+            )
+
+    manifest = ast.literal_eval((ADDON_DIR / "__manifest__.py").read_text(encoding="utf-8"))
+    for img_rel in manifest.get("images", []):
+        assert (ADDON_DIR / img_rel).is_file(), f"Missing manifest image: {img_rel}"
+    assert (ADDON_DIR / "static/description/icon.png").is_file(), "Missing module web_icon"

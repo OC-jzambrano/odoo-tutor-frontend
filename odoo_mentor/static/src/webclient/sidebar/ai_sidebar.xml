@@ -24,7 +24,7 @@
                 <div class="ai-sidebar-header-main">
                     <div class="ai-sidebar-brand">
                         <span class="ai-sidebar-brand-mark">
-                            <i class="oi" t-att-data-icon="this.state.showRecorderPanel ? 'radio_button_checked' : 'chat_bubble'"/>
+                            <i t-att-class="this.state.showRecorderPanel ? 'fa fa-dot-circle-o' : 'fa fa-comments'" aria-hidden="true"/>
                         </span>
 
                         <div class="ai-sidebar-brand-copy">
@@ -57,7 +57,7 @@
                         t-att-aria-label="this.translate('Reset')"
                         t-on-click.stop.prevent="this.reset"
                     >
-                        <i class="oi" data-icon="refresh"/>
+                        <i class="fa fa-refresh" aria-hidden="true"/>
                     </button>
 
                     <button
@@ -67,7 +67,7 @@
                         t-att-aria-label="this.translate('Close')"
                         t-on-click.stop.prevent="this.onCloseSidebar"
                     >
-                        <i class="oi" data-icon="close"/>
+                        <i class="fa fa-times" aria-hidden="true"/>
                     </button>
 
                     <div t-if="this.state.processActive and !this.state.showRecorderPanel" class="d-flex align-items-center">
@@ -81,8 +81,8 @@
                         >
                             <t t-out="this.state.timerValue" t-if="this.state.timerValue"/>
                             <t t-else="">00:00:00</t>
-                            <i t-if="this.state.exerciseCancelLoading" class="oi tutor-oi-spinner timer-cancel-icon" data-icon="refresh"/>
-                            <i t-else="" class="oi timer-cancel-icon" data-icon="close"/>
+                            <i t-if="this.state.exerciseCancelLoading" class="fa fa-refresh tutor-oi-spinner timer-cancel-icon" aria-hidden="true"/>
+                            <i t-else="" class="fa fa-times timer-cancel-icon" aria-hidden="true"/>
                         </button>
                     </div>
                 </div>
@@ -97,7 +97,7 @@
                             <div class="o_ai_recorder_header">
                                 <div class="o_ai_recorder_left">
                                     <span t-if="this.state.recorderStatus === 'recording'" class="o_ai_rec_badge">
-                                        <i class="oi oi-filled" data-icon="circle"/>
+                                        <i class="fa fa-circle" aria-hidden="true"/>
                                         <t t-out="this.translate('Recording')"/>
                                     </span>
                                     <span t-elif="this.state.recorderStatus === 'paused'" class="o_ai_rec_paused_badge">
@@ -475,7 +475,7 @@
                                                 class="btn btn-sm btn-primary"
                                                 t-att-disabled="this.state.recorderStatus === 'idle' and (!(this.state.recorderTitle || '').trim() or !(this.state.recorderModule || '').trim())"
                                                 t-on-click.stop.prevent="this.onRecorderStart">
-                                            <i class="oi" data-icon="play_arrow"/>
+                                            <i class="fa fa-play" aria-hidden="true"/>
                                             <t t-if="this.state.recorderStatus === 'paused'" t-out="this.translate('Resume')"/>
                                             <t t-else="" t-out="this.translate('Start recording')"/>
                                         </button>
@@ -484,7 +484,7 @@
                                                 type="button"
                                                 class="btn btn-sm btn-secondary"
                                                 t-on-click.stop.prevent="this.onRecorderPause">
-                                            <i class="oi" data-icon="pause"/> <t t-out="this.translate('Pause')"/>
+                                            <i class="fa fa-pause" aria-hidden="true"/> <t t-out="this.translate('Pause')"/>
                                         </button>
 
                                         <button t-if="this.state.recorderStatus === 'recording'"
@@ -493,14 +493,14 @@
                                                 t-att-disabled="this.state.recorderPolishing"
                                                 t-att-title="this.translate('Stop capture and polish instructions with AI')"
                                                 t-on-click.stop.prevent="this.onRecorderFinishCapture">
-                                            <i class="oi" data-icon="check"/> <t t-out="this.translate('Finish capture')"/>
+                                            <i class="fa fa-check" aria-hidden="true"/> <t t-out="this.translate('Finish capture')"/>
                                         </button>
 
                                         <button t-if="this.state.recorderStatus !== 'idle'"
                                                 type="button"
                                                 class="btn btn-sm btn-danger"
                                                 t-on-click.stop.prevent="this.onRecorderFinish">
-                                            <i class="oi" data-icon="stop"/> <t t-out="this.translate('Discard')"/>
+                                            <i class="fa fa-stop" aria-hidden="true"/> <t t-out="this.translate('Discard')"/>
                                         </button>
                                     </div>
 
@@ -510,10 +510,10 @@
                                             t-att-disabled="this.state.recorderStatus === 'idle' or this.state.recorderPicking"
                                             t-on-click.stop.prevent="this.onRecorderPick">
                                         <t t-if="this.state.recorderPicking">
-                                            <i class="oi tutor-oi-spinner" data-icon="my_location"/> <t t-out="this.translate('Picking...')"/>
+                                            <i class="fa fa-crosshairs tutor-oi-spinner" aria-hidden="true"/> <t t-out="this.translate('Picking...')"/>
                                         </t>
                                         <t t-else="">
-                                            <i class="oi" data-icon="my_location"/> <t t-out="this.translate('Pick element')"/>
+                                            <i class="fa fa-crosshairs" aria-hidden="true"/> <t t-out="this.translate('Pick element')"/>
                                         </t>
                                     </button>
 
@@ -521,11 +521,11 @@
                                             type="button"
                                             class="btn btn-sm btn-outline-secondary"
                                             t-on-click.stop.prevent="this.onRecorderClearPick">
-                                        <i class="oi" data-icon="close"/> <t t-out="this.translate('Clear')"/>
+                                        <i class="fa fa-times" aria-hidden="true"/> <t t-out="this.translate('Clear')"/>
                                     </button>
 
                                     <div class="o_ai_recorder_pick" t-if="this.state.recorderPicked">
-                                        <i class="oi" data-icon="adjust"/>
+                                        <i class="fa fa-bullseye" aria-hidden="true"/>
                                         <span t-out="this.state.recorderPicked.target_key"/>
                                     </div>
                                 </div>
@@ -541,7 +541,7 @@
                                                 class="btn btn-sm btn-success"
                                                 t-att-disabled="this.state.recorderStatus === 'idle'"
                                                 t-on-click.stop.prevent="this.onRecorderSaveStep">
-                                            <i class="oi" data-icon="save"/> <t t-out="this.translate('Add step')"/>
+                                            <i class="fa fa-floppy-o" aria-hidden="true"/> <t t-out="this.translate('Add step')"/>
                                         </button>
                                     </div>
                                 </div>
@@ -560,7 +560,7 @@
                                                         type="button"
                                                         class="btn btn-sm btn-primary"
                                                         t-on-click.stop.prevent="this.onRecorderResumeDryRun">
-                                                    <i class="oi" data-icon="play_arrow"/>
+                                                    <i class="fa fa-play" aria-hidden="true"/>
                                                     <t t-out="this.translate('Resume test')"/>
                                                 </button>
                                                 <button t-else=""
@@ -594,7 +594,7 @@
                                             <span t-if="this.recorderSuspectCount > 0"
                                                   class="o_ai_rec_suspect_count_pill"
                                                   t-att-title="this.translate('Possible extra steps flagged for your review')">
-                                                <i class="oi" data-icon="warning"/>
+                                                <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
                                                 <t t-out="this.recorderSuspectCount"/>
                                                 <t t-if="this.recorderSuspectCount === 1" t-out="' ' + this.translate('possible extra step')"/>
                                                 <t t-else="" t-out="' ' + this.translate('possible extra steps')"/>
@@ -607,10 +607,10 @@
                                                     t-att-title="this.translate('Polish step instructions and flag possible extra steps with AI')"
                                                     t-on-click.stop.prevent="this.onRecorderPolishSteps">
                                                 <t t-if="this.state.recorderPolishing">
-                                                    <i class="oi tutor-oi-spinner" data-icon="refresh"/> <t t-out="this.translate('Polishing...')"/>
+                                                    <i class="fa fa-refresh tutor-oi-spinner" aria-hidden="true"/> <t t-out="this.translate('Polishing...')"/>
                                                 </t>
                                                 <t t-else="">
-                                                    <i class="oi" data-icon="auto_awesome"/> <t t-out="this.translate('Polish with AI')"/>
+                                                    <i class="fa fa-magic" aria-hidden="true"/> <t t-out="this.translate('Polish with AI')"/>
                                                 </t>
                                             </button>
                                             <button t-if="!this.state.dryRunActive"
@@ -618,13 +618,13 @@
                                                     class="btn btn-sm btn-outline-primary"
                                                     t-att-disabled="!(this.state.recorderSteps || []).length"
                                                     t-on-click.stop.prevent="this.onRecorderStartDryRun">
-                                                <i class="oi" data-icon="play_arrow"/> <t t-out="this.translate('Test exercise')"/>
+                                                <i class="fa fa-play" aria-hidden="true"/> <t t-out="this.translate('Test exercise')"/>
                                             </button>
                                             <button type="button"
                                                     class="btn btn-sm btn-success"
                                                     t-att-disabled="this.state.recorderSaving or !(this.state.recorderSteps || []).length"
                                                     t-on-click.stop.prevent="this.onRecorderSaveForReview">
-                                                <i class="oi" data-icon="save"/> <t t-out="this.translate('Save for later review')"/>
+                                                <i class="fa fa-floppy-o" aria-hidden="true"/> <t t-out="this.translate('Save for later review')"/>
                                             </button>
                                         </div>
                                     </div>
@@ -633,14 +633,14 @@
                                          class="o_ai_rec_polish_banner is-loading d-flex align-items-center gap-2 mb-2"
                                          role="status"
                                          aria-live="polite">
-                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                        <i class="fa fa-refresh tutor-oi-spinner" aria-hidden="true"/>
                                         <span class="small fw-semibold" t-out="this.translate('Polishing step instructions with AI...')"/>
                                     </div>
 
                                     <div t-elif="this.state.recorderPrePolishSnapshot"
                                          class="o_ai_rec_polish_banner is-done d-flex align-items-center justify-content-between gap-2 mb-2">
                                         <span class="small">
-                                            <i class="oi me-1" data-icon="auto_awesome"/>
+                                            <i class="fa fa-magic me-1" aria-hidden="true"/>
                                             <t t-out="this.translate('Instructions polished with AI')"/>
                                         </span>
                                         <button type="button"
@@ -653,7 +653,7 @@
                                     <t t-foreach="this.recorderOptionalBlockSuggestions" t-as="sug" t-key="sug.id">
                                         <div class="o_ai_rec_suggestion_banner d-flex align-items-center justify-content-between gap-2 mb-2">
                                             <span class="small">
-                                                <i class="oi me-1" data-icon="lightbulb"/>
+                                                <i class="fa fa-lightbulb-o me-1" aria-hidden="true"/>
                                                 <t t-out="sug.reason"/>
                                             </span>
                                             <div class="d-flex gap-1 flex-shrink-0">
@@ -754,14 +754,14 @@
                                                             class="btn btn-sm btn-primary py-0 px-2"
                                                             t-att-disabled="this.state.recorderPicking"
                                                             t-on-click.stop.prevent="this.onRecorderStartLiveInsert">
-                                                        <i class="oi" data-icon="play_arrow"/>
+                                                        <i class="fa fa-play" aria-hidden="true"/>
                                                         <t t-out="this.translate('Perform action')"/>
                                                     </button>
                                                     <button type="button"
                                                             class="btn btn-sm btn-outline-secondary py-0 px-2"
                                                             t-att-disabled="this.state.recorderPicking"
                                                             t-on-click.stop.prevent="this.onRecorderPickInsertStep">
-                                                        <i class="oi" data-icon="my_location"/>
+                                                        <i class="fa fa-crosshairs" aria-hidden="true"/>
                                                         <t t-out="this.translate('Pick element')"/>
                                                     </button>
                                                     <button t-if="this.recorderInsertPreviousStep and this.recorderInsertPreviousStep.nav"
@@ -844,14 +844,13 @@
                                                             t-att-title="this.translate('Locate element on screen')"
                                                             t-att-aria-label="this.translate('Locate element on screen')"
                                                             t-on-click.stop.prevent="() => this.onRecorderLocateStep(step)">
-                                                        <i t-att-class="this.state.recorderLocatingStepId === step.id ? 'oi tutor-oi-spinner' : 'oi'"
-                                                           t-att-data-icon="this.state.recorderLocatingStepId === step.id ? 'refresh' : 'my_location'"/>
+                                                        <i t-att-class="this.state.recorderLocatingStepId === step.id ? 'fa fa-refresh tutor-oi-spinner' : 'fa fa-crosshairs'" aria-hidden="true"/>
                                                     </button>
                                                     <button type="button"
                                                             class="btn btn-sm btn-outline-danger"
                                                             t-att-aria-label="this.translate('Remove step')"
                                                             t-on-click.stop.prevent="() => this.onRecorderRemoveStep(step.id)">
-                                                        <i class="oi" data-icon="close"/>
+                                                        <i class="fa fa-times" aria-hidden="true"/>
                                                     </button>
                                                 </div>
                                                 <div class="line2 small text-muted">
@@ -871,7 +870,7 @@
                                                      role="status">
                                                     <div class="o_ai_rec_suspect_copy">
                                                         <span class="o_ai_rec_suspect_badge">
-                                                            <i class="oi" data-icon="warning"/>
+                                                            <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
                                                             <t t-if="suspect.source === 'llm'" t-out="this.translate('AI review · Possible extra step')"/>
                                                             <t t-else="" t-out="this.translate('Possible extra step')"/>
                                                         </span>
@@ -899,7 +898,7 @@
                                                 <div t-if="step.suggested_optional and !step.is_optional and !step.optional_suggestion_dismissed"
                                                      class="o_ai_rec_step_suggest_row d-flex align-items-center justify-content-between gap-2">
                                                     <span class="o_ai_rec_step_suggest_text">
-                                                        <i class="oi me-1" data-icon="lightbulb"/>
+                                                        <i class="fa fa-lightbulb-o me-1" aria-hidden="true"/>
                                                         <t t-out="step.optional_reason || this.translate('Suggested optional')"/>
                                                     </span>
                                                     <div class="d-flex gap-1">
@@ -938,14 +937,14 @@
                                                         class="btn btn-sm btn-primary py-0 px-2"
                                                         t-att-disabled="this.state.recorderPicking"
                                                         t-on-click.stop.prevent="this.onRecorderStartLiveInsert">
-                                                    <i class="oi" data-icon="play_arrow"/>
+                                                    <i class="fa fa-play" aria-hidden="true"/>
                                                     <t t-out="this.translate('Perform action')"/>
                                                 </button>
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-secondary py-0 px-2"
                                                         t-att-disabled="this.state.recorderPicking"
                                                         t-on-click.stop.prevent="this.onRecorderPickInsertStep">
-                                                    <i class="oi" data-icon="my_location"/>
+                                                    <i class="fa fa-crosshairs" aria-hidden="true"/>
                                                     <t t-out="this.translate('Pick element')"/>
                                                 </button>
                                                 <button t-if="this.recorderInsertPreviousStep and this.recorderInsertPreviousStep.nav"
@@ -1007,7 +1006,7 @@
                                         <span class="ai-onboard-stage-pill"
                                               t-att-class="{ 'is-armed': this.state.onboardingStep &gt;= 2 }"
                                               t-attf-style="--pill-i: {{ chosenTopic_index }};">
-                                            <i class="oi" data-icon="check"/>
+                                            <i class="fa fa-check" aria-hidden="true"/>
                                             <t t-out="this.translate(chosenTopic)"/>
                                         </span>
                                     </t>
@@ -1020,21 +1019,21 @@
                                 <ul class="ai-onboard-stage-steps">
                                     <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 1, 'is-done': this.state.onboardingStep &gt; 1 }">
                                         <span class="ai-onboard-stage-step-dot" aria-hidden="true">
-                                            <i t-if="this.state.onboardingStep &gt; 1" class="oi" data-icon="check"/>
+                                            <i t-if="this.state.onboardingStep &gt; 1" class="fa fa-check" aria-hidden="true"/>
                                             <span t-else="">1</span>
                                         </span>
                                         <span t-out="this.translate('Profile saved')"/>
                                     </li>
                                     <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 2, 'is-done': this.state.onboardingStep &gt; 2 }">
                                         <span class="ai-onboard-stage-step-dot" aria-hidden="true">
-                                            <i t-if="this.state.onboardingStep &gt; 2" class="oi" data-icon="check"/>
+                                            <i t-if="this.state.onboardingStep &gt; 2" class="fa fa-check" aria-hidden="true"/>
                                             <span t-else="">2</span>
                                         </span>
                                         <span t-out="this.onboardingPrepStepLabel"/>
                                     </li>
                                     <li class="ai-onboard-stage-step" t-att-class="{ 'is-active': this.state.onboardingStep === 3, 'is-done': this.state.onboardingStep &gt; 3 }">
                                         <span class="ai-onboard-stage-step-dot" aria-hidden="true">
-                                            <i t-if="this.state.onboardingStep &gt; 3" class="oi" data-icon="check"/>
+                                            <i t-if="this.state.onboardingStep &gt; 3" class="fa fa-check" aria-hidden="true"/>
                                             <span t-else="">3</span>
                                         </span>
                                         <span t-out="this.translate('First exercise queued in chat')"/>
@@ -1205,7 +1204,7 @@
                                                         <span class="ai-onboard-topic-sub" t-out="this.translate(topicCard.subtitle)"/>
                                                     </span>
                                                     <span class="ai-onboard-topic-check" aria-hidden="true">
-                                                        <i class="oi" data-icon="check"/>
+                                                        <i class="fa fa-check" aria-hidden="true"/>
                                                     </span>
                                                 </button>
                                             </t>
@@ -1245,7 +1244,7 @@
                                     t-att-disabled="this.state.onboardingSubmitting"
                                 >
                                     <t t-if="this.state.onboardingSubmitting">
-                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                        <i class="fa fa-refresh tutor-oi-spinner" aria-hidden="true"/>
                                         <span t-out="this.translate('Saving...')"/>
                                     </t>
                                     <t t-else="">
@@ -1310,7 +1309,7 @@
                                  class="ai-chat-dry-run-satisfied"
                                  role="status">
                                 <span class="ai-chat-dry-run-satisfied-text">
-                                    <i class="oi" data-icon="check_circle"/>
+                                    <i class="fa fa-check-circle" aria-hidden="true"/>
                                     <t t-out="this.translate(this.state.dryRunAlreadySatisfied.label)"/>
                                 </span>
                                 <button type="button"
@@ -1326,14 +1325,14 @@
                                         class="ai-chat-dry-run-btn"
                                         t-on-click.stop.prevent="this.onChatDryRunLocate"
                                         t-att-title="this.translate('Locate element on this screen')">
-                                    <i class="oi" data-icon="my_location"/>
+                                    <i class="fa fa-crosshairs" aria-hidden="true"/>
                                     <t t-out="this.translate('Locate')"/>
                                 </button>
                                 <button type="button"
                                         class="ai-chat-dry-run-btn ai-chat-dry-run-btn-edit"
                                         t-on-click.stop.prevent="this.onChatDryRunEdit"
                                         t-att-title="this.translate('Edit this step in the recorder')">
-                                    <i class="oi" data-icon="edit"/>
+                                    <i class="fa fa-pencil" aria-hidden="true"/>
                                     <t t-out="this.translate('Edit')"/>
                                 </button>
                                 <button type="button"
@@ -1341,7 +1340,7 @@
                                         t-att-disabled="this.state.dryRunStepIndex &lt;= 0"
                                         t-on-click.stop.prevent="this.onChatDryRunRestart"
                                         t-att-title="this.translate('Restart Dry-Run from step 1')">
-                                    <i class="oi" data-icon="refresh"/>
+                                    <i class="fa fa-refresh" aria-hidden="true"/>
                                     <t t-out="this.translate('Restart')"/>
                                 </button>
                                 <button type="button"
@@ -1349,14 +1348,14 @@
                                         t-att-disabled="this.state.dryRunStepIndex &lt;= 0"
                                         t-on-click.stop.prevent="this.onChatDryRunBack"
                                         t-att-title="this.translate('Go back to previous step')">
-                                    <i class="oi" data-icon="skip_previous"/>
+                                    <i class="fa fa-step-backward" aria-hidden="true"/>
                                     <t t-out="this.translate('Back')"/>
                                 </button>
                                 <button type="button"
                                         class="ai-chat-dry-run-btn"
                                         t-on-click.stop.prevent="this.onChatDryRunSkip"
                                         t-att-title="this.translate('Skip to next step')">
-                                    <i class="oi" data-icon="skip_next"/>
+                                    <i class="fa fa-step-forward" aria-hidden="true"/>
                                     <t t-out="this.translate('Skip')"/>
                                 </button>
                                 <button type="button"
@@ -1364,7 +1363,7 @@
                                         t-on-click.stop.prevent="this.onChatDryRunDelete"
                                         t-att-title="this.translate('Delete this step and continue Dry-Run')"
                                         t-att-aria-label="this.translate('Delete step')">
-                                    <i class="oi" data-icon="delete"/>
+                                    <i class="fa fa-trash-o" aria-hidden="true"/>
                                     <t t-out="this.translate('Delete')"/>
                                 </button>
                                 <button type="button"
@@ -1395,7 +1394,7 @@
                             t-att-aria-label="this.translate('Skip to next step')"
                             t-on-click.stop.prevent="this.onSkipStep"
                         >
-                            <i t-att-class="this.state.skipStepLoading ? 'oi tutor-oi-spinner' : 'oi'" t-att-data-icon="this.state.skipStepLoading ? 'refresh' : 'skip_next'"/>
+                            <i t-att-class="this.state.skipStepLoading ? 'fa fa-refresh tutor-oi-spinner' : 'fa fa-step-forward'" aria-hidden="true"/>
                         </button>
 
                         <button t-if="showUnreadIndicator"
@@ -1427,7 +1426,7 @@
                                     <div class="ai-inline-hint-header">
                                         <div class="ai-inline-hint-badge">
                                             <span class="ai-inline-hint-badge-icon">
-                                                <i class="oi" data-icon="lightbulb"/>
+                                                <i class="fa fa-lightbulb-o" aria-hidden="true"/>
                                             </span>
                                             <span class="ai-inline-hint-badge-text" t-out="this.translate('Context hint')"/>
                                         </div>
@@ -1445,7 +1444,7 @@
                                         t-on-click.stop.prevent="this.onShowTargetHint"
                                         t-att-title="this.translate('Show me where')"
                                         t-att-aria-label="this.translate('Show me where')"
-                                    ><i class="oi" data-icon="my_location"/></button>
+                                    ><i class="fa fa-crosshairs" aria-hidden="true"/></button>
 
                                     <button
                                         type="button"
@@ -1471,7 +1470,7 @@
                                     t-att-title="this.translate('Cancel')"
                                     t-att-aria-label="this.translate('Cancel')"
                                     t-on-click.stop.prevent="this.cancelProcess">
-                                    <i class="oi" data-icon="close"/>
+                                    <i class="fa fa-times" aria-hidden="true"/>
                                 </button>
 
                                 <button class="dk-btn dk-btn-accent"
@@ -1480,9 +1479,9 @@
                                         t-on-click.stop.prevent="this.showResultModal"
                                         t-att-disabled="this.state.finishLoading">
                                     <t t-if="this.state.finishLoading">
-                                        <i class="oi tutor-oi-spinner" data-icon="refresh"/>
+                                        <i class="fa fa-refresh tutor-oi-spinner" aria-hidden="true"/>
                                     </t>
-                                    <i t-else="" class="oi" data-icon="check"/>
+                                    <i t-else="" class="fa fa-check" aria-hidden="true"/>
                                 </button>
                             </div>
                         </div>
