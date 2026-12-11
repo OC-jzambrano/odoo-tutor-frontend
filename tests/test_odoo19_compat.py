@@ -107,3 +107,43 @@ def test_odoo19_icons_and_static_images_are_valid():
     for img_rel in manifest.get("images", []):
         assert (ADDON_DIR / img_rel).is_file(), f"Missing manifest image: {img_rel}"
     assert (ADDON_DIR / "static/description/icon.png").is_file(), "Missing module web_icon"
+
+    # Verified subset of Font Awesome 4.7 icon classes shipped by Odoo 19 web.assets_backend.
+    odoo19_fa47_icons = {
+        "fa-bullseye",
+        "fa-check",
+        "fa-check-circle",
+        "fa-circle",
+        "fa-comment",
+        "fa-comments",
+        "fa-crosshairs",
+        "fa-dot-circle-o",
+        "fa-exclamation-triangle",
+        "fa-floppy-o",
+        "fa-lightbulb-o",
+        "fa-magic",
+        "fa-pause",
+        "fa-pencil",
+        "fa-play",
+        "fa-question-circle",
+        "fa-refresh",
+        "fa-spinner",
+        "fa-star",
+        "fa-step-backward",
+        "fa-step-forward",
+        "fa-stop",
+        "fa-thumbs-down",
+        "fa-thumbs-up",
+        "fa-times",
+        "fa-trash-o",
+        "fa-wrench",
+    }
+    for xml_rel in (
+        "static/src/webclient/sidebar/ai_sidebar.xml",
+        "static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml",
+    ):
+        xml_text = (ADDON_DIR / xml_rel).read_text(encoding="utf-8")
+        used_fa = set(re.findall(r"\bfa-(?:[a-z0-9-]+)\b", xml_text))
+        assert used_fa, f"Expected FontAwesome classes in {xml_rel}"
+        unknown = used_fa - odoo19_fa47_icons
+        assert not unknown, f"Unverified/invalid FontAwesome 4.7 classes in {xml_rel}: {sorted(unknown)}"

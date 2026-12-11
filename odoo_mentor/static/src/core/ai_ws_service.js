@@ -863,6 +863,8 @@ export const aiWsService = {
         menu_xml_id: cleanMenuXmlId,
       };
 
+      const previousContextModel = st.lastSentContextModel;
+
       // Deduplicate identical context updates unless forced.
       if (!force) {
         if (
@@ -893,6 +895,8 @@ export const aiWsService = {
         return false;
       }
 
+      const navSeq = (st.liveContextSeq = (st.liveContextSeq || 0) + 1);
+
       // Wait briefly for wsSessionId if it is not yet populated.
       let sid = null;
       try {
@@ -902,11 +906,20 @@ export const aiWsService = {
         return false;
       }
 
+      if (navSeq !== st.liveContextSeq) {
+        return false;
+      }
+
       if (
         context_model === "ir.module.module" ||
-        st.lastSentContextModel === "ir.module.module"
+        previousContextModel === "ir.module.module"
       ) {
         invalidateInstalledModulesCache();
+      }
+
+      const installedModules = await getInstalledModules();
+      if (navSeq !== st.liveContextSeq) {
+        return false;
       }
 
       const payload = {
@@ -917,7 +930,7 @@ export const aiWsService = {
         ...(cleanViewType ? { view_type: cleanViewType } : {}),
         ...(cleanActionXmlId ? { action_xml_id: cleanActionXmlId } : {}),
         ...(cleanMenuXmlId ? { menu_xml_id: cleanMenuXmlId } : {}),
-        context: { installed_modules: await getInstalledModules() },
+        context: { installed_modules: installedModules },
         timestamp: new Date().toISOString(),
       };
 
