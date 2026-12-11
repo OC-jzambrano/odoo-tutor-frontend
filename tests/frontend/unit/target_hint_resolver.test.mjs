@@ -108,4 +108,40 @@ describe("target_hint_resolver", () => {
     expect(resolveTargetElement({ kind: "button", name: "create" }, fakeDoc)).toBe(createBtn);
     expect(resolveTargetElement({ kind: "menu", xmlid: "purchase.menu_purchase_products" }, fakeDoc)).toBe(menuEl);
   });
+
+  it("resolves Spanish Odoo UI buttons, tabs, and menus from English target labels", () => {
+    const confirmBtn = makeEl({ text: "Confirmar" });
+    const cancelBtn = makeEl({ text: "Cancelar" });
+    const invoiceBtn = makeEl({ text: "Crear factura" });
+    const orderLinesTab = makeEl({ text: "Líneas del pedido" });
+    const quotationsMenu = makeEl({ text: "Presupuestos" });
+    const addProductLink = makeEl({ text: "Añadir un producto" });
+    const createBtn = makeEl({ text: "Nuevo" });
+
+    const fakeDoc = {
+      querySelectorAll: (sel) => {
+        if (sel === "button, [role='button'], a.btn") {
+          return [cancelBtn, confirmBtn, invoiceBtn, addProductLink];
+        }
+        if (sel === ".o_notebook_headers .nav-link, [role='tab']") {
+          return [orderLinesTab];
+        }
+        if (sel === ".o_menu_sections button, .o_menu_sections a, .o_app, [role='menuitem'], .o-dropdown-item") {
+          return [quotationsMenu];
+        }
+        if (sel === "button.o_list_button_add") {
+          return [createBtn];
+        }
+        return [];
+      },
+    };
+
+    expect(resolveTargetElement({ kind: "button", label: "Confirm" }, fakeDoc)).toBe(confirmBtn);
+    expect(resolveTargetElement({ kind: "button", label: "Create Invoice" }, fakeDoc)).toBe(invoiceBtn);
+    expect(resolveTargetElement({ kind: "button", label: "Add a product" }, fakeDoc)).toBe(addProductLink);
+    expect(resolveTargetElement({ kind: "tab", label: "Order Lines" }, fakeDoc)).toBe(orderLinesTab);
+    expect(resolveTargetElement({ kind: "menu", label: "Quotations" }, fakeDoc)).toBe(quotationsMenu);
+    expect(resolveTargetElement({ kind: "button", name: "nuevo" }, fakeDoc)).toBe(createBtn);
+    expect(resolveTargetElement({ kind: "button", label: "Validate" }, fakeDoc)).toBeNull();
+  });
 });
