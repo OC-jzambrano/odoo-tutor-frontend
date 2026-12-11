@@ -10,6 +10,6 @@
 
 ## Production Deployment & PR Automation
 
-- **Always follow the Git/PR/CI/CD flow for production changes:** never apply ad-hoc/manual changes directly to production servers out of band. Make every change on a feature branch, open a PR targeting the default branch. 
-- **Automated PR review & CodeRabbit gate:** on every PR, inspect CI checks and CodeRabbit review comments. Verify every **Major** finding against the real codebase, fix all valid issues (and note why if any finding is not applicable), push updates, and re-check until CI is green and valid Major findings are resolved.
-- **NEVER auto-merge PRs:** the automated agent loop MUST stop once CI is 100% green and all valid **Major** CodeRabbit (and P1/P2 Codex) findings are resolved. Leave the PR open so the user can manually inspect functionality and code before merging.
+- **Always follow the Git/PR/CI flow for every change (local or production):** never modify production/demo servers directly and never treat a local-only code, OWL/JS, XML, manifest, or config change as complete without opening a PR. Make every change on a feature branch and open a PR targeting `main` (or the repository's default branch, e.g. `20.0`).
+- **Mandatory PR completion gate (CI + CodeRabbit + Codex):** on every PR, inspect CI checks, CodeRabbit review comments, and Codex review comments before considering the job complete. Verify every **Major** CodeRabbit finding and every **P1/P2** Codex finding against the real codebase, fix all valid issues (and note why if any finding is not applicable), push updates, and re-check until CI is 100% green, valid **Major** CodeRabbit findings are `0`, and valid **P1/P2** Codex findings are `0`.
+- **NEVER auto-merge PRs:** the automated agent loop MUST stop once CI is 100% green and all valid **Major** CodeRabbit and **P1/P2** Codex findings are resolved (`0` remaining). Leave the PR open so the user can manually inspect functionality and code before merging.

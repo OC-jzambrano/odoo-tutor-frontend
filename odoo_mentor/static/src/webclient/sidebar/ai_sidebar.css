@@ -3007,9 +3007,30 @@
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quota-plan-btn,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-quota-plan-btn,
 #chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-open-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-open-btn *,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-open-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-open-btn *,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quest-cta,
 #chat-ui-container .nlux-comp-chatItem--received .ai-quest-cta {
     color: #fff !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon *,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon * {
+    color: #b45309 !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-code,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-code {
+    color: #92400e !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-hint,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-hint {
+    color: var(--tutor-text-muted) !important;
 }
 
 #chat-ui-container .nlux-comp-chatItem--received .ai-exercise-choice-cancel,
@@ -3104,22 +3125,33 @@
     border-color: rgba(251, 191, 36, 0.26);
 }
 
-#offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-missing-module-card-icon {
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon *,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon * {
     background: rgba(251, 191, 36, 0.18);
-    color: #fbbf24;
+    color: #fbbf24 !important;
 }
 
-#offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-missing-module-card-title {
-    color: #f8fafc;
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon *,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon * {
+    background: transparent;
 }
 
-#offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-missing-module-card-code {
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-title,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-title {
+    color: #f8fafc !important;
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-code,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-code {
     background: rgba(251, 191, 36, 0.16) !important;
     color: #fde68a !important;
 }
 
-#offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-missing-module-card-hint {
-    color: #cbd5e1;
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-hint,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-hint {
+    color: #cbd5e1 !important;
 }
 
 #offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-exercise-actions {
