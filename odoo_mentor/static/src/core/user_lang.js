@@ -27,8 +27,8 @@ export function normalizeTutorLang(rawLang) {
  */
 export function detectOdooUserLang({
     wsConfig = null,
-    doc = typeof document !== "undefined" ? document : null,
-    win = typeof window !== "undefined" ? window : null,
+    doc = typeof globalThis !== "undefined" ? globalThis.document ?? null : null,
+    win = typeof globalThis !== "undefined" ? globalThis.window ?? null : null,
     fallback = "en",
 } = {}) {
     const candidates = [
