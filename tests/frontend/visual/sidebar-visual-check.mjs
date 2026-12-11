@@ -163,6 +163,19 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
                           <div class="nlux-markdown-container"><p>Your trial quota has finished. Get a subscription to continue.</p><div class="ai-quota-actions"><a class="ai-quota-plan-btn" href="https://odoo-tutor.odoo.com/pricing" target="_blank" rel="noopener noreferrer">Get a subscription</a></div></div>
                         </div>
                       </div>
+
+                      <div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout" data-testid="missing-module-item">
+                        <div class="nlux-comp-chatItem-participantInfo">
+                          <div class="nlux-comp-avatar">
+                            <div class="nlux-comp-avatarContainer">
+                              <div class="nlux-comp-avatarPicture" style="background-image: url('${avatarDataUrl}')"></div>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="nlux-comp-message">
+                          <div class="nlux-markdown-container"><p>This exercise requires the <strong>Sales</strong> app, which is not installed yet. Install it from Apps and refresh the page to continue.</p><div class="ai-missing-module-card" role="region" aria-label="Missing Odoo app" data-missing-module="sale_management"><div class="ai-missing-module-card-header"><span class="ai-missing-module-card-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2L17.4 16H2.6L10 3.2z"></path><line x1="10" y1="8.2" x2="10" y2="11.8"></line><circle cx="10" cy="14.2" r="0.6" fill="currentColor" stroke="none"></circle></svg></span><div class="ai-missing-module-card-meta"><div class="ai-missing-module-card-title-row"><span class="ai-missing-module-card-title">Sales</span><code class="ai-missing-module-card-code">sale_management</code></div><div class="ai-missing-module-card-hint">App required · Refresh after installing</div></div></div><div class="ai-missing-module-card-actions"><button type="button" class="ai-missing-module-open-btn" aria-label="Open Apps"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="4.5" height="4.5" rx="1"></rect><rect x="9.5" y="2" width="4.5" height="4.5" rx="1"></rect><rect x="2" y="9.5" width="4.5" height="4.5" rx="1"></rect><rect x="9.5" y="9.5" width="4.5" height="4.5" rx="1"></rect></svg><span>Open Apps</span></button></div></div></div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1382,6 +1395,10 @@ async function run() {
           const quotaItem = document.querySelector('[data-testid="quota-item"]');
           const quotaBubble = quotaItem.querySelector(".nlux-markdown-container");
           const quotaBtn = quotaItem.querySelector(".ai-quota-plan-btn");
+          const missingItem = document.querySelector('[data-testid="missing-module-item"]');
+          const missingBubble = missingItem?.querySelector(".nlux-markdown-container");
+          const missingCard = missingItem?.querySelector(".ai-missing-module-card");
+          const missingBtn = missingItem?.querySelector(".ai-missing-module-open-btn");
           const yesBtn = document.querySelector(".ai-exercise-choice-yes");
           const markdownItem = document.querySelector('[data-testid="markdown-item"]');
           const markdownText = markdownItem?.textContent || "";
@@ -1391,6 +1408,10 @@ async function run() {
           const bubbleRect = quotaBubble.getBoundingClientRect();
           const btnRect = quotaBtn.getBoundingClientRect();
           const btnStyle = getComputedStyle(quotaBtn);
+          const missingBubbleRect = missingBubble?.getBoundingClientRect();
+          const missingCardRect = missingCard?.getBoundingClientRect();
+          const missingBtnRect = missingBtn?.getBoundingClientRect();
+          const missingBtnStyle = missingBtn ? getComputedStyle(missingBtn) : null;
           const yesStyle = getComputedStyle(yesBtn);
 
           return {
@@ -1405,6 +1426,18 @@ async function run() {
                 btnRect.right <= bubbleRect.right + 1,
               fitsSidebar: btnRect.right <= sidebarRect.right + 1,
             },
+            missingModuleCard: missingCard && missingBtn && missingBubbleRect ? {
+              btnColor: missingBtnStyle.color,
+              btnHeight: Math.round(missingBtnRect.height),
+              btnWhiteSpace: missingBtnStyle.whiteSpace,
+              cardFitsBubble:
+                missingCardRect.left >= missingBubbleRect.left - 1 &&
+                missingCardRect.right <= missingBubbleRect.right + 1,
+              btnFitsCard:
+                missingBtnRect.left >= missingCardRect.left - 1 &&
+                missingBtnRect.right <= missingCardRect.right + 1,
+              fitsSidebar: missingCardRect.right <= sidebarRect.right + 1,
+            } : null,
             yesBtnColor: yesStyle.color,
             markdownBoldCount: strongCount,
             hasRawAsterisks: markdownText.includes("**"),
@@ -1441,6 +1474,25 @@ async function run() {
       }
       if (scenario.kind === "sidebar" && (metrics.hasRawAsterisks || metrics.markdownBoldCount < 2)) {
         failures.push(`${scenario.name}: markdown bold failed (strong=${metrics.markdownBoldCount}, rawAsterisks=${metrics.hasRawAsterisks})`);
+      }
+      if (scenario.kind === "sidebar") {
+        const mc = metrics.missingModuleCard;
+        if (!mc) {
+          failures.push(`${scenario.name}: missingModuleCard not rendered`);
+        } else {
+          if (mc.btnColor !== "rgb(255, 255, 255)") {
+            failures.push(`${scenario.name}: missingModuleCard btnColor is ${mc.btnColor}, expected rgb(255, 255, 255)`);
+          }
+          if (mc.btnWhiteSpace !== "normal") {
+            failures.push(`${scenario.name}: missingModuleCard btnWhiteSpace is ${mc.btnWhiteSpace}, expected normal`);
+          }
+          if (mc.btnHeight > 48) {
+            failures.push(`${scenario.name}: missingModuleCard btnHeight is ${mc.btnHeight}px (> 48px)`);
+          }
+          if (!mc.cardFitsBubble || !mc.btnFitsCard || !mc.fitsSidebar) {
+            failures.push(`${scenario.name}: missingModuleCard overflows bubble, card, or sidebar`);
+          }
+        }
       }
 
       await page.close();

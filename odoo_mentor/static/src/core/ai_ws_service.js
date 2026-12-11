@@ -264,15 +264,26 @@ export const aiWsService = {
     st.recentEventFingerprints ||= new Map();
 
     let installedModulesPromise = null;
-    async function getInstalledModules() {
+    function invalidateInstalledModules() {
+      installedModulesPromise = null;
+    }
+
+    async function getInstalledModules({ force = false } = {}) {
+      if (force) {
+        installedModulesPromise = null;
+      }
       if (!installedModulesPromise) {
         installedModulesPromise = env.services.orm
           .searchRead("ir.module.module", [["state", "=", "installed"]], ["name"])
-          .then((modules) =>
-            Array.isArray(modules)
+          .then((modules) => {
+            const list = Array.isArray(modules)
               ? modules.map((module) => module.name).filter(Boolean)
-              : []
-          )
+              : [];
+            if (!list.length) {
+              installedModulesPromise = null;
+            }
+            return list;
+          })
           .catch((error) => {
             console.warn("[ai_ws] Unable to read installed Odoo modules:", error);
             installedModulesPromise = null;
@@ -889,6 +900,10 @@ export const aiWsService = {
         return false;
       }
 
+      if (st.lastSentContextModel === "ir.module.module" && context_model !== "ir.module.module") {
+        invalidateInstalledModules();
+      }
+
       const payload = {
         type: "live_context",
         session_id: sid,
@@ -1029,6 +1044,7 @@ export const aiWsService = {
     }
 
     async function restart({ reason = "restart", clearSession = false, newSession = false } = {}) {
+      invalidateInstalledModules();
       await disconnect({ code: 1000, reason, clearSession });
       await new Promise((r) => setTimeout(r, 80));
       await connect({ newSession: Boolean(newSession || clearSession) });
@@ -1042,6 +1058,8 @@ export const aiWsService = {
       chat,
       sendEvent,
       sendLiveContext,
+      getInstalledModules,
+      invalidateInstalledModules,
       subscribe: (fn) => st.listeners.add(fn),
       unsubscribe: (fn) => st.listeners.delete(fn),
       get connected() {
