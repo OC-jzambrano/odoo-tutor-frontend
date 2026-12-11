@@ -20,6 +20,10 @@ import {
     getQuickReplyVariantClass,
 } from "../../core/quick_replies";
 import {
+    extractMissingModule,
+    openAppsForModule,
+} from "../../core/missing_module";
+import {
     buildCopySegments,
     normalizeForCopyTargetLookup,
     stripNewlinesAroundCopyTargets,
@@ -2209,6 +2213,166 @@ export class AiSidebar extends Component {
         return true;
     }
 
+    _cancelPendingMissingModuleCards() {
+        this._missingModuleCardScheduleVersion =
+            (this._missingModuleCardScheduleVersion || 0) + 1;
+    }
+
+    _scheduleMissingModuleCardForLastMessage(
+        missingModule,
+        attempts = 80,
+        minReceivedCount = 0,
+        scheduleVersion = null
+    ) {
+        if (!missingModule || attempts <= 0) return;
+
+        const version =
+            scheduleVersion ||
+            (this._missingModuleCardScheduleVersion =
+                (this._missingModuleCardScheduleVersion || 0) + 1);
+
+        requestAnimationFrame(() => {
+            if (version !== this._missingModuleCardScheduleVersion) return;
+
+            const receivedItems = this._getRealReceivedChatItems();
+            const receivedCount = receivedItems.length;
+            const hasExpectedCount = minReceivedCount <= 0 || receivedCount >= minReceivedCount;
+            const item =
+                hasExpectedCount && receivedCount > 0 ? receivedItems[receivedCount - 1] : null;
+            if (item) {
+                if (item.querySelector(".ai-missing-module-card")) return;
+                if (this._attachMissingModuleCard(item, missingModule)) {
+                    requestAnimationFrame(() => this._scrollConversationToBottom?.());
+                    return;
+                }
+            }
+            if (attempts > 1) {
+                window.setTimeout(
+                    () =>
+                        this._scheduleMissingModuleCardForLastMessage(
+                            missingModule,
+                            attempts - 1,
+                            minReceivedCount,
+                            version
+                        ),
+                    40
+                );
+            }
+        });
+    }
+
+    _attachMissingModuleCard(itemEl, missingModule) {
+        if (!itemEl || !missingModule) return false;
+        if (itemEl.querySelector(".ai-missing-module-card")) return true;
+
+        const messageHost = this._getMessageHost(itemEl);
+        const textBlock = this._getMessageTextBlock(messageHost);
+        if (!messageHost || !textBlock) return false;
+
+        this._trimMessageBlockEnd(textBlock);
+
+        const displayName = missingModule.displayName || missingModule.technicalName || _t("Required App");
+        const technicalName = missingModule.technicalName || "";
+        const buttonLabel = missingModule.actionLabel || _t("Open Apps");
+
+        const card = document.createElement("div");
+        card.className = "ai-missing-module-card";
+        card.setAttribute("role", "region");
+        card.setAttribute("aria-label", _t("Missing Odoo app"));
+        if (technicalName) {
+            card.dataset.missingModule = technicalName;
+        }
+
+        const header = document.createElement("div");
+        header.className = "ai-missing-module-card-header";
+
+        const iconWrap = document.createElement("span");
+        iconWrap.className = "ai-missing-module-card-icon";
+        iconWrap.setAttribute("aria-hidden", "true");
+        iconWrap.innerHTML =
+            '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+            '<path d="M10 3.2L17.4 16H2.6L10 3.2z"></path>' +
+            '<line x1="10" y1="8.2" x2="10" y2="11.8"></line>' +
+            '<circle cx="10" cy="14.2" r="0.6" fill="currentColor" stroke="none"></circle>' +
+            "</svg>";
+
+        const meta = document.createElement("div");
+        meta.className = "ai-missing-module-card-meta";
+
+        const titleRow = document.createElement("div");
+        titleRow.className = "ai-missing-module-card-title-row";
+
+        const title = document.createElement("span");
+        title.className = "ai-missing-module-card-title";
+        title.textContent = displayName;
+        titleRow.appendChild(title);
+
+        if (technicalName) {
+            const code = document.createElement("code");
+            code.className = "ai-missing-module-card-code";
+            code.textContent = technicalName;
+            titleRow.appendChild(code);
+        }
+
+        const hint = document.createElement("div");
+        hint.className = "ai-missing-module-card-hint";
+        hint.textContent = _t("App required · Refresh after installing");
+
+        meta.appendChild(titleRow);
+        meta.appendChild(hint);
+        header.appendChild(iconWrap);
+        header.appendChild(meta);
+
+        const actions = document.createElement("div");
+        actions.className = "ai-missing-module-card-actions";
+
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "ai-missing-module-open-btn";
+        openBtn.setAttribute("aria-label", buttonLabel);
+        openBtn.innerHTML =
+            '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<rect x="2" y="2" width="4.5" height="4.5" rx="1"></rect>' +
+            '<rect x="9.5" y="2" width="4.5" height="4.5" rx="1"></rect>' +
+            '<rect x="2" y="9.5" width="4.5" height="4.5" rx="1"></rect>' +
+            '<rect x="9.5" y="9.5" width="4.5" height="4.5" rx="1"></rect>' +
+            "</svg>" +
+            `<span>${this._escapeHtml(buttonLabel)}</span>`;
+
+        openBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this._handleOpenAppsClick(missingModule, openBtn);
+        });
+
+        actions.appendChild(openBtn);
+        card.appendChild(header);
+        card.appendChild(actions);
+        textBlock.appendChild(card);
+        return true;
+    }
+
+    async _handleOpenAppsClick(missingModule, buttonEl = null) {
+        if (buttonEl?.disabled) return;
+        if (buttonEl) {
+            buttonEl.disabled = true;
+        }
+        try {
+            this.aiWs?.invalidateInstalledModules?.();
+            await openAppsForModule(this.actionService, missingModule);
+        } catch (error) {
+            console.warn("[AiSidebar] Unable to open Odoo Apps:", error);
+            this.notification?.add?.(
+                _t("Ask an administrator to install this app from Odoo Apps."),
+                { type: "warning" }
+            );
+        } finally {
+            if (buttonEl) {
+                buttonEl.disabled = false;
+            }
+        }
+    }
+
     _attachExerciseActions(itemEl, exerciseId, options = {}) {
         const normalizedExerciseId = this._getPromptExerciseId(exerciseId, options);
         if (!itemEl || !normalizedExerciseId) return false;
@@ -2645,6 +2809,7 @@ export class AiSidebar extends Component {
         try {
             const response = await this._sendExerciseChoiceToWs({ exerciseId: normalizedExerciseId, answer, action });
             const rawPayload = response?.raw || response;
+            const missingModule = extractMissingModule(rawPayload);
             const redirected =
                 action === "start" ? await this._autoNavigateToExerciseModule(rawPayload) : false;
             this._syncStepTargetFromPayload(rawPayload);
@@ -2664,9 +2829,12 @@ export class AiSidebar extends Component {
                     this._queueTutorMessage(responseText, response?.raw?.timestamp || response?.timestamp, {
                         exerciseId: response?.raw?.exercise_id || normalizedExerciseId,
                         stepKey,
+                        missingModule,
                     });
                 } else {
-                    const inserted = this._pushAssistantMessageToNlux(responseText);
+                    const inserted = this._pushAssistantMessageToNlux(responseText, {
+                        missingModule,
+                    });
                     if (inserted) {
                         this._lastInjectedTutorText = responseText;
                         this._lastInjectedTutorAt = Date.now();
@@ -6163,6 +6331,7 @@ export class AiSidebar extends Component {
         const queue = getTutorPendingQueue();
         const exerciseId = this._normalizeExerciseId(meta.exerciseId);
         const allowExercisePromptWhileActive = !!meta.allowExercisePromptWhileActive;
+        const missingModule = meta.missingModule || null;
         const stepKey = meta.stepKey || null;
         const key = `${displayText}__${timestamp || ""}__${exerciseId || ""}__${stepKey || ""}`;
 
@@ -6176,6 +6345,7 @@ export class AiSidebar extends Component {
             exerciseId,
             stepKey,
             allowExercisePromptWhileActive,
+            missingModule,
         });
 
         if (queue.length > 50) {
@@ -6216,6 +6386,7 @@ export class AiSidebar extends Component {
             const inserted = this._pushAssistantMessageToNlux(displayText, {
                 exerciseId: item.exerciseId || null,
                 allowExercisePromptWhileActive: !!item.allowExercisePromptWhileActive,
+                missingModule: item.missingModule || null,
                 preserveScroll,
             });
 
@@ -6662,6 +6833,7 @@ export class AiSidebar extends Component {
         const displayText = translateKnownTutorText(text);
 
         const allowExercisePromptWhileActive = !!options.allowExercisePromptWhileActive;
+        const missingModule = options.missingModule || null;
         const preserveScroll = !!options.preserveScroll;
         const preservedScrollTop = preserveScroll ? this._captureConversationScrollTop() : null;
         const exerciseId = this._registerExercisePrompt(options.exerciseId, {
@@ -6684,7 +6856,13 @@ export class AiSidebar extends Component {
                         this._restoreConversationScrollTop(preservedScrollTop);
                     }
                     this._scheduleConversationReadStateSync();
-                    if (exerciseId) {
+                    if (missingModule) {
+                        this._scheduleMissingModuleCardForLastMessage(
+                            missingModule,
+                            80,
+                            receivedCountBefore + 1
+                        );
+                    } else if (exerciseId) {
                         this._scheduleExerciseActionsForLastMessage(
                             exerciseId,
                             80,
@@ -6716,7 +6894,13 @@ export class AiSidebar extends Component {
                         this._restoreConversationScrollTop(preservedScrollTop);
                     }
                     this._scheduleConversationReadStateSync();
-                    if (exerciseId) {
+                    if (missingModule) {
+                        this._scheduleMissingModuleCardForLastMessage(
+                            missingModule,
+                            80,
+                            receivedCountBefore + 1
+                        );
+                    } else if (exerciseId) {
                         this._scheduleExerciseActionsForLastMessage(
                             exerciseId,
                             80,
@@ -6752,7 +6936,7 @@ export class AiSidebar extends Component {
 
             // Remove elements added by this module.
             item.querySelectorAll(
-                ".ai_feedback_bar, .ai-msg-footer, .ai-copy-btn, .ai_feedback_popover, .ai-exercise-actions, .ai-quick-replies, .ai-quota-actions"
+                ".ai_feedback_bar, .ai-msg-footer, .ai-copy-btn, .ai_feedback_popover, .ai-exercise-actions, .ai-quick-replies, .ai-quota-actions, .ai-missing-module-card"
             ).forEach((el) => el.remove());
 
             const md =
@@ -6787,7 +6971,9 @@ export class AiSidebar extends Component {
 
         segments.appendChild(item);
 
-        if (exerciseId) {
+        if (missingModule) {
+            this._attachMissingModuleCard(item, missingModule);
+        } else if (exerciseId) {
             this._attachExerciseActions(item, exerciseId, {
                 allowWhileActive: allowExercisePromptWhileActive,
             });
@@ -6945,6 +7131,7 @@ export class AiSidebar extends Component {
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
+        this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this._clearTargetHintState?.();
         this.aiChatStore?.markRead?.();
@@ -6997,6 +7184,7 @@ export class AiSidebar extends Component {
         this.state.isLoading = true;
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
+        this._cancelPendingMissingModuleCards();
         this._clearStaleQuickReplies();
         const receivedCountBefore = this._getReceivedMessageCount();
 
@@ -7040,6 +7228,7 @@ export class AiSidebar extends Component {
             }
 
             const quickReplies = extractQuickReplies(rawPayload);
+            const missingModule = extractMissingModule(rawPayload);
             const exercise_id = this._getPromptExerciseId(response.result.exercise_id);
             const isWelcomePrompt = this._isWelcomePromptPayload(response.result || response);
             const isExerciseCompleted = this._isExerciseCompletedPayload(response.raw || response.result || response);
@@ -7048,7 +7237,18 @@ export class AiSidebar extends Component {
                 this.cancelProcess();
             }
 
-            if (quickReplies.length) {
+            if (missingModule) {
+                this._cancelPendingExerciseActions();
+                setTimeout(
+                    () =>
+                        this._scheduleMissingModuleCardForLastMessage(
+                            missingModule,
+                            80,
+                            receivedCountBefore + 1
+                        ),
+                    0
+                );
+            } else if (quickReplies.length) {
                 this._cancelPendingExerciseActions();
                 setTimeout(
                     () =>
@@ -7360,6 +7560,7 @@ export class AiSidebar extends Component {
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
+        this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this._clearTargetHintState?.();
         this.state.showButtons = false;
@@ -7417,6 +7618,7 @@ export class AiSidebar extends Component {
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
+        this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this._clearTargetHintState?.();
         this.state.showButtons = false;
