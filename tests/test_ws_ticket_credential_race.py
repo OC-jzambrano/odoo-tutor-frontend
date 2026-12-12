@@ -1,4 +1,4 @@
-"""Behavioral tests for credential lock/cache race and 401 vs 403 handling in ai_chat.py."""
+"""Behavioral tests for REPEATABLE READ snapshot race and 401 vs 403 handling in ai_chat.py."""
 
 import importlib.util
 import sys
@@ -15,7 +15,7 @@ API_BASE = "https://tutor-backend.iapps.bond"
 
 
 def _load_ai_chat_module(monkeypatch):
-    """Import odoo_mentor.controllers.ai_chat with lightweight odoo stubs."""
+    """Import odoo_mentor.controllers.ai_chat with isolated odoo and requests stubs."""
     odoo_mod = types.ModuleType("odoo")
     http_mod = types.ModuleType("odoo.http")
 
@@ -67,37 +67,107 @@ def _load_ai_chat_module(monkeypatch):
         return mod
 
     _load("odoo_mentor.constants", "odoo_mentor/constants.py")
-    _load("odoo_mentor.services.tutor_service_config", "odoo_mentor/services/tutor_service_config.py")
+    _load(
+        "odoo_mentor.services.tutor_service_config",
+        "odoo_mentor/services/tutor_service_config.py",
+    )
     _load("odoo_mentor.controllers.ai.ai_bot", "odoo_mentor/controllers/ai/ai_bot.py")
     return _load("odoo_mentor.controllers.ai_chat", "odoo_mentor/controllers/ai_chat.py")
 
 
-class FakeCursor:
-    def __init__(self, db_params, dbname="odoo19"):
-        self.db_params = db_params
+class FakeDatabase:
+    """In-memory PostgreSQL MVCC simulator modeling REPEATABLE READ vs READ COMMITTED."""
+
+    def __init__(self, initial_rows, on_advisory_lock=None):
+        self.committed_rows = dict(initial_rows)
+        self.on_advisory_lock = on_advisory_lock
+        self.cursors = []
+
+
+class FakeMVCCCursor:
+    """Cursor that freezes a REPEATABLE READ snapshot on first query unless switched to READ COMMITTED."""
+
+    def __init__(self, db, dbname="odoo19"):
+        self.db = db
         self.dbname = dbname
+        self.isolation = "repeatable_read"
+        self.snapshot = None
+        self.pending_writes = {}
         self.executed = []
+        self.committed = False
+        self.closed = False
         self._last_row = None
+        db.cursors.append(self)
+
+    def _ensure_snapshot(self):
+        if self.isolation == "repeatable_read" and self.snapshot is None:
+            self.snapshot = dict(self.db.committed_rows)
+
+    def read_visible(self, key):
+        if key in self.pending_writes:
+            return self.pending_writes[key]
+        if self.isolation == "read_committed":
+            return self.db.committed_rows.get(key)
+        self._ensure_snapshot()
+        return self.snapshot.get(key)
+
+    def stage_write(self, key, value):
+        self.pending_writes[key] = value
 
     def execute(self, query, params=None):
         self.executed.append((query, params))
-        if "SELECT value FROM ir_config_parameter" in query:
+        normalized = " ".join(query.strip().upper().split())
+        if normalized == "SET TRANSACTION ISOLATION LEVEL READ COMMITTED":
+            if self.snapshot is not None:
+                raise RuntimeError(
+                    "SET TRANSACTION ISOLATION LEVEL must be called before any query"
+                )
+            self.isolation = "read_committed"
+            return
+        if "PG_ADVISORY_XACT_LOCK" in normalized:
+            self._ensure_snapshot()
+            if callable(self.db.on_advisory_lock):
+                cb = self.db.on_advisory_lock
+                self.db.on_advisory_lock = None
+                cb(self.db)
+            return
+        if "SELECT VALUE FROM IR_CONFIG_PARAMETER" in normalized:
             key = params[0]
-            if key in self.db_params:
-                self._last_row = (self.db_params[key],)
-            else:
-                self._last_row = None
+            val = self.read_visible(key)
+            self._last_row = (val,) if val is not None else None
 
     def fetchone(self):
         return self._last_row
 
+    def commit(self):
+        self.db.committed_rows.update(self.pending_writes)
+        self.pending_writes.clear()
+        self.committed = True
+
+    def rollback(self):
+        self.pending_writes.clear()
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is None:
+            self.commit()
+        else:
+            self.rollback()
+        self.close()
+        return False
+
 
 class FakeParams:
-    """Simulates ir.config_parameter with a stale in-memory ORM cache."""
+    """Simulates ir.config_parameter backed by a cursor plus an in-memory ORM cache."""
 
-    def __init__(self, cached_params, db_params):
-        self.cached_params = dict(cached_params)
-        self.db_params = db_params
+    def __init__(self, cr, cached_params=None):
+        self.cr = cr
+        self.cached_params = dict(cached_params) if cached_params is not None else None
         self.set_calls = []
         self.flush_calls = 0
         self.cache_cleared = 0
@@ -106,19 +176,33 @@ class FakeParams:
         return self
 
     def get_param(self, key, default=""):
-        val = self.cached_params.get(key)
+        if self.cached_params is not None and key in self.cached_params:
+            val = self.cached_params[key]
+        else:
+            val = self.cr.read_visible(key)
         return default if val is None else val
 
     def set_param(self, key, value):
         self.set_calls.append((key, value))
-        self.cached_params[key] = value
-        self.db_params[key] = value
+        if self.cached_params is not None:
+            self.cached_params[key] = value
+        self.cr.stage_write(key, value)
 
     def flush_model(self, fields=None):
         self.flush_calls += 1
 
     def clear_caches(self):
         self.cache_cleared += 1
+        if self.cached_params is not None:
+            self.cached_params.clear()
+
+
+class FakeRegistry:
+    def __init__(self, db):
+        self.db = db
+
+    def cursor(self):
+        return FakeMVCCCursor(self.db)
 
 
 class FakeResponse:
@@ -131,9 +215,11 @@ class FakeResponse:
         return self._payload
 
 
-def _build_fake_request(cached_params, db_params):
-    params = FakeParams(cached_params, db_params)
-    cr = FakeCursor(db_params)
+def _build_fake_request(db, cached_params=None):
+    request_cr = FakeMVCCCursor(db)
+    request_cr._ensure_snapshot()
+    params = FakeParams(request_cr, cached_params=cached_params)
+    registry = FakeRegistry(db)
     user = types.SimpleNamespace(id=2, login="admin", name="Admin")
     httprequest = types.SimpleNamespace(
         headers={"Origin": "https://demo.example.com"},
@@ -141,37 +227,52 @@ def _build_fake_request(cached_params, db_params):
     )
 
     class FakeEnv(dict):
-        def __init__(self):
-            super().__init__({"ir.config_parameter": params})
+        def __init__(self, cr, env_params):
+            super().__init__({"ir.config_parameter": env_params})
             self.cr = cr
             self.user = user
+            self.registry = registry
 
-    return types.SimpleNamespace(env=FakeEnv(), httprequest=httprequest), params, cr
+        def __call__(self, cr=None, **kwargs):
+            target_cr = cr or self.cr
+            return FakeEnv(target_cr, FakeParams(target_cr))
+
+    return (
+        types.SimpleNamespace(env=FakeEnv(request_cr, params), httprequest=httprequest),
+        params,
+        request_cr,
+    )
 
 
-def test_ws_ticket_reads_uncached_credential_after_advisory_lock(monkeypatch):
+def test_ws_ticket_sees_concurrent_commit_across_repeatable_read_snapshot(monkeypatch):
     ai_chat = _load_ai_chat_module(monkeypatch)
-    cached = {
+    initial_rows = {
         "odoo_tutor.installation_id": INSTALLATION_ID,
         "odoo_tutor.installation_credential": "",
         "odoo_tutor.activation_status": "inactive",
         "odoo_tutor.chatbot_ws_base_url": WS_URL,
     }
-    db = {
-        **cached,
-        "odoo_tutor.installation_credential": CREDENTIAL_1,
-        "odoo_tutor.activation_status": "active",
-        "odoo_tutor.installation_api_base": API_BASE,
-    }
-    fake_req, fake_params, fake_cr = _build_fake_request(cached, db)
+
+    def commit_request_a(db):
+        db.committed_rows["odoo_tutor.installation_credential"] = CREDENTIAL_1
+        db.committed_rows["odoo_tutor.activation_status"] = "active"
+        db.committed_rows["odoo_tutor.installation_api_base"] = API_BASE
+
+    db = FakeDatabase(initial_rows, on_advisory_lock=commit_request_a)
+    fake_req, fake_params, request_cr = _build_fake_request(db, cached_params=initial_rows)
     monkeypatch.setattr(ai_chat, "request", fake_req)
+
+    assert request_cr.snapshot["odoo_tutor.installation_credential"] == ""
 
     posted_urls = []
 
     def fake_post(url, json=None, headers=None, **kwargs):
         posted_urls.append((url, headers))
         if url.endswith("/odoo/ws-ticket"):
-            return FakeResponse(200, {"ticket": "signed-ticket-1234567890", "expires_at": 9999999999})
+            return FakeResponse(
+                200,
+                {"ticket": "signed-ticket-1234567890", "expires_at": 9999999999},
+            )
         raise AssertionError(f"Unexpected POST to {url}")
 
     monkeypatch.setattr(ai_chat.requests, "post", fake_post)
@@ -183,29 +284,34 @@ def test_ws_ticket_reads_uncached_credential_after_advisory_lock(monkeypatch):
     assert len(posted_urls) == 1
     assert posted_urls[0][0].endswith("/odoo/ws-ticket")
     assert posted_urls[0][1]["Authorization"] == f"Bearer {CREDENTIAL_1}"
-    assert any("pg_advisory_xact_lock" in q for q, _ in fake_cr.executed)
-    assert any("SELECT value FROM ir_config_parameter" in q for q, _ in fake_cr.executed)
+    lock_cursors = [c for c in db.cursors if c is not request_cr]
+    assert len(lock_cursors) == 1
+    assert lock_cursors[0].isolation == "read_committed"
+    assert any("pg_advisory_xact_lock" in q for q, _ in lock_cursors[0].executed)
     assert fake_params.cache_cleared >= 1
 
 
-def test_onboarding_proxy_reads_uncached_credential_after_advisory_lock(monkeypatch):
+def test_onboarding_proxy_sees_concurrent_commit_across_repeatable_read_snapshot(monkeypatch):
     ai_chat = _load_ai_chat_module(monkeypatch)
-    cached = {
+    initial_rows = {
         "odoo_tutor.installation_id": INSTALLATION_ID,
         "odoo_tutor.installation_credential": "",
         "odoo_tutor.activation_status": "inactive",
         "odoo_tutor.chatbot_ws_base_url": WS_URL,
     }
-    db = {
-        **cached,
-        "odoo_tutor.installation_credential": CREDENTIAL_1,
-        "odoo_tutor.activation_status": "active",
-        "odoo_tutor.installation_api_base": API_BASE,
-    }
-    fake_req, fake_params, fake_cr = _build_fake_request(cached, db)
+
+    def commit_request_a(db):
+        db.committed_rows["odoo_tutor.installation_credential"] = CREDENTIAL_1
+        db.committed_rows["odoo_tutor.activation_status"] = "active"
+        db.committed_rows["odoo_tutor.installation_api_base"] = API_BASE
+
+    db = FakeDatabase(initial_rows, on_advisory_lock=commit_request_a)
+    fake_req, fake_params, request_cr = _build_fake_request(db, cached_params=initial_rows)
     monkeypatch.setattr(ai_chat, "request", fake_req)
 
-    post_mock = MagicMock(side_effect=AssertionError("Must not re-provision trial installation"))
+    post_mock = MagicMock(
+        side_effect=AssertionError("Must not re-provision trial installation")
+    )
     monkeypatch.setattr(ai_chat.requests, "post", post_mock)
 
     controller = ai_chat.AiChatController()
@@ -217,7 +323,7 @@ def test_onboarding_proxy_reads_uncached_credential_after_advisory_lock(monkeypa
     assert headers["Authorization"] == f"Bearer {CREDENTIAL_1}"
     assert origin == "https://demo.example.com"
     assert post_mock.call_count == 0
-    assert any("SELECT value FROM ir_config_parameter" in q for q, _ in fake_cr.executed)
+    assert any(c.isolation == "read_committed" for c in db.cursors if c is not request_cr)
     assert fake_params.cache_cleared >= 1
 
 
@@ -230,7 +336,8 @@ def test_ws_ticket_does_not_revoke_installation_on_http_401(monkeypatch):
         "odoo_tutor.installation_api_base": API_BASE,
         "odoo_tutor.chatbot_ws_base_url": WS_URL,
     }
-    fake_req, fake_params, _ = _build_fake_request(state, dict(state))
+    db = FakeDatabase(state)
+    fake_req, fake_params, _ = _build_fake_request(db, cached_params=state)
     monkeypatch.setattr(ai_chat, "request", fake_req)
     monkeypatch.setattr(
         ai_chat.requests,
@@ -243,26 +350,27 @@ def test_ws_ticket_does_not_revoke_installation_on_http_401(monkeypatch):
 
     assert "error" in result
     assert "revoked" not in result["error"].lower()
-    assert fake_params.db_params["odoo_tutor.activation_status"] == "active"
-    assert fake_params.db_params["odoo_tutor.installation_credential"] == CREDENTIAL_1
+    assert db.committed_rows["odoo_tutor.activation_status"] == "active"
+    assert db.committed_rows["odoo_tutor.installation_credential"] == CREDENTIAL_1
     assert ("odoo_tutor.activation_status", "revoked") not in fake_params.set_calls
 
 
-def test_ws_ticket_retries_once_on_401_when_db_has_fresher_credential(monkeypatch):
+def test_ws_ticket_401_recovery_sees_replacement_committed_after_request_snapshot(monkeypatch):
     ai_chat = _load_ai_chat_module(monkeypatch)
-    cached = {
+    initial_rows = {
         "odoo_tutor.installation_id": INSTALLATION_ID,
         "odoo_tutor.installation_credential": CREDENTIAL_1,
         "odoo_tutor.activation_status": "active",
         "odoo_tutor.installation_api_base": API_BASE,
         "odoo_tutor.chatbot_ws_base_url": WS_URL,
     }
-    db = {
-        **cached,
-        "odoo_tutor.installation_credential": CREDENTIAL_2,
-    }
-    fake_req, fake_params, _ = _build_fake_request(cached, db)
+    db = FakeDatabase(initial_rows)
+    fake_req, _, request_cr = _build_fake_request(db, cached_params=initial_rows)
     monkeypatch.setattr(ai_chat, "request", fake_req)
+
+    # Another worker commits CREDENTIAL_2 AFTER Request B's REPEATABLE READ snapshot was frozen.
+    db.committed_rows["odoo_tutor.installation_credential"] = CREDENTIAL_2
+    assert request_cr.read_visible("odoo_tutor.installation_credential") == CREDENTIAL_1
 
     seen_auth_headers = []
 
@@ -271,7 +379,10 @@ def test_ws_ticket_retries_once_on_401_when_db_has_fresher_credential(monkeypatc
         if headers["Authorization"] == f"Bearer {CREDENTIAL_1}":
             return FakeResponse(401, text="Stale credential")
         if headers["Authorization"] == f"Bearer {CREDENTIAL_2}":
-            return FakeResponse(200, {"ticket": "fresh-ticket-9876543210", "expires_at": 9999999999})
+            return FakeResponse(
+                200,
+                {"ticket": "fresh-ticket-9876543210", "expires_at": 9999999999},
+            )
         raise AssertionError("Unexpected credential")
 
     monkeypatch.setattr(ai_chat.requests, "post", fake_post)
@@ -281,7 +392,7 @@ def test_ws_ticket_retries_once_on_401_when_db_has_fresher_credential(monkeypatc
 
     assert result == {"ticket": "fresh-ticket-9876543210", "expires_at": 9999999999}
     assert seen_auth_headers == [f"Bearer {CREDENTIAL_1}", f"Bearer {CREDENTIAL_2}"]
-    assert fake_params.db_params["odoo_tutor.activation_status"] == "active"
+    assert db.committed_rows["odoo_tutor.activation_status"] == "active"
 
 
 def test_ws_ticket_revokes_installation_only_on_http_403(monkeypatch):
@@ -293,7 +404,8 @@ def test_ws_ticket_revokes_installation_only_on_http_403(monkeypatch):
         "odoo_tutor.installation_api_base": API_BASE,
         "odoo_tutor.chatbot_ws_base_url": WS_URL,
     }
-    fake_req, fake_params, _ = _build_fake_request(state, dict(state))
+    db = FakeDatabase(state)
+    fake_req, fake_params, request_cr = _build_fake_request(db, cached_params=state)
     monkeypatch.setattr(ai_chat, "request", fake_req)
     monkeypatch.setattr(
         ai_chat.requests,
@@ -305,5 +417,8 @@ def test_ws_ticket_revokes_installation_only_on_http_403(monkeypatch):
     result = controller.ws_ticket()
 
     assert "revoked" in result["error"].lower()
-    assert fake_params.db_params["odoo_tutor.activation_status"] == "revoked"
-    assert fake_params.db_params["odoo_tutor.installation_credential"] == ""
+    assert ("odoo_tutor.activation_status", "revoked") in fake_params.set_calls
+    assert ("odoo_tutor.installation_credential", "") in fake_params.set_calls
+    request_cr.commit()
+    assert db.committed_rows["odoo_tutor.activation_status"] == "revoked"
+    assert db.committed_rows["odoo_tutor.installation_credential"] == ""
