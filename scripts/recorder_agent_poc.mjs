@@ -34,10 +34,13 @@ async function loginToOdoo(page) {
   if (await loginInput.isVisible({ timeout: 5000 }).catch(() => false)) {
     await loginInput.fill(ODOO_LOGIN);
     await page.locator('input[name="password"]').fill(ODOO_PASSWORD);
-    await page.locator('button[type="submit"]').click();
+    await Promise.all([
+      page.waitForURL((url) => !url.pathname.includes("/web/login"), { timeout: 60000 }),
+      page.locator('button[type="submit"]').click(),
+    ]);
   }
-  await page.waitForSelector(".o_main_navbar, .o_home_menu", { timeout: 30000 });
-  await page.waitForTimeout(1000);
+  await page.waitForSelector(".o_web_client", { timeout: 60000 });
+  await page.waitForTimeout(2000);
 }
 
 async function openTargetApp(page, exercise) {
@@ -473,6 +476,9 @@ async function main() {
     console.log(
       `[recorder-agent] DONE in ${totalElapsedSec}s! Captured ${report.captured_recorder_steps} real Recorder steps. Est cost: $${estimatedUsd}`
     );
+  } catch (err) {
+    await page.screenshot({ path: path.join(OUT_DIR, "error.png"), fullPage: true }).catch(() => {});
+    throw err;
   } finally {
     await browser.close();
   }
