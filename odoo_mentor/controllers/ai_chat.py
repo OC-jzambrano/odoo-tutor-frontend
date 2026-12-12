@@ -99,35 +99,46 @@ class AiChatController(http.Controller):
                 _logger.debug("Could not clear ir.config_parameter caches", exc_info=True)
 
     @classmethod
-    def _read_uncached_config_param(cls, key, default=""):
-        """Read an ir.config_parameter value directly via SQL to bypass ORM cache."""
-        params = request.env["ir.config_parameter"].sudo()
-        if hasattr(params, "flush_model"):
-            params.flush_model(["key", "value"])
-        request.env.cr.execute(
+    def _read_config_param_from_cursor(cls, cr, key, default=""):
+        """Read an ir.config_parameter value directly from the given cursor."""
+        cr.execute(
             "SELECT value FROM ir_config_parameter WHERE key = %s LIMIT 1",
             (key,),
         )
-        row = request.env.cr.fetchone()
+        row = cr.fetchone()
         if not row or row[0] is None:
             return default
         return row[0]
 
-    def _ensure_installation_credential(self, params, installation_id, origin, api_base):
-        """Serialize trial provisioning under an advisory lock using uncached DB reads."""
-        request.env.cr.execute(
+    @classmethod
+    def _read_uncached_config_param(cls, key, default=""):
+        """Read an ir.config_parameter value in a fresh DB snapshot, bypassing ORM cache."""
+        registry = getattr(request.env, "registry", None)
+        if registry is not None and hasattr(registry, "cursor"):
+            with registry.cursor() as read_cr:
+                read_cr.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                return cls._read_config_param_from_cursor(read_cr, key, default)
+        params = request.env["ir.config_parameter"].sudo()
+        if hasattr(params, "flush_model"):
+            params.flush_model(["key", "value"])
+        return cls._read_config_param_from_cursor(request.env.cr, key, default)
+
+    def _provision_credential_on_cursor(
+        self, cr, params, installation_id, origin, api_base
+    ):
+        """Acquire advisory lock, inspect fresh DB rows, and provision once if needed."""
+        cr.execute(
             "SELECT pg_advisory_xact_lock(hashtext(%s))",
             ("odoo_tutor_trial_installation:" + installation_id,),
         )
-        self._invalidate_config_param_cache(params)
-        credential = self._read_uncached_config_param(
-            "odoo_tutor.installation_credential", ""
+        credential = self._read_config_param_from_cursor(
+            cr, "odoo_tutor.installation_credential", ""
         )
-        activation_status = self._read_uncached_config_param(
-            "odoo_tutor.activation_status", "inactive"
+        activation_status = self._read_config_param_from_cursor(
+            cr, "odoo_tutor.activation_status", "inactive"
         )
-        credential_api_base = self._read_uncached_config_param(
-            "odoo_tutor.installation_api_base", ""
+        credential_api_base = self._read_config_param_from_cursor(
+            cr, "odoo_tutor.installation_api_base", ""
         ).strip()
         if credential_api_base and credential_api_base != api_base:
             # Backend target changed; drop credentials/status bound to the previous backend.
@@ -163,6 +174,27 @@ class AiChatController(http.Controller):
             except (requests.RequestException, ValueError, TypeError):
                 return 503, "Tutor trial service is unavailable", "", credential_api_base
         return None, None, credential, credential_api_base
+
+    def _ensure_installation_credential(self, params, installation_id, origin, api_base):
+        """Serialize trial provisioning in a fresh READ COMMITTED transaction snapshot."""
+        registry = getattr(request.env, "registry", None)
+        if registry is not None and hasattr(registry, "cursor"):
+            with registry.cursor() as lock_cr:
+                lock_cr.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                lock_params = request.env(cr=lock_cr)["ir.config_parameter"].sudo()
+                result = self._provision_credential_on_cursor(
+                    lock_cr, lock_params, installation_id, origin, api_base
+                )
+                lock_cr.commit()
+            self._invalidate_config_param_cache(params)
+            return result
+        if hasattr(params, "flush_model"):
+            params.flush_model(["key", "value"])
+        result = self._provision_credential_on_cursor(
+            request.env.cr, params, installation_id, origin, api_base
+        )
+        self._invalidate_config_param_cache(params)
+        return result
 
     def _get_user_lang_info(self):
         raw_lang = (
