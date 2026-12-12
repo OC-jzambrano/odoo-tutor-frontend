@@ -176,6 +176,12 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
                           <div class="nlux-markdown-container"><p>This exercise requires the <strong>Sales</strong> app, which is not installed yet. Install it from Apps and refresh the page to continue.</p><div class="ai-missing-module-card" role="region" aria-label="Missing Odoo app" data-missing-module="sale_management"><div class="ai-missing-module-card-header"><span class="ai-missing-module-card-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2L17.4 16H2.6L10 3.2z"></path><line x1="10" y1="8.2" x2="10" y2="11.8"></line><circle cx="10" cy="14.2" r="0.6" fill="currentColor" stroke="none"></circle></svg></span><div class="ai-missing-module-card-meta"><div class="ai-missing-module-card-title-row"><span class="ai-missing-module-card-title">Sales</span><code class="ai-missing-module-card-code">sale_management</code></div><div class="ai-missing-module-card-hint">App required · Refresh after installing</div></div></div><div class="ai-missing-module-card-actions"><button type="button" class="ai-missing-module-open-btn" aria-label="Open Apps"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="4.5" height="4.5" rx="1"></rect><rect x="9.5" y="2" width="4.5" height="4.5" rx="1"></rect><rect x="2" y="9.5" width="4.5" height="4.5" rx="1"></rect><rect x="9.5" y="9.5" width="4.5" height="4.5" rx="1"></rect></svg><span>Open Apps</span></button></div></div></div>
                         </div>
                       </div>
+
+                      <div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-creator-reward-item" data-testid="creator-reward-item">
+                        <div class="nlux-comp-message">
+                          <div class="nlux-markdown-container ai-creator-reward-card" role="region" aria-label="Creator reward"><div class="ai-creator-reward-copy"><span class="ai-creator-reward-text">Record 1 exercise and get</span><strong class="ai-creator-reward-days">+15 free days</strong></div><button type="button" class="ai-creator-reward-btn"><span>Record an exercise</span><span aria-hidden="true"> →</span></button></div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -252,19 +258,32 @@ function buildFloatingBubbleHtml({ viewportWidth = 1280, viewportHeight = 760 } 
     class="ai-floating-button has-preview"
     style="transform: translate3d(${dragX}px, ${dragY}px, 0);"
   >
-    <div class="ai-owl-preview" role="button" tabindex="0">
-      <button type="button" class="ai-owl-preview-close" aria-label="Close preview">×</button>
-      <div class="ai-owl-preview-time">Just now</div>
-      <div class="ai-owl-preview-text">Your trial quota has finished. Get a subscription to continue.</div>
-      <div class="ai-owl-quota-actions" role="group" aria-label="Subscription actions">
-        <a
-          class="ai-owl-quota-plan-btn"
-          href="https://odoo-tutor.odoo.com/pricing"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Get a subscription</a>
+    <div class="ai-owl-bubble-stack">
+      <div class="ai-owl-preview ai-owl-creator-nudge" role="status">
+        <button type="button" class="ai-owl-preview-close ai-owl-creator-nudge-close" aria-label="Dismiss suggestion">×</button>
+        <div class="ai-owl-creator-nudge-row">
+          <div class="ai-owl-creator-nudge-copy">
+            <span>Record 1 exercise and get</span>
+            <strong>+15 free days</strong>
+          </div>
+          <button type="button" class="ai-owl-creator-nudge-btn">Create →</button>
+        </div>
       </div>
-      <div class="ai-owl-preview-tail"></div>
+
+      <div class="ai-owl-preview" role="button" tabindex="0">
+        <button type="button" class="ai-owl-preview-close" aria-label="Close preview">×</button>
+        <div class="ai-owl-preview-time">Just now</div>
+        <div class="ai-owl-preview-text">Your trial quota has finished. Get a subscription to continue.</div>
+        <div class="ai-owl-quota-actions" role="group" aria-label="Subscription actions">
+          <a
+            class="ai-owl-quota-plan-btn"
+            href="https://odoo-tutor.odoo.com/pricing"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Get a subscription</a>
+        </div>
+        <div class="ai-owl-preview-tail"></div>
+      </div>
     </div>
 
     <button class="ai-owl-trigger" type="button" aria-label="Open Odoo Tutor">
@@ -742,14 +761,14 @@ const SCENARIOS = [
     name: "sidebar-desktop-light",
     kind: "sidebar",
     theme: "light",
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: 1440, height: 1040 },
     sidebarWidth: "600px",
   },
   {
     name: "sidebar-desktop-dark",
     kind: "sidebar",
     theme: "dark",
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: 1440, height: 1040 },
     sidebarWidth: "600px",
   },
   {
@@ -1399,6 +1418,10 @@ async function run() {
           const missingBubble = missingItem?.querySelector(".nlux-markdown-container");
           const missingCard = missingItem?.querySelector(".ai-missing-module-card");
           const missingBtn = missingItem?.querySelector(".ai-missing-module-open-btn");
+          const rewardItem = document.querySelector('[data-testid="creator-reward-item"]');
+          const rewardCard = rewardItem?.querySelector(".ai-creator-reward-card");
+          const rewardDays = rewardItem?.querySelector(".ai-creator-reward-days");
+          const rewardBtn = rewardItem?.querySelector(".ai-creator-reward-btn");
           const yesBtn = document.querySelector(".ai-exercise-choice-yes");
           const markdownItem = document.querySelector('[data-testid="markdown-item"]');
           const markdownText = markdownItem?.textContent || "";
@@ -1412,6 +1435,9 @@ async function run() {
           const missingCardRect = missingCard?.getBoundingClientRect();
           const missingBtnRect = missingBtn?.getBoundingClientRect();
           const missingBtnStyle = missingBtn ? getComputedStyle(missingBtn) : null;
+          const rewardCardRect = rewardCard?.getBoundingClientRect();
+          const rewardDaysStyle = rewardDays ? getComputedStyle(rewardDays) : null;
+          const rewardBtnStyle = rewardBtn ? getComputedStyle(rewardBtn) : null;
           const yesStyle = getComputedStyle(yesBtn);
 
           return {
@@ -1437,6 +1463,13 @@ async function run() {
                 missingBtnRect.left >= missingCardRect.left - 1 &&
                 missingBtnRect.right <= missingCardRect.right + 1,
               fitsSidebar: missingCardRect.right <= sidebarRect.right + 1,
+            } : null,
+            creatorRewardCard: rewardCard && rewardDays && rewardBtn ? {
+              daysColor: rewardDaysStyle.color,
+              daysFontSize: parseFloat(rewardDaysStyle.fontSize),
+              btnColor: rewardBtnStyle.color,
+              whiteSpace: getComputedStyle(rewardCard).whiteSpace,
+              fitsSidebar: rewardCardRect.right <= sidebarRect.right + 1,
             } : null,
             yesBtnColor: yesStyle.color,
             markdownBoldCount: strongCount,
@@ -1491,6 +1524,23 @@ async function run() {
           }
           if (!mc.cardFitsBubble || !mc.btnFitsCard || !mc.fitsSidebar) {
             failures.push(`${scenario.name}: missingModuleCard overflows bubble, card, or sidebar`);
+          }
+        }
+        const rc = metrics.creatorRewardCard;
+        if (!rc) {
+          failures.push(`${scenario.name}: creatorRewardCard not rendered`);
+        } else {
+          if (rc.daysFontSize < 16) {
+            failures.push(`${scenario.name}: creatorRewardCard daysFontSize is ${rc.daysFontSize}px (< 16px)`);
+          }
+          if (rc.btnColor !== "rgb(255, 255, 255)") {
+            failures.push(`${scenario.name}: creatorRewardCard btnColor is ${rc.btnColor}, expected rgb(255, 255, 255)`);
+          }
+          if (rc.whiteSpace !== "normal") {
+            failures.push(`${scenario.name}: creatorRewardCard whiteSpace is ${rc.whiteSpace}, expected normal`);
+          }
+          if (!rc.fitsSidebar) {
+            failures.push(`${scenario.name}: creatorRewardCard overflows sidebar`);
           }
         }
       }
