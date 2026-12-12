@@ -21,6 +21,16 @@ on:
         required: false
         default: "gpt-4.1-mini"
         type: string
+      save_to_backend:
+        description: "Save the captured RecordingDraft to the Tutor backend via /ai_chat/recording_drafts/save"
+        required: false
+        default: false
+        type: boolean
+      polish_draft:
+        description: "Polish captured steps via /ai_chat/recording_drafts/polish before saving"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -118,6 +128,8 @@ jobs:
           EXERCISE_FILE: ${{ inputs.exercise_file }}
           AGENT_MODEL: ${{ inputs.agent_model }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SAVE_TO_BACKEND: ${{ inputs.save_to_backend }}
+          POLISH_DRAFT: ${{ inputs.polish_draft }}
         run: node scripts/recorder_agent_poc.mjs
 
       - name: Publish POC summary
@@ -132,8 +144,11 @@ jobs:
               out.push(`- **Exercise:** \`${r.exercise_id}\``);
               out.push(`- **Mode:** \`${r.mode}\``);
               out.push(`- **Elapsed:** \`${r.elapsed_seconds}s\``);
-              out.push(`- **Input steps:** \`${r.input_steps}\` → **Captured Recorder steps:** \`${r.captured_recorder_steps}\``);
+              out.push(`- **Input steps:** \`${r.input_steps}\` → **Captured raw:** \`${r.captured_recorder_steps}\` → **Draft payload steps:** \`${r.draft_payload_steps ?? r.captured_recorder_steps}\``);
               out.push(`- **Tokens:** prompt=\`${r.tokens.prompt}\`, completion=\`${r.tokens.completion}\` | **Est. cost:** \`$${r.estimated_usd}\``);
+              if (r.backend_save?.enabled) {
+                out.push(`- **Backend save:** saved=\`${r.backend_save.saved}\`, polished=\`${r.backend_save.polished}\`, recording_id=\`${r.backend_save.recording_id || ""}\`, status=\`${r.backend_save.review_status || r.backend_save.error || ""}\``);
+              }
             } else {
               out.push("Report not generated (see job logs).");
             }

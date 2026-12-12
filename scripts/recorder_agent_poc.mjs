@@ -1,7 +1,9 @@
 /* eslint-disable */
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { chromium } from "@playwright/test";
+import { buildRecordingDraftPayload } from "../odoo_mentor/static/src/core/recording_draft.js";
 
 const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
 const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
@@ -12,6 +14,8 @@ const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
 const OUT_DIR = process.env.OUT_DIR || "test-results/recorder-agent";
+const SAVE_TO_BACKEND = String(process.env.SAVE_TO_BACKEND || "false").toLowerCase() === "true";
+const POLISH_DRAFT = String(process.env.POLISH_DRAFT || "true").toLowerCase() !== "false";
 
 // Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
 const INPUT_COST_PER_M = 0.4;
@@ -447,6 +451,57 @@ async function main() {
 
     // Extract the REAL captured draft from window.aiRecorder!
     const capturedState = await page.evaluate(() => window.aiRecorder.getSessionState());
+    let draftPayload = buildRecordingDraftPayload({
+      recordingId: capturedState?.sessionId || crypto.randomUUID(),
+      title: capturedState?.title || exercise.goal || exercise.exercise_id,
+      module: capturedState?.module || exercise.required_module || "stock",
+      steps: Array.isArray(capturedState?.steps) ? capturedState.steps : [],
+    });
+
+    let backendSave = { enabled: SAVE_TO_BACKEND, saved: false, polished: false };
+    if (SAVE_TO_BACKEND) {
+      if (POLISH_DRAFT) {
+        const polishRes = await page.evaluate(async (draft) => {
+          const resp = await fetch("/ai_chat/recording_drafts/polish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", method: "call", params: { draft } }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          return { httpStatus: resp.status, result: data?.result || null, error: data?.error || null };
+        }, draftPayload);
+        const polishedSteps = polishRes?.result?.steps || polishRes?.result?.draft?.steps;
+        if (Array.isArray(polishedSteps) && polishedSteps.length > 0) {
+          draftPayload = { ...draftPayload, steps: polishedSteps };
+          backendSave.polished = true;
+        } else {
+          backendSave.polish_warning =
+            polishRes?.result?.error || polishRes?.error?.message || `HTTP ${polishRes?.httpStatus}`;
+        }
+      }
+
+      const saveRes = await page.evaluate(async (draft) => {
+        const resp = await fetch("/ai_chat/recording_drafts/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", method: "call", params: { draft } }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        return { httpStatus: resp.status, result: data?.result || null, error: data?.error || null };
+      }, draftPayload);
+
+      const errMsg = saveRes?.result?.error || saveRes?.error?.message || null;
+      backendSave = {
+        ...backendSave,
+        saved: !errMsg && saveRes?.httpStatus === 200,
+        http_status: saveRes?.httpStatus,
+        recording_id: saveRes?.result?.recording_id || draftPayload.recording_id,
+        review_status: saveRes?.result?.review_status || saveRes?.result?.status || null,
+        error: errMsg,
+      };
+      console.log("[recorder-agent] Backend save result:", JSON.stringify(backendSave));
+    }
+
     const totalElapsedSec = Number(((Date.now() - startedAt) / 1000).toFixed(2));
     const estimatedUsd = Number(
       (
@@ -462,11 +517,13 @@ async function main() {
       elapsed_seconds: totalElapsedSec,
       input_steps: exercise.steps.length,
       captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
+      draft_payload_steps: Array.isArray(draftPayload?.steps) ? draftPayload.steps.length : 0,
       tokens: {
         prompt: totalPromptTokens,
         completion: totalCompletionTokens,
       },
       estimated_usd: estimatedUsd,
+      backend_save: backendSave,
       executed_steps: stepResults,
     };
 
@@ -474,10 +531,14 @@ async function main() {
       path.join(OUT_DIR, "captured-draft.json"),
       JSON.stringify(capturedState, null, 2)
     );
+    fs.writeFileSync(
+      path.join(OUT_DIR, "recording-draft-payload.json"),
+      JSON.stringify(draftPayload, null, 2)
+    );
     fs.writeFileSync(path.join(OUT_DIR, "report.json"), JSON.stringify(report, null, 2));
 
     console.log(
-      `[recorder-agent] DONE in ${totalElapsedSec}s! Captured ${report.captured_recorder_steps} real Recorder steps. Est cost: $${estimatedUsd}`
+      `[recorder-agent] DONE in ${totalElapsedSec}s! Captured ${report.captured_recorder_steps} raw / ${report.draft_payload_steps} draft steps. Est cost: $${estimatedUsd}`
     );
   } catch (err) {
     await page.screenshot({ path: path.join(OUT_DIR, "error.png"), fullPage: true }).catch(() => {});
