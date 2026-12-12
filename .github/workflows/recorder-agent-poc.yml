@@ -144,7 +144,12 @@ jobs:
               out.push("| # | Action / Type | Model | Field / Target Key | Label |");
               out.push("|---|---|---|---|---|");
               for (const [i, s] of (d.steps || []).entries()) {
-                out.push(`| ${i + 1} | \`${s.event_type || s.type || ""}\` | \`${s.model || ""}\` | \`${s.field || s.target_key || ""}\` | ${s.label || s.instruction || ""} |`);
+                const t = s.target || {};
+                const action = t.action || s.event_type || s.type || "";
+                const model = t.model || s.model || "";
+                const key = t.field || t.target_key || t.xmlid || s.field || s.target_key || "";
+                const label = t.label || s.label || s.instruction || "";
+                out.push(`| ${i + 1} | \`${action}\` | \`${model}\` | \`${key}\` | ${label} |`);
               }
             }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
