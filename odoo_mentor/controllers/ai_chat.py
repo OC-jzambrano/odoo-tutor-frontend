@@ -75,16 +75,174 @@ class AiChatController(http.Controller):
         )
         return (ws_base_url or "").strip() or default_ws_url
 
+    @staticmethod
+    def _is_valid_installation_credential(credential):
+        return (
+            isinstance(credential, str)
+            and 32 <= len(credential) <= 4096
+            and not any(ord(char) < 32 for char in credential)
+        )
+
+    @staticmethod
+    def _invalidate_config_param_cache(params):
+        """Clear ir.config_parameter ORM cache so concurrent writes become visible."""
+        get_param_fn = getattr(params, "_get_param", None)
+        if hasattr(get_param_fn, "clear_cache"):
+            try:
+                get_param_fn.clear_cache(params)
+            except Exception:
+                _logger.debug("Could not clear ir.config_parameter._get_param cache", exc_info=True)
+        elif hasattr(params, "clear_caches"):
+            try:
+                params.clear_caches()
+            except Exception:
+                _logger.debug("Could not clear ir.config_parameter caches", exc_info=True)
+
+    @classmethod
+    def _read_config_param_from_cursor(cls, cr, key, default=""):
+        """Read an ir.config_parameter value directly from the given cursor."""
+        cr.execute(
+            "SELECT value FROM ir_config_parameter WHERE key = %s LIMIT 1",
+            (key,),
+        )
+        row = cr.fetchone()
+        if not row or row[0] is None:
+            return default
+        return row[0]
+
+    @classmethod
+    def _read_uncached_config_param(cls, key, default=""):
+        """Read an ir.config_parameter value in a fresh DB snapshot, bypassing ORM cache."""
+        registry = getattr(request.env, "registry", None)
+        if registry is not None and hasattr(registry, "cursor"):
+            with registry.cursor() as read_cr:
+                read_cr.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                return cls._read_config_param_from_cursor(read_cr, key, default)
+        params = request.env["ir.config_parameter"].sudo()
+        if hasattr(params, "flush_model"):
+            params.flush_model(["key", "value"])
+        return cls._read_config_param_from_cursor(request.env.cr, key, default)
+
+    def _provision_credential_on_cursor(
+        self, cr, params, installation_id, origin, api_base
+    ):
+        """Acquire advisory lock, inspect fresh DB rows, and provision once if needed."""
+        cr.execute(
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            ("odoo_tutor_trial_installation:" + installation_id,),
+        )
+        credential = self._read_config_param_from_cursor(
+            cr, "odoo_tutor.installation_credential", ""
+        )
+        activation_status = self._read_config_param_from_cursor(
+            cr, "odoo_tutor.activation_status", "inactive"
+        )
+        credential_api_base = self._read_config_param_from_cursor(
+            cr, "odoo_tutor.installation_api_base", ""
+        ).strip()
+        if credential_api_base and credential_api_base != api_base:
+            # Backend target changed; drop credentials/status bound to the previous backend.
+            params.set_str("odoo_tutor.installation_credential", "")
+            params.set_str("odoo_tutor.activation_status", "inactive")
+            params.set_str("odoo_tutor.installation_api_base", "")
+            credential = ""
+            activation_status = "inactive"
+            credential_api_base = ""
+        if activation_status == "revoked":
+            return 403, "Tutor service installation was revoked", "", credential_api_base
+        if not credential:
+            try:
+                provisioned = requests.post(
+                    api_base + "/odoo/trial-installation",
+                    json={
+                        "installation_id": installation_id,
+                        "origin": origin,
+                        "addon_version": "20.0.1.0.0",
+                    },
+                    timeout=(3, 10),
+                    allow_redirects=False,
+                )
+                if provisioned.status_code != 200:
+                    return 503, "Tutor trial service is unavailable", "", credential_api_base
+                credential = parse_activation_response(
+                    provisioned.json(), installation_id
+                )
+                params.set_str("odoo_tutor.installation_credential", credential)
+                params.set_str("odoo_tutor.activation_status", "active")
+                params.set_str("odoo_tutor.installation_api_base", api_base)
+                credential_api_base = api_base
+            except (requests.RequestException, ValueError, TypeError):
+                return 503, "Tutor trial service is unavailable", "", credential_api_base
+        return None, None, credential, credential_api_base
+
+    def _ensure_installation_credential(self, params, installation_id, origin, api_base):
+        """Serialize trial provisioning in a fresh READ COMMITTED transaction snapshot."""
+        registry = getattr(request.env, "registry", None)
+        if registry is not None and hasattr(registry, "cursor"):
+            with registry.cursor() as lock_cr:
+                lock_cr.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
+                lock_params = request.env(cr=lock_cr)["ir.config_parameter"].sudo()
+                result = self._provision_credential_on_cursor(
+                    lock_cr, lock_params, installation_id, origin, api_base
+                )
+                lock_cr.commit()
+            self._invalidate_config_param_cache(params)
+            return result
+        if hasattr(params, "flush_model"):
+            params.flush_model(["key", "value"])
+        result = self._provision_credential_on_cursor(
+            request.env.cr, params, installation_id, origin, api_base
+        )
+        self._invalidate_config_param_cache(params)
+        return result
+
     def _get_user_lang_info(self):
         raw_lang = (
             getattr(request.env.user, "lang", None)
-            or (request.env.context or {}).get("lang")
+            or (getattr(request.env, "context", None) or {}).get("lang")
             or "en_US"
         )
         clean_raw = str(raw_lang).strip() if raw_lang else "en_US"
         primary = clean_raw.lower().replace("-", "_").split("_")[0]
         user_lang = "es" if primary == "es" else "en"
         return user_lang, clean_raw or "en_US"
+
+    @classmethod
+    def _read_config_params_from_cursor(cls, cr, keys):
+        """Read multiple ir.config_parameter values in a single query from the given cursor."""
+        placeholders = ", ".join(["%s"] * len(keys))
+        cr.execute(
+            f"SELECT key, value FROM ir_config_parameter WHERE key IN ({placeholders})",
+            tuple(keys),
+        )
+        rows = cr.fetchall() or []
+        return {row[0]: row[1] for row in rows if row and row[0] is not None}
+
+    @classmethod
+    def _read_uncached_config_params(cls, keys):
+        """Read multiple ir.config_parameter values atomically from a fresh DB snapshot."""
+        registry = getattr(request.env, "registry", None)
+        if registry is not None and hasattr(registry, "cursor"):
+            with registry.cursor() as read_cr:
+                return cls._read_config_params_from_cursor(read_cr, keys)
+        params = request.env["ir.config_parameter"].sudo()
+        if hasattr(params, "flush_model"):
+            params.flush_model(["key", "value"])
+        return cls._read_config_params_from_cursor(request.env.cr, keys)
+
+    def _refresh_credential_after_401(self, params, current_credential, expected_api_base):
+        """Re-read credential + backend binding atomically after 401; retry only if bound to same backend."""
+        self._invalidate_config_param_cache(params)
+        fresh_values = self._read_uncached_config_params(
+            ("odoo_tutor.installation_credential", "odoo_tutor.installation_api_base")
+        )
+        fresh = fresh_values.get("odoo_tutor.installation_credential") or ""
+        fresh_api_base = (fresh_values.get("odoo_tutor.installation_api_base") or "").strip()
+        if fresh_api_base != expected_api_base:
+            return None
+        if fresh and fresh != current_credential and self._is_valid_installation_credential(fresh):
+            return fresh
+        return None
 
     @http.route("/ai_chat/ws_config", type="jsonrpc", auth="user")
     def ws_config(self, **kwargs):
@@ -120,49 +278,20 @@ class AiChatController(http.Controller):
         except (TypeError, ValueError, UnicodeError):
             return {"error": "Odoo public HTTPS URL is not configured"}
         credential_api_base = params.get_str("odoo_tutor.installation_api_base", "").strip()
+        backend_changed = False
         if credential_api_base and credential_api_base != api_base:
-            # Backend target changed; drop credentials/status bound to the previous backend.
-            params.set_str("odoo_tutor.installation_credential", "")
-            params.set_str("odoo_tutor.activation_status", "inactive")
-            params.set_str("odoo_tutor.installation_api_base", "")
-            credential = ""
-            activation_status = "inactive"
-        if activation_status == "revoked":
+            backend_changed = True
+        if activation_status == "revoked" and not backend_changed:
             return {"error": "Tutor service installation was revoked"}
-        if not credential:
-            # Serialize first trial registration to avoid credential rotation.
-            request.env.cr.execute(
-                "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                ("odoo_tutor_trial_installation:" + installation_id,),
+        if not credential or backend_changed:
+            _err_status, err_msg, credential, credential_api_base = (
+                self._ensure_installation_credential(
+                    params, installation_id, origin, api_base
+                )
             )
-            credential = params.get_str("odoo_tutor.installation_credential", "")
-            if not credential:
-                try:
-                    provisioned = requests.post(
-                        api_base + "/odoo/trial-installation",
-                        json={
-                            "installation_id": installation_id,
-                            "origin": origin,
-                            "addon_version": "20.0.1.0.0",
-                        },
-                        timeout=(3, 10),
-                        allow_redirects=False,
-                    )
-                    if provisioned.status_code != 200:
-                        return {"error": "Tutor trial service is unavailable"}
-                    credential = parse_activation_response(
-                        provisioned.json(), installation_id
-                    )
-                    params.set_str("odoo_tutor.installation_credential", credential)
-                    params.set_str("odoo_tutor.activation_status", "active")
-                    params.set_str("odoo_tutor.installation_api_base", api_base)
-                except (requests.RequestException, ValueError, TypeError):
-                    return {"error": "Tutor trial service is unavailable"}
-        if (
-            not isinstance(credential, str)
-            or not 32 <= len(credential) <= 4096
-            or any(ord(char) < 32 for char in credential)
-        ):
+            if err_msg:
+                return {"error": err_msg}
+        if not self._is_valid_installation_credential(credential):
             return {"error": "Tutor service installation is not active"}
         try:
             ticket_payload = {
@@ -193,8 +322,24 @@ class AiChatController(http.Controller):
                 timeout=(3, 8),
                 allow_redirects=False,
             )
+            if response.status_code == 401:
+                fresh_credential = self._refresh_credential_after_401(
+                    params, credential, api_base
+                )
+                if fresh_credential:
+                    credential = fresh_credential
+                    response = requests.post(
+                        api_base + "/odoo/ws-ticket",
+                        json=ticket_payload,
+                        headers={
+                            "Authorization": "Bearer " + credential,
+                            "X-Odoo-Lang": user_lang,
+                        },
+                        timeout=(3, 8),
+                        allow_redirects=False,
+                    )
             if response.status_code != 200:
-                if response.status_code in (401, 403):
+                if response.status_code == 403:
                     params.set_str("odoo_tutor.activation_status", "revoked")
                     params.set_str("odoo_tutor.installation_credential", "")
                     return {"error": "Tutor service installation was revoked; activate it again"}
@@ -205,6 +350,13 @@ class AiChatController(http.Controller):
                     origin,
                     detail_text,
                 )
+                if response.status_code == 401:
+                    return {
+                        "error": (
+                            "Tutor service authentication failed; retry or check "
+                            "installation credentials"
+                        )
+                    }
                 if (
                     response.status_code == 422
                     and origin.startswith("http://")
@@ -848,9 +1000,6 @@ class AiChatController(http.Controller):
         """Resolve authenticated backend URL and server-trusted headers for onboarding."""
         params = request.env["ir.config_parameter"].sudo()
         activation_status = params.get_str("odoo_tutor.activation_status", "inactive")
-        if activation_status == "revoked":
-            return {"error": "Tutor service installation was revoked", "status": 403}, None
-
         raw_installation_id = params.get_str("odoo_tutor.installation_id", "")
         credential = params.get_str("odoo_tutor.installation_credential", "")
         try:
@@ -867,46 +1016,17 @@ class AiChatController(http.Controller):
             return {"error": "Tutor installation is not configured", "status": 503}, None
 
         credential_api_base = params.get_str("odoo_tutor.installation_api_base", "").strip()
-        if credential_api_base and credential_api_base != api_base:
-            params.set_str("odoo_tutor.installation_credential", "")
-            params.set_str("odoo_tutor.activation_status", "inactive")
-            params.set_str("odoo_tutor.installation_api_base", "")
-            credential = ""
-
-        if not credential:
-            request.env.cr.execute(
-                "SELECT pg_advisory_xact_lock(hashtext(%s))",
-                ("odoo_tutor_trial_installation:" + installation_id,),
+        backend_changed = bool(credential_api_base and credential_api_base != api_base)
+        if activation_status == "revoked" and not backend_changed:
+            return {"error": "Tutor service installation was revoked", "status": 403}, None
+        if not credential or backend_changed:
+            err_status, err_msg, credential, _ = self._ensure_installation_credential(
+                params, installation_id, origin, api_base
             )
-            credential = params.get_str("odoo_tutor.installation_credential", "")
-            if not credential:
-                try:
-                    provisioned = requests.post(
-                        api_base + "/odoo/trial-installation",
-                        json={
-                            "installation_id": installation_id,
-                            "origin": origin,
-                            "addon_version": "20.0.1.0.0",
-                        },
-                        timeout=(3, 10),
-                        allow_redirects=False,
-                    )
-                    if provisioned.status_code != 200:
-                        return {"error": "Tutor trial service is unavailable", "status": 503}, None
-                    credential = parse_activation_response(
-                        provisioned.json(), installation_id
-                    )
-                    params.set_str("odoo_tutor.installation_credential", credential)
-                    params.set_str("odoo_tutor.activation_status", "active")
-                    params.set_str("odoo_tutor.installation_api_base", api_base)
-                except (requests.RequestException, ValueError, TypeError):
-                    return {"error": "Tutor trial service is unavailable", "status": 503}, None
+            if err_msg:
+                return {"error": err_msg, "status": err_status or 503}, None
 
-        if (
-            not isinstance(credential, str)
-            or not 32 <= len(credential) <= 4096
-            or any(ord(char) < 32 for char in credential)
-        ):
+        if not self._is_valid_installation_credential(credential):
             return {"error": "Tutor service installation is not active", "status": 401}, None
 
         headers = {
