@@ -33,8 +33,17 @@ def _load_ai_chat_module(monkeypatch):
     http_mod.request = None
     odoo_mod.http = http_mod
 
+    requests_mod = types.ModuleType("requests")
+
+    class DummyRequestException(Exception):
+        pass
+
+    requests_mod.RequestException = DummyRequestException
+    requests_mod.post = None
+
     monkeypatch.setitem(sys.modules, "odoo", odoo_mod)
     monkeypatch.setitem(sys.modules, "odoo.http", http_mod)
+    monkeypatch.setitem(sys.modules, "requests", requests_mod)
 
     pkg_odoo_mentor = types.ModuleType("odoo_mentor")
     pkg_odoo_mentor.__path__ = [str(ROOT / "odoo_mentor")]
