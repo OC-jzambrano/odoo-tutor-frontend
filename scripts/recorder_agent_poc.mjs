@@ -31,14 +31,13 @@ function fold(value) {
 async function loginToOdoo(page) {
   await page.goto(`${ODOO_BASE_URL}/web/login`, { waitUntil: "domcontentloaded" });
   const loginInput = page.locator('input[name="login"]');
-  if (await loginInput.isVisible({ timeout: 5000 }).catch(() => false)) {
-    await loginInput.fill(ODOO_LOGIN);
-    await page.locator('input[name="password"]').fill(ODOO_PASSWORD);
-    await Promise.all([
-      page.waitForURL((url) => !url.pathname.includes("/web/login"), { timeout: 60000 }),
-      page.locator('button[type="submit"]').click(),
-    ]);
-  }
+  await loginInput.waitFor({ state: "visible", timeout: 30000 });
+  await loginInput.fill(ODOO_LOGIN);
+  await page.locator('input[name="password"]').fill(ODOO_PASSWORD);
+  await Promise.all([
+    page.waitForURL((url) => !url.pathname.includes("/web/login"), { timeout: 60000 }),
+    page.locator('button[type="submit"]').click(),
+  ]);
   await page.waitForSelector(".o_web_client", { timeout: 60000 });
   await page.waitForTimeout(2000);
 }
