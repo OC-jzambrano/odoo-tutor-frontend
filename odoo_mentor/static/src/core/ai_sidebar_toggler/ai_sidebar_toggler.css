@@ -972,10 +972,10 @@
 
 /* Proactive Creator Nudge Hint (Option B) */
 .ai-owl-creator-nudge {
-    background: #1e293b !important;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
     color: #ffffff !important;
-    padding: 12px 42px 12px 14px !important;
+    padding: 14px 44px 14px 16px !important;
     border-radius: 16px !important;
     cursor: default !important;
     box-shadow: 0 14px 28px rgba(15, 23, 42, 0.28) !important;
@@ -984,30 +984,37 @@
 .ai-owl-creator-nudge-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
 }
 
 .ai-owl-creator-nudge-copy {
     flex: 1 1 auto;
-    font-size: 12.2px;
-    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
     color: rgba(255, 255, 255, 0.92);
 }
 
 .ai-owl-creator-nudge-copy strong {
     color: #fde68a;
-    font-weight: 700;
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
 }
 
 .ai-owl-creator-nudge-btn {
     flex: 0 0 auto;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: #875a7b;
     color: #ffffff;
-    font-size: 11.6px;
+    font-size: 13px;
     font-weight: 700;
-    padding: 6px 11px;
+    padding: 8px 14px;
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.16s ease, transform 0.16s ease;

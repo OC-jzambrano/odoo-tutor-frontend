@@ -3394,23 +3394,24 @@ export class AiSidebar extends Component {
         if (segments.querySelector('[data-ai-creator-reward-nudge="true"]')) return;
 
         const item = document.createElement("div");
-        item.className = "nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item";
+        item.className = "nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-creator-reward-item";
         item.dataset.aiCreatorRewardNudge = "true";
-        item.innerHTML = `
-            <div class="nlux-comp-message">
-                <div class="nlux-markdown-container ai-quest-card" role="region">
-                    <div class="ai-quest-lead">
-                        ${this._escapeHtml(this.translate("Nice work completing an exercise! Record 1 workflow for your team and unlock"))}
-                        <strong>${this._escapeHtml(this.translate("+15 extra days free"))}</strong>.
-                    </div>
-                    <div class="mt-2">
-                        <button type="button" class="ai-quest-item is-featured" data-ai-open-recorder-nudge="1">
-                            <span class="ai-quest-cta">${this._escapeHtml(this.translate("Record an exercise"))} →</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
+        const leadCopy = this._escapeHtml(this.translate("Record 1 exercise & get"));
+        const rewardDays = this._escapeHtml(this.translate("+15 free days"));
+        const ctaLabel = this._escapeHtml(this.translate("Record an exercise"));
+        const regionLabel = this._escapeHtml(this.translate("Creator reward"));
+        item.innerHTML =
+            `<div class="nlux-comp-message">` +
+            `<div class="nlux-markdown-container ai-creator-reward-card" role="region" aria-label="${regionLabel}">` +
+            `<div class="ai-creator-reward-copy">` +
+            `<span class="ai-creator-reward-text">${leadCopy}</span>` +
+            `<strong class="ai-creator-reward-days">${rewardDays}</strong>` +
+            `</div>` +
+            `<button type="button" class="ai-creator-reward-btn" data-ai-open-recorder-nudge="1">` +
+            `<span>${ctaLabel}</span><span aria-hidden="true"> →</span>` +
+            `</button>` +
+            `</div>` +
+            `</div>`;
         item.querySelector("[data-ai-open-recorder-nudge]")?.addEventListener("click", (ev) => {
             ev.preventDefault();
             ev.stopPropagation();

@@ -1041,6 +1041,44 @@ msgstr "+15 días extra gratis"
 #. module: odoo_mentor
 #. odoo-javascript
 #: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "+15 free days"
+msgstr "+15 días gratis"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Record 1 exercise & get"
+msgstr "Graba 1 ejercicio y obtén"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Creator reward"
+msgstr "Recompensa de creador"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Open Apps"
+msgstr "Abrir Aplicaciones"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "App required · Refresh after installing"
+msgstr "App requerida · Recarga tras instalar"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Missing Odoo app"
+msgstr "App de Odoo no instalada"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
 msgid "Create"
 msgstr "Crear"
 

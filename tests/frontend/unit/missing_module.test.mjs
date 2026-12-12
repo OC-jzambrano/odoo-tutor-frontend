@@ -104,4 +104,46 @@ describe("missing_module helper", () => {
     it("gracefully resolves false when actionService is unavailable", async () => {
         await expect(openAppsForModule(null, { technicalName: "crm" })).resolves.toBe(false);
     });
+
+    it("falls back to inferring missing module from plain-text EN and ES warnings", () => {
+        expect(
+            extractMissingModule({
+                response:
+                    "I have a guided exercise for this, but the Inventory app is not installed in your Odoo database yet. Please install Inventory from Apps, refresh, and ask me again to start it step by step.",
+            })
+        ).toEqual({
+            technicalName: "stock",
+            displayName: "Inventory",
+            actionLabel: null,
+        });
+
+        expect(
+            extractMissingModule({
+                raw: {
+                    response:
+                        "Tengo un ejercicio guiado para esto, pero la app de Ventas aún no está instalada en tu base de datos de Odoo. Instálala desde Aplicaciones y recarga.",
+                },
+            })
+        ).toEqual({
+            technicalName: "sale_management",
+            displayName: "Ventas",
+            actionLabel: null,
+        });
+
+        expect(
+            extractMissingModule({
+                response: "You can configure products inside the Inventory menu.",
+            })
+        ).toBeNull();
+    });
+
+    it("falls back to displayName filter when technicalName is unknown", () => {
+        expect(
+            buildOpenAppsActionOptions({ technicalName: "", displayName: "Custom App" })
+        ).toEqual({
+            additionalContext: {
+                search_default_name: "Custom App",
+            },
+        });
+    });
 });
