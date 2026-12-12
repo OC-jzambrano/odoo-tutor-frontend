@@ -164,8 +164,20 @@ class AiChatController(http.Controller):
                 return 503, "Tutor trial service is unavailable", "", credential_api_base
         return None, None, credential, credential_api_base
 
+    def _get_user_lang_info(self):
+        raw_lang = (
+            getattr(request.env.user, "lang", None)
+            or (getattr(request.env, "context", None) or {}).get("lang")
+            or "en_US"
+        )
+        clean_raw = str(raw_lang).strip() if raw_lang else "en_US"
+        primary = clean_raw.lower().replace("-", "_").split("_")[0]
+        user_lang = "es" if primary == "es" else "en"
+        return user_lang, clean_raw or "en_US"
+
     @http.route("/ai_chat/ws_config", type="jsonrpc", auth="user")
     def ws_config(self, **kwargs):
+        user_lang, odoo_lang = self._get_user_lang_info()
         return {
             "ws_base_url": self._get_ws_base_url(),
             "enable_skip_step": self._env_flag("ODOO_TUTOR_ENABLE_SKIP_STEP"),
@@ -173,6 +185,8 @@ class AiChatController(http.Controller):
                 "ODOO_TUTOR_HINT_BADGE_SECONDS", 30
             ) * 1000,
             "plans_url": default_tutor_plans_url(),
+            "user_lang": user_lang,
+            "odoo_lang": odoo_lang,
         }
 
     @http.route("/ai_chat/ws_ticket", type="jsonrpc", auth="user", methods=["POST"])
@@ -228,10 +242,14 @@ class AiChatController(http.Controller):
                     "provider": provider,
                     "api_key": provider_key,
                 }
+            user_lang, _odoo_lang = self._get_user_lang_info()
             response = requests.post(
                 api_base + "/odoo/ws-ticket",
                 json=ticket_payload,
-                headers={"Authorization": "Bearer " + credential},
+                headers={
+                    "Authorization": "Bearer " + credential,
+                    "X-Odoo-Lang": user_lang,
+                },
                 timeout=(3, 8),
                 allow_redirects=False,
             )
@@ -249,7 +267,10 @@ class AiChatController(http.Controller):
                     response = requests.post(
                         api_base + "/odoo/ws-ticket",
                         json=ticket_payload,
-                        headers={"Authorization": "Bearer " + credential},
+                        headers={
+                            "Authorization": "Bearer " + credential,
+                            "X-Odoo-Lang": user_lang,
+                        },
                         timeout=(3, 8),
                         allow_redirects=False,
                     )

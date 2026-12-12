@@ -1,0 +1,66 @@
+{
+  "exercise_id": "ex-inventory-create-storable-product",
+  "source_odoo_version": "19",
+  "required_module": "stock",
+  "app_menu_xmlid": "stock.menu_stock_root",
+  "app_name": "Inventory",
+  "goal": "how to create a product configured as inventory-tracked goods, with a sales price and a cost",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Click Products in the top menu.",
+      "hints": [
+        "Products are managed under the Products menu."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click Products in the submenu.",
+      "hints": [
+        "Products are managed under the Products menu."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Click New.",
+      "hints": [
+        "Use the New button in the top-left corner of the Products list."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Enter Industrial Sensor X100 in the Product field.",
+      "hints": [
+        "Enter the name in the main field at the top of the product form."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Select Goods as the Product Type.",
+      "hints": [
+        "Product Type is a selection field in the General Information section."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Enable Track Inventory.",
+      "hints": [
+        "The Track Inventory option appears after Product Type is set to Goods; ticking it makes the product storable."
+      ]
+    },
+    {
+      "index": 7,
+      "instruction": "Enter 250 in the Sales Price field.",
+      "hints": [
+        "Edit the Sales Price in the General Information section."
+      ]
+    },
+    {
+      "index": 8,
+      "instruction": "Enter 120 in the Cost field.",
+      "hints": [
+        "Edit the Cost in the General Information section."
+      ]
+    }
+  ]
+}
