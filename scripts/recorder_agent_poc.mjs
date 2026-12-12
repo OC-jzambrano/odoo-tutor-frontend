@@ -7,7 +7,7 @@ const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").rep
 const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
 const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
-const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4o-mini";
+const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-6-luna";
 const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
@@ -202,21 +202,25 @@ async function decideWithOpenAI({ step, exercise, domSnapshot }) {
     elements: domSnapshot.items,
   });
 
+  const body = {
+    model: AGENT_MODEL,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+  };
+  if (/^gpt-4/i.test(AGENT_MODEL)) {
+    body.temperature = 0;
+  }
+
   const resp = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${OPENAI_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model: AGENT_MODEL,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!resp.ok) {
