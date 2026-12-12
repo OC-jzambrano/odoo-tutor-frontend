@@ -1335,6 +1335,86 @@
     padding: 8px 0 !important;
 }
 
+#chat-ui-container .ai-creator-reward-item > .nlux-comp-message {
+    width: 100% !important;
+    max-width: min(100%, 520px) !important;
+    flex: 1 1 auto !important;
+}
+
+#chat-ui-container .ai-creator-reward-item .nlux-markdown-container.ai-creator-reward-card {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px 16px !important;
+    width: 100% !important;
+    padding: 16px 18px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+    box-shadow: 0 12px 26px rgba(15, 23, 42, 0.18) !important;
+    white-space: normal !important;
+    text-indent: 0 !important;
+    text-align: left !important;
+}
+
+#chat-ui-container .ai-creator-reward-item .ai-creator-reward-card * {
+    white-space: normal !important;
+    text-indent: 0 !important;
+}
+
+#chat-ui-container .ai-creator-reward-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+#chat-ui-container .ai-creator-reward-text {
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+#chat-ui-container .ai-creator-reward-days {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+}
+
+#chat-ui-container .ai-creator-reward-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: #875a7b;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+    transition: background-color 140ms ease, transform 140ms ease;
+}
+
+#chat-ui-container .ai-creator-reward-btn:hover {
+    background: #9a698d;
+    transform: translateY(-1px);
+}
+
+@media (max-width: 480px) {
+    #chat-ui-container .ai-creator-reward-btn {
+        width: 100%;
+    }
+}
+
 #chat-ui-container .nlux-comp-chatItem--received > .nlux-comp-message {
     align-items: flex-start;
 }
@@ -1382,6 +1462,8 @@
     border-radius: 20px !important;
     border: 1px solid rgba(148, 163, 184, 0.16) !important;
     box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    font-size: 15.5px;
+    line-height: 1.55;
 }
 
 #chat-ui-container .nlux-comp-chatItem--received .ai_feedback_bar,
@@ -1458,7 +1540,9 @@
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-exercise-actions),
 #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-exercise-actions),
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-quota-actions),
-#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-quota-actions) {
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-quota-actions),
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-missing-module-card),
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-missing-module-card) {
     align-items: flex-start !important;
     gap: 0 !important;
     min-height: 0 !important;
@@ -1472,8 +1556,17 @@
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-exercise-actions) p:last-of-type,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-exercise-actions) p:last-of-type,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-quota-actions) p:last-of-type,
-#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-quota-actions) p:last-of-type {
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-quota-actions) p:last-of-type,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-missing-module-card) p:last-of-type,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-missing-module-card) p:last-of-type {
     margin-bottom: 0 !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-missing-module-card),
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-missing-module-card) {
+    border-color: rgba(217, 119, 6, 0.34) !important;
+    box-shadow: inset 3px 0 0 #d97706, 0 8px 20px rgba(15, 23, 42, 0.05);
+    padding-bottom: 12px !important;
 }
 
 #chat-ui-container .ai-exercise-actions {
@@ -1547,9 +1640,128 @@
 
 @media (max-width: 480px) {
     #chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn,
-    #chat-ui-container .ai-quota-plan-btn {
+    #chat-ui-container .ai-quota-plan-btn,
+    #chat-ui-container .ai-missing-module-open-btn {
         width: 100%;
     }
+}
+
+#chat-ui-container .ai-missing-module-card {
+    display: flex !important;
+    flex-direction: column;
+    align-self: stretch !important;
+    width: 100%;
+    margin: 10px 0 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 12px;
+    border: 1px solid rgba(217, 119, 6, 0.24);
+    background: rgba(245, 158, 11, 0.08);
+    text-align: left !important;
+    animation: tutor-exercise-choices-in 180ms ease-out both;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .ai-missing-module-card,
+#chat-ui-container .nlux-comp-chatItem--received .ai-missing-module-card * {
+    white-space: normal !important;
+    text-indent: 0 !important;
+}
+
+#chat-ui-container .ai-missing-module-card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+}
+
+#chat-ui-container .ai-missing-module-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.18);
+    color: #b45309;
+}
+
+#chat-ui-container .ai-missing-module-card-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+#chat-ui-container .ai-missing-module-card-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+#chat-ui-container .ai-missing-module-card-title {
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.3;
+    color: var(--tutor-text, #111827);
+}
+
+#chat-ui-container .ai-missing-module-card-code {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(180, 83, 9, 0.11) !important;
+    color: #92400e !important;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+#chat-ui-container .ai-missing-module-card-hint {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--tutor-text-muted, #64748b);
+}
+
+#chat-ui-container .ai-missing-module-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 9px;
+}
+
+#chat-ui-container .ai-missing-module-open-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 32px;
+    padding: 6px 14px;
+    border: none;
+    border-radius: 999px;
+    background: var(--tutor-accent, #714b67);
+    color: #fff !important;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    transition: background-color 140ms ease, transform 140ms ease, opacity 140ms ease;
+}
+
+#chat-ui-container .ai-missing-module-open-btn:hover:not(:disabled) {
+    background: var(--tutor-accent-strong, #5b3b52);
+    color: #fff !important;
+    transform: translateY(-1px);
+}
+
+#chat-ui-container .ai-missing-module-open-btn:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
 
 @keyframes tutor-exercise-choices-in {
@@ -1564,7 +1776,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #chat-ui-container .ai-exercise-actions {
+    #chat-ui-container .ai-exercise-actions,
+    #chat-ui-container .ai-missing-module-card {
         animation: none;
     }
 }
@@ -2878,9 +3091,40 @@
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quota-plan-btn,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-quota-plan-btn,
 #chat-ui-container .nlux-comp-chatItem--received .ai-quota-plan-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-open-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-open-btn *,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-open-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-open-btn *,
 #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-quest-cta,
-#chat-ui-container .nlux-comp-chatItem--received .ai-quest-cta {
+#chat-ui-container .nlux-comp-chatItem--received .ai-quest-cta,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container.ai-creator-reward-card .ai-creator-reward-btn,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container.ai-creator-reward-card .ai-creator-reward-btn * {
     color: #fff !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container.ai-creator-reward-card .ai-creator-reward-text {
+    color: rgba(255, 255, 255, 0.92) !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container.ai-creator-reward-card .ai-creator-reward-days {
+    color: #fde68a !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon *,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon * {
+    color: #b45309 !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-code,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-code {
+    color: #92400e !important;
+}
+
+#chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-hint,
+#chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-hint {
+    color: var(--tutor-text-muted) !important;
 }
 
 #chat-ui-container .nlux-comp-chatItem--received .ai-exercise-choice-cancel,
@@ -2962,6 +3206,46 @@
     border-radius: 20px !important;
     border-color: rgba(148, 163, 184, 0.12) !important;
     box-shadow: 0 14px 28px rgba(0, 0, 0, 0.18);
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container:has(.ai-missing-module-card),
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble:has(.ai-missing-module-card) {
+    border-color: rgba(251, 191, 36, 0.32) !important;
+    box-shadow: inset 3px 0 0 #f59e0b, 0 14px 28px rgba(0, 0, 0, 0.22);
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-missing-module-card {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(251, 191, 36, 0.26);
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon *,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon * {
+    background: rgba(251, 191, 36, 0.18);
+    color: #fbbf24 !important;
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-icon *,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-icon * {
+    background: transparent;
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-title,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-title {
+    color: #f8fafc !important;
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-code,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-code {
+    background: rgba(251, 191, 36, 0.16) !important;
+    color: #fde68a !important;
+}
+
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-markdown-container .ai-missing-module-card-hint,
+#offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .nlux-comp-bubble .ai-missing-module-card-hint {
+    color: #cbd5e1 !important;
 }
 
 #offcanvasAiSidebar.is-dark-theme #chat-ui-container .ai-exercise-actions {
