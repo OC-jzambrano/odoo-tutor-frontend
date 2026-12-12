@@ -1,0 +1,165 @@
+name: Recorder Agent POC (1-Exercise Port)
+
+on:
+  workflow_dispatch:
+    inputs:
+      odoo_version:
+        description: "Target Odoo Docker image tag (e.g. 20.0 or 19.0)"
+        required: false
+        default: "20.0"
+        type: choice
+        options:
+          - "20.0"
+          - "19.0"
+      exercise_file:
+        description: "Path to exercise JSON spec"
+        required: false
+        default: "scripts/poc_exercises/ex-inventory-create-storable-product.json"
+        type: string
+      agent_model:
+        description: "OpenAI model when OPENAI_API_KEY secret is configured"
+        required: false
+        default: "gpt-4o-mini"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  recorder-agent-poc:
+    name: Run Recorder Agent POC on Odoo ${{ inputs.odoo_version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Boot Postgres 16 + Odoo ${{ inputs.odoo_version }} with stock & odoo_mentor
+        run: |
+          set -euo pipefail
+          mkdir -p test-results/recorder-agent
+          docker network create odoo-agent-net
+          docker run -d --name odoo-agent-db --network odoo-agent-net \
+            -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres \
+            postgres:16-alpine
+
+          for i in $(seq 1 30); do
+            if docker exec odoo-agent-db pg_isready -U odoo -d postgres >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          docker run --rm --name odoo-agent-init --network odoo-agent-net \
+            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            -e HOST=odoo-agent-db -e USER=odoo -e PASSWORD=odoo \
+            "odoo:${{ inputs.odoo_version }}" \
+            odoo --database=odoo_agent --init=stock,odoo_mentor \
+                 --stop-after-init --without-demo=all \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --log-level=warn
+
+          docker run -d --name odoo-agent-app --network odoo-agent-net \
+            -p 127.0.0.1:8069:8069 \
+            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            -e HOST=odoo-agent-db -e USER=odoo -e PASSWORD=odoo \
+            -e APP_ENV=dev \
+            "odoo:${{ inputs.odoo_version }}" \
+            odoo --database=odoo_agent --db-filter=^odoo_agent$ \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --log-level=warn
+
+          for i in $(seq 1 60); do
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8069/web/login || true)"
+            if [ "$CODE" = "200" ]; then
+              echo "Odoo ${{ inputs.odoo_version }} ready at http://127.0.0.1:8069"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs odoo-agent-app || true
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Resolve Playwright version for cache key
+        id: pw_ver
+        run: |
+          PW_VERSION="$(node -p "require('./node_modules/@playwright/test/package.json').version")"
+          echo "version=${PW_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium browser
+        id: pw_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw_ver.outputs.version }}
+
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.pw_cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+
+      - name: Execute Recorder Agent POC
+        env:
+          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_LOGIN: admin
+          ODOO_PASSWORD: admin
+          EXERCISE_FILE: ${{ inputs.exercise_file }}
+          AGENT_MODEL: ${{ inputs.agent_model }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: node scripts/recorder_agent_poc.mjs
+
+      - name: Publish POC summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const out = [];
+            out.push("## Recorder Agent POC Summary");
+            if (fs.existsSync("test-results/recorder-agent/report.json")) {
+              const r = JSON.parse(fs.readFileSync("test-results/recorder-agent/report.json", "utf8"));
+              out.push(`- **Exercise:** \`${r.exercise_id}\``);
+              out.push(`- **Mode:** \`${r.mode}\``);
+              out.push(`- **Elapsed:** \`${r.elapsed_seconds}s\``);
+              out.push(`- **Input steps:** \`${r.input_steps}\` → **Captured Recorder steps:** \`${r.captured_recorder_steps}\``);
+              out.push(`- **Tokens:** prompt=\`${r.tokens.prompt}\`, completion=\`${r.tokens.completion}\` | **Est. cost:** \`$${r.estimated_usd}\``);
+            } else {
+              out.push("Report not generated (see job logs).");
+            }
+            if (fs.existsSync("test-results/recorder-agent/captured-draft.json")) {
+              const d = JSON.parse(fs.readFileSync("test-results/recorder-agent/captured-draft.json", "utf8"));
+              out.push("");
+              out.push("### Captured Recorder Steps");
+              out.push("| # | Action / Type | Model | Field / Target Key | Label |");
+              out.push("|---|---|---|---|---|");
+              for (const [i, s] of (d.steps || []).entries()) {
+                const t = s.target || {};
+                const action = t.action || s.event_type || s.type || "";
+                const model = t.model || s.model || "";
+                const key = t.field || t.target_key || t.xmlid || s.field || s.target_key || "";
+                const label = t.label || s.label || s.instruction || "";
+                out.push(`| ${i + 1} | \`${action}\` | \`${model}\` | \`${key}\` | ${label} |`);
+              }
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+          '
+
+      - name: Upload captured draft, report & screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorder-agent-poc-${{ inputs.odoo_version }}
+          path: test-results/recorder-agent/
+          retention-days: 7
+          if-no-files-found: warn
