@@ -19,7 +19,7 @@ on:
       agent_model:
         description: "OpenAI model when OPENAI_API_KEY secret is configured"
         required: false
-        default: "gpt-6-luna"
+        default: "gpt-4.1-mini"
         type: string
 
 permissions:

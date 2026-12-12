@@ -7,15 +7,15 @@ const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").rep
 const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
 const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
-const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-6-luna";
+const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
 const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
 const OUT_DIR = process.env.OUT_DIR || "test-results/recorder-agent";
 
-// Approximate USD per 1M tokens for cost reporting (gpt-4o-mini defaults).
-const INPUT_COST_PER_M = 0.15;
-const OUTPUT_COST_PER_M = 0.6;
+// Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
+const INPUT_COST_PER_M = 0.4;
+const OUTPUT_COST_PER_M = 1.6;
 
 function clean(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
