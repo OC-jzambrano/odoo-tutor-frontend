@@ -64,7 +64,7 @@
                         >×</button>
                         <div class="ai-owl-creator-nudge-row">
                             <div class="ai-owl-creator-nudge-copy">
-                                <span t-out="this.translate('Record 1 exercise &amp; get')"/>
+                                <span t-out="this.translate('Record 1 exercise and get')"/>
                                 <strong t-out="this.translate('+15 free days')"/>
                             </div>
                             <button

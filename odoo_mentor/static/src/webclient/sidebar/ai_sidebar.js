@@ -3396,7 +3396,7 @@ export class AiSidebar extends Component {
         const item = document.createElement("div");
         item.className = "nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-creator-reward-item";
         item.dataset.aiCreatorRewardNudge = "true";
-        const leadCopy = this._escapeHtml(this.translate("Record 1 exercise & get"));
+        const leadCopy = this._escapeHtml(this.translate("Record 1 exercise and get"));
         const rewardDays = this._escapeHtml(this.translate("+15 free days"));
         const ctaLabel = this._escapeHtml(this.translate("Record an exercise"));
         const regionLabel = this._escapeHtml(this.translate("Creator reward"));

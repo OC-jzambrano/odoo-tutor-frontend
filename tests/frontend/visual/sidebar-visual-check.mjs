@@ -179,7 +179,7 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
 
                       <div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-creator-reward-item" data-testid="creator-reward-item">
                         <div class="nlux-comp-message">
-                          <div class="nlux-markdown-container ai-creator-reward-card" role="region" aria-label="Creator reward"><div class="ai-creator-reward-copy"><span class="ai-creator-reward-text">Record 1 exercise &amp; get</span><strong class="ai-creator-reward-days">+15 free days</strong></div><button type="button" class="ai-creator-reward-btn"><span>Record an exercise</span><span aria-hidden="true"> →</span></button></div>
+                          <div class="nlux-markdown-container ai-creator-reward-card" role="region" aria-label="Creator reward"><div class="ai-creator-reward-copy"><span class="ai-creator-reward-text">Record 1 exercise and get</span><strong class="ai-creator-reward-days">+15 free days</strong></div><button type="button" class="ai-creator-reward-btn"><span>Record an exercise</span><span aria-hidden="true"> →</span></button></div>
                         </div>
                       </div>
                     </div>
@@ -263,7 +263,7 @@ function buildFloatingBubbleHtml({ viewportWidth = 1280, viewportHeight = 760 } 
         <button type="button" class="ai-owl-preview-close ai-owl-creator-nudge-close" aria-label="Dismiss suggestion">×</button>
         <div class="ai-owl-creator-nudge-row">
           <div class="ai-owl-creator-nudge-copy">
-            <span>Record 1 exercise &amp; get</span>
+            <span>Record 1 exercise and get</span>
             <strong>+15 free days</strong>
           </div>
           <button type="button" class="ai-owl-creator-nudge-btn">Create →</button>
