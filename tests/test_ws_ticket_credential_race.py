@@ -97,6 +97,7 @@ class FakeMVCCCursor:
         self.committed = False
         self.closed = False
         self._last_row = None
+        self._last_rows = []
         db.cursors.append(self)
 
     def _ensure_snapshot(self):
@@ -134,9 +135,19 @@ class FakeMVCCCursor:
             key = params[0]
             val = self.read_visible(key)
             self._last_row = (val,) if val is not None else None
+        elif "SELECT KEY, VALUE FROM IR_CONFIG_PARAMETER" in normalized:
+            rows = []
+            for key in params or ():
+                val = self.read_visible(key)
+                if val is not None:
+                    rows.append((key, val))
+            self._last_rows = rows
 
     def fetchone(self):
         return self._last_row
+
+    def fetchall(self):
+        return list(self._last_rows)
 
     def commit(self):
         self.db.committed_rows.update(self.pending_writes)
@@ -391,6 +402,41 @@ def test_ws_ticket_401_recovery_sees_replacement_committed_after_request_snapsho
 
     assert result == {"ticket": "fresh-ticket-9876543210", "expires_at": 9999999999}
     assert seen_auth_headers == [f"Bearer {CREDENTIAL_1}", f"Bearer {CREDENTIAL_2}"]
+    assert db.committed_rows["odoo_tutor.activation_status"] == "active"
+
+
+def test_ws_ticket_401_recovery_skips_retry_when_backend_target_changed(monkeypatch):
+    ai_chat = _load_ai_chat_module(monkeypatch)
+    initial_rows = {
+        "odoo_tutor.installation_id": INSTALLATION_ID,
+        "odoo_tutor.installation_credential": CREDENTIAL_1,
+        "odoo_tutor.activation_status": "active",
+        "odoo_tutor.installation_api_base": API_BASE,
+        "odoo_tutor.chatbot_ws_base_url": WS_URL,
+    }
+    db = FakeDatabase(initial_rows)
+    fake_req, _, _ = _build_fake_request(db, cached_params=initial_rows)
+    monkeypatch.setattr(ai_chat, "request", fake_req)
+
+    # Another request switched backend target and provisioned CREDENTIAL_2 for a different host.
+    db.committed_rows["odoo_tutor.installation_credential"] = CREDENTIAL_2
+    db.committed_rows["odoo_tutor.installation_api_base"] = "https://other-backend.example.com"
+
+    seen_calls = []
+
+    def fake_post(url, json=None, headers=None, **kwargs):
+        seen_calls.append((url, headers["Authorization"]))
+        return FakeResponse(401, text="Stale credential")
+
+    monkeypatch.setattr(ai_chat.requests, "post", fake_post)
+
+    controller = ai_chat.AiChatController()
+    result = controller.ws_ticket()
+
+    assert "error" in result
+    assert "revoked" not in result["error"].lower()
+    # Must NOT leak CREDENTIAL_2 (bound to other-backend.example.com) to API_BASE.
+    assert seen_calls == [(f"{API_BASE}/odoo/ws-ticket", f"Bearer {CREDENTIAL_1}")]
     assert db.committed_rows["odoo_tutor.activation_status"] == "active"
 
 

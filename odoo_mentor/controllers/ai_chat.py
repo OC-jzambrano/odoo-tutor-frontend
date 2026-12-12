@@ -207,6 +207,43 @@ class AiChatController(http.Controller):
         user_lang = "es" if primary == "es" else "en"
         return user_lang, clean_raw or "en_US"
 
+    @classmethod
+    def _read_config_params_from_cursor(cls, cr, keys):
+        """Read multiple ir.config_parameter values in a single query from the given cursor."""
+        placeholders = ", ".join(["%s"] * len(keys))
+        cr.execute(
+            f"SELECT key, value FROM ir_config_parameter WHERE key IN ({placeholders})",
+            tuple(keys),
+        )
+        rows = cr.fetchall() or []
+        return {row[0]: row[1] for row in rows if row and row[0] is not None}
+
+    @classmethod
+    def _read_uncached_config_params(cls, keys):
+        """Read multiple ir.config_parameter values atomically from a fresh DB snapshot."""
+        registry = getattr(request.env, "registry", None)
+        if registry is not None and hasattr(registry, "cursor"):
+            with registry.cursor() as read_cr:
+                return cls._read_config_params_from_cursor(read_cr, keys)
+        params = request.env["ir.config_parameter"].sudo()
+        if hasattr(params, "flush_model"):
+            params.flush_model(["key", "value"])
+        return cls._read_config_params_from_cursor(request.env.cr, keys)
+
+    def _refresh_credential_after_401(self, params, current_credential, expected_api_base):
+        """Re-read credential + backend binding atomically after 401; retry only if bound to same backend."""
+        self._invalidate_config_param_cache(params)
+        fresh_values = self._read_uncached_config_params(
+            ("odoo_tutor.installation_credential", "odoo_tutor.installation_api_base")
+        )
+        fresh = fresh_values.get("odoo_tutor.installation_credential") or ""
+        fresh_api_base = (fresh_values.get("odoo_tutor.installation_api_base") or "").strip()
+        if fresh_api_base != expected_api_base:
+            return None
+        if fresh and fresh != current_credential and self._is_valid_installation_credential(fresh):
+            return fresh
+        return None
+
     @http.route("/ai_chat/ws_config", type="jsonrpc", auth="user")
     def ws_config(self, **kwargs):
         user_lang, odoo_lang = self._get_user_lang_info()
@@ -286,15 +323,10 @@ class AiChatController(http.Controller):
                 allow_redirects=False,
             )
             if response.status_code == 401:
-                self._invalidate_config_param_cache(params)
-                fresh_credential = self._read_uncached_config_param(
-                    "odoo_tutor.installation_credential", ""
+                fresh_credential = self._refresh_credential_after_401(
+                    params, credential, api_base
                 )
-                if (
-                    fresh_credential
-                    and fresh_credential != credential
-                    and self._is_valid_installation_credential(fresh_credential)
-                ):
+                if fresh_credential:
                     credential = fresh_credential
                     response = requests.post(
                         api_base + "/odoo/ws-ticket",
