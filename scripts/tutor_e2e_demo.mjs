@@ -352,7 +352,21 @@ async function main() {
       console.log(`[tutor-e2e] Exercise started: ${msgs[msgs.length - 1] || "(none)"}`);
     }
 
+    // Close the offcanvas sidebar so the backdrop does not block Odoo clicks and the floating Tutor bubble + spotlights are visible
+    const closeSidebarBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
+    if (await closeSidebarBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await closeSidebarBtn.click();
+      await page.waitForTimeout(700);
+    }
+
     for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
+      // Ensure backdrop is gone before clicking Odoo
+      const backdrop = page.locator(".offcanvas-backdrop.show").first();
+      if (await backdrop.isVisible({ timeout: 300 }).catch(() => false)) {
+        await backdrop.click({ position: { x: 10, y: 10 } }).catch(() => {});
+        await page.waitForTimeout(500);
+      }
+
       const latestMsg = msgs[msgs.length - 1] || "";
       console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
       await page.screenshot({
@@ -362,7 +376,12 @@ async function main() {
       if (COMPLETION_RE.test(latestMsg)) {
         completed = true;
         console.log("[tutor-e2e] Exercise COMPLETED end-to-end!");
-        await page.waitForTimeout(2000);
+        await page.waitForTimeout(1500);
+        const reopenToggle = page.locator("[data-ai-sidebar-toggle]").first();
+        if (await reopenToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
+          await reopenToggle.click().catch(() => {});
+          await page.waitForTimeout(1500);
+        }
         await page.screenshot({ path: path.join(OUT_DIR, "tutor-completed.png") });
         break;
       }
