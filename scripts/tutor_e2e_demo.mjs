@@ -108,31 +108,57 @@ async function openTutorSidebarAndBypassOnboarding(page) {
     }
   }
 
+  // Wait briefly for onboarding transition + initial WS connection to settle
+  await page.waitForTimeout(2500);
   const composer = page.locator("#offcanvasAiSidebar textarea").first();
-  await composer.waitFor({ state: "visible", timeout: 25000 });
+  if (!(await composer.isVisible({ timeout: 5000 }).catch(() => false))) {
+    // Onboarding may have auto-closed the sidebar when starting the first exercise
+    return null;
+  }
   return composer;
 }
 
-async function readReceivedMessages(page) {
+async function readTutorState(page) {
   return page.evaluate(() => {
     const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-    const nodes = Array.from(document.querySelectorAll("#offcanvasAiSidebar .nlux-comp-chatItem--received"));
-    return nodes.map((n) => cleanText(n.innerText || n.textContent)).filter(Boolean);
+    const received = Array.from(
+      document.querySelectorAll("#offcanvasAiSidebar .nlux-comp-chatItem--received")
+    )
+      .map((n) => cleanText(n.innerText || n.textContent))
+      .filter(Boolean);
+    const previewEl = document.querySelector(".ai-owl-preview");
+    const previewText = cleanText(
+      document.querySelector(".ai-owl-preview-text")?.innerText ||
+        document.querySelector(".ai-owl-preview-text")?.textContent ||
+        ""
+    );
+    const previewCompleted = Boolean(previewEl?.classList?.contains("is-completed"));
+    return {
+      received,
+      latestReceived: received[received.length - 1] || "",
+      previewText,
+      previewCompleted,
+      activeText: previewText || received[received.length - 1] || "",
+    };
   });
 }
 
-async function waitForNewBotMessage(page, previousCount, timeoutMs = 25000) {
+async function waitForTutorUpdate(page, prevState, timeoutMs = 20000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const msgs = await readReceivedMessages(page);
-    if (msgs.length > previousCount) {
-      // Wait briefly for streaming/rendering to settle
+    const state = await readTutorState(page);
+    const countChanged = state.received.length > prevState.received.length;
+    const textChanged =
+      state.activeText &&
+      state.activeText !== prevState.activeText &&
+      state.activeText.length > 3;
+    if (countChanged || textChanged || state.previewCompleted) {
       await page.waitForTimeout(900);
-      return await readReceivedMessages(page);
+      return await readTutorState(page);
     }
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(350);
   }
-  return await readReceivedMessages(page);
+  return await readTutorState(page);
 }
 
 async function extractInteractiveDom(page) {
@@ -331,25 +357,33 @@ async function main() {
     await page.waitForTimeout(1000);
     await page.screenshot({ path: path.join(OUT_DIR, "tutor-00-opened.png") });
 
-    let msgs = await readReceivedMessages(page);
-    const beforeSendCount = msgs.length;
-    console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
-    await composer.fill(CHAT_PROMPT);
-    await composer.press("Enter");
-
-    msgs = await waitForNewBotMessage(page, beforeSendCount, 30000);
-    console.log(`[tutor-e2e] Bot reply: ${msgs[msgs.length - 1] || "(none)"}`);
-    await page.screenshot({ path: path.join(OUT_DIR, "tutor-01-offer.png") });
-
-    // Accept exercise confirmation if offered
+    let tutorState = await readTutorState(page);
     const yesBtn = page
       .locator("#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes")
       .first();
+
+    // Only send CHAT_PROMPT if onboarding didn't already start or offer the exercise
+    const alreadyStarted =
+      Boolean(tutorState.previewText) ||
+      (await yesBtn.isVisible({ timeout: 1500 }).catch(() => false)) ||
+      /(open products|abre productos|click products|haz clic en productos)/i.test(tutorState.activeText);
+
+    if (!alreadyStarted && composer && (await composer.isVisible({ timeout: 3000 }).catch(() => false))) {
+      console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
+      await composer.fill(CHAT_PROMPT);
+      await composer.press("Enter");
+      tutorState = await waitForTutorUpdate(page, tutorState, 30000);
+      console.log(`[tutor-e2e] Bot reply: ${tutorState.activeText || "(none)"}`);
+    } else {
+      console.log(`[tutor-e2e] Exercise already offered/started: ${tutorState.activeText || "(none)"}`);
+    }
+    await page.screenshot({ path: path.join(OUT_DIR, "tutor-01-offer.png") });
+
+    // Accept exercise confirmation if offered
     if (await yesBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
-      const beforeYesCount = msgs.length;
       await yesBtn.click();
-      msgs = await waitForNewBotMessage(page, beforeYesCount, 25000);
-      console.log(`[tutor-e2e] Exercise started: ${msgs[msgs.length - 1] || "(none)"}`);
+      tutorState = await waitForTutorUpdate(page, tutorState, 25000);
+      console.log(`[tutor-e2e] Exercise started: ${tutorState.activeText || "(none)"}`);
     }
 
     // Close the offcanvas sidebar so the backdrop does not block Odoo clicks and the floating Tutor bubble + spotlights are visible
@@ -367,13 +401,14 @@ async function main() {
         await page.waitForTimeout(500);
       }
 
-      const latestMsg = msgs[msgs.length - 1] || "";
+      tutorState = await readTutorState(page);
+      const latestMsg = tutorState.activeText || "";
       console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
       await page.screenshot({
         path: path.join(OUT_DIR, `tutor-turn-${String(turn).padStart(2, "0")}.png`),
       });
 
-      if (COMPLETION_RE.test(latestMsg)) {
+      if (tutorState.previewCompleted || COMPLETION_RE.test(latestMsg)) {
         completed = true;
         console.log("[tutor-e2e] Exercise COMPLETED end-to-end!");
         await page.waitForTimeout(1500);
@@ -397,7 +432,7 @@ async function main() {
         `[tutor-e2e] Turn ${turn} -> ${decision.action} idx=${decision.idx} (${targetEl?.field || targetEl?.xmlid || targetEl?.text || ""}) value=${decision.value ?? ""}`
       );
 
-      const countBeforeAction = msgs.length;
+      const stateBeforeAction = tutorState;
       await executeDecision(page, decision);
       history.push({
         turn,
@@ -408,16 +443,16 @@ async function main() {
       });
 
       // Wait for Tutor WebSocket validation & next instruction bubble
-      msgs = await waitForNewBotMessage(page, countBeforeAction, 12000);
+      tutorState = await waitForTutorUpdate(page, stateBeforeAction, 12000);
       await page.waitForTimeout(600);
     }
 
     fs.writeFileSync(
       path.join(OUT_DIR, "tutor-report.json"),
-      JSON.stringify({ completed, turns: history.length, final_message: msgs[msgs.length - 1] || "", history }, null, 2)
+      JSON.stringify({ completed, turns: history.length, final_message: tutorState.activeText || "", history }, null, 2)
     );
     if (!completed) {
-      throw new Error(`Exercise did not reach completion within ${MAX_TURNS} turns. Last tutor message: ${msgs[msgs.length - 1] || "(none)"}`);
+      throw new Error(`Exercise did not reach completion within ${MAX_TURNS} turns. Last tutor message: ${tutorState.activeText || "(none)"}`);
     }
   } catch (err) {
     await page.screenshot({ path: path.join(OUT_DIR, "tutor-error.png"), fullPage: true }).catch(() => {});
