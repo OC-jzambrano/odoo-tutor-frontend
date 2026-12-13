@@ -11,6 +11,19 @@ on:
         options:
           - "20.0"
           - "19.0"
+      mode:
+        description: "Execution mode: 'recorder' (capture draft) or 'tutor_demo' (full Tutor-mode E2E with GIF + MP4)"
+        required: false
+        default: "recorder"
+        type: choice
+        options:
+          - "recorder"
+          - "tutor_demo"
+      chat_prompt:
+        description: "Initial learner message when mode=tutor_demo"
+        required: false
+        default: "How to create a product configured as inventory-tracked goods, with a sales price and a cost"
+        type: string
       exercise_file:
         description: "Path to exercise JSON spec"
         required: false
@@ -63,7 +76,7 @@ jobs:
             -p 127.0.0.1:8069:8069 \
             -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
             -e HOST=odoo-agent-db -e USER=odoo -e PASSWORD=odoo \
-            -e APP_ENV=dev \
+            -e APP_ENV="${{ inputs.mode == 'tutor_demo' && 'prod' || 'dev' }}" \
             "odoo:${{ inputs.odoo_version }}" \
             odoo --database=odoo_agent --db-filter=^odoo_agent$ \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
@@ -111,6 +124,7 @@ jobs:
           fi
 
       - name: Execute Recorder Agent POC
+        if: ${{ inputs.mode != 'tutor_demo' }}
         env:
           ODOO_BASE_URL: http://127.0.0.1:8069
           ODOO_VERSION: ${{ inputs.odoo_version }}
@@ -122,6 +136,38 @@ jobs:
           BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
           BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
         run: node scripts/recorder_agent_poc.mjs
+
+      - name: Execute Tutor Mode E2E Demo (live Tutor sidebar + spotlights)
+        if: ${{ inputs.mode == 'tutor_demo' }}
+        env:
+          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_VERSION: ${{ inputs.odoo_version }}
+          ODOO_LOGIN: admin
+          ODOO_PASSWORD: admin
+          CHAT_PROMPT: ${{ inputs.chat_prompt }}
+          AGENT_MODEL: ${{ inputs.agent_model }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OUT_DIR: test-results/recorder-agent
+        run: node scripts/tutor_e2e_demo.mjs
+
+      - name: Convert recording to mobile-friendly GIF and MP4
+        if: always()
+        run: |
+          set -euo pipefail
+          WEBM=""
+          for f in test-results/recorder-agent/tutor-recording.webm test-results/recorder-agent/run-recording.webm; do
+            if [ -f "$f" ]; then WEBM="$f"; break; fi
+          done
+          if [ -n "$WEBM" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+            ffmpeg -y -i "$WEBM" \
+              -vf "fps=6,scale=760:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer" \
+              test-results/recorder-agent/demo.gif
+            ffmpeg -y -i "$WEBM" \
+              -c:v libx264 -pix_fmt yuv420p -movflags +faststart -crf 26 \
+              test-results/recorder-agent/demo.mp4
+            ls -lh test-results/recorder-agent/demo.*
+          fi
 
       - name: Publish POC summary
         if: always()
