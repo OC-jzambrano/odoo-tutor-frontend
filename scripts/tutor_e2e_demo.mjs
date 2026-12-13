@@ -271,11 +271,13 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history })
     "- If asked to enter a product name without a specific name, use 'Industrial Sensor X100'.",
     "- If asked to enter a sales price without a specific number, use '250'.",
     "- If asked to enter a cost without a specific number, use '120'.",
-    "- If asked to open Products from the top menu and no dropdown is open yet, click area='top_menu' Products; if the dropdown is already open, click area='dropdown' Products.",
-    "- If asked to select a field (e.g. 'Select the Name field'), click the matching input/textarea.",
+    "- CRITICAL: If an element with area='dropdown' is currently visible and matches the step (e.g. 'Products'/'Productos'), ALWAYS click the area='dropdown' item, NEVER click the area='top_menu' button again (clicking top_menu again closes the dropdown).",
+    "- If asked to open Products from the top menu and NO area='dropdown' item is visible yet, click area='top_menu' Products/Productos.",
+    "- If asked to click New/Nuevo, click the button with hint='create_button' or text New/Nuevo.",
+    "- If asked to select a field (e.g. 'Select the Name field' / 'Selecciona el campo Nombre'), click the matching input/textarea.",
     "- If asked to enter/type a value in a field, use action='fill' on the matching input/textarea.",
-    "- If asked to select Goods / Product Type, click the radio label or radio input for Goods.",
-    "- If asked to click Save, click the button with hint='save_button' or aria-label/text Save.",
+    "- If asked to select Goods / Bienes / Product Type / Tipo de producto, click the radio label or radio input for Goods/Bienes.",
+    "- If asked to click Save / Guardar, click the button with hint='save_button' or aria-label/text Save/Guardar.",
   ].join("\n");
 
   const requestBody = {
