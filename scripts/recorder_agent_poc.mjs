@@ -4,18 +4,58 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 
 const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
+const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
 const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
 const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
-const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4o-mini";
+const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
+const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
+const BACKEND_API_KEY = (process.env.BACKEND_API_KEY || "").trim();
 const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
 const OUT_DIR = process.env.OUT_DIR || "test-results/recorder-agent";
 
-// Approximate USD per 1M tokens for cost reporting (gpt-4o-mini defaults).
-const INPUT_COST_PER_M = 0.15;
-const OUTPUT_COST_PER_M = 0.6;
+// Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
+const INPUT_COST_PER_M = 0.4;
+const OUTPUT_COST_PER_M = 1.6;
+
+async function fetchOdooDocsContext({ query, odooVersion, contextModel, maxResults = 3, maxTotalChars = 1800 }) {
+  if (!BACKEND_URL || !BACKEND_API_KEY || !clean(query)) {
+    return { hitCount: 0, formattedContext: "", collectionName: "", failed: false };
+  }
+  try {
+    const resp = await fetch(`${BACKEND_URL}/odoo-docs/search`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": BACKEND_API_KEY,
+      },
+      body: JSON.stringify({
+        query: clean(query),
+        odoo_version: odooVersion,
+        context_model: contextModel || null,
+        max_results: maxResults,
+        max_total_chars: maxTotalChars,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) {
+      console.warn(`[recorder-agent] Odoo docs RAG lookup returned HTTP ${resp.status}`);
+      return { hitCount: 0, formattedContext: "", collectionName: "", failed: true };
+    }
+    const data = await resp.json();
+    return {
+      hitCount: Number(data.hit_count || 0),
+      formattedContext: String(data.formatted_context || ""),
+      collectionName: String(data.collection_name || ""),
+      failed: Boolean(data.failed),
+    };
+  } catch (err) {
+    console.warn(`[recorder-agent] Odoo docs RAG lookup failed: ${err?.message || err}`);
+    return { hitCount: 0, formattedContext: "", collectionName: "", failed: true };
+  }
+}
 
 function clean(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
@@ -180,14 +220,15 @@ async function extractInteractiveDom(page) {
   });
 }
 
-async function decideWithOpenAI({ step, exercise, domSnapshot }) {
+async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "", retryContext = "" }) {
   const systemPrompt = [
-    "You are an Odoo UI automation agent driving a real Odoo 20 browser with a Recorder active.",
-    "Given the current step instruction, hint, and the list of visible interactive DOM elements (indexed by `idx`),",
+    `You are an Odoo UI automation agent driving a real Odoo ${ODOO_VERSION} browser with a Recorder active.`,
+    "Given the current step instruction, hint, optional official Odoo documentation excerpts for this version, and the list of visible interactive DOM elements (indexed by `idx`),",
     "pick the single best element and action to execute this step.",
     "Reply ONLY with valid JSON matching:",
     '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "reason": "<short reason>"}',
     "Rules:",
+    "- Use official Odoo documentation context when a button, menu, tab, or field label differs from older Odoo versions.",
     "- For 'Click Products in the top menu', pick an element in area='top_menu'.",
     "- For 'Click Products in the submenu', pick an element in area='dropdown'.",
     "- For 'Enter <val> in <field>', use action='fill' with value='<val>' on the matching input/textarea.",
@@ -195,13 +236,29 @@ async function decideWithOpenAI({ step, exercise, domSnapshot }) {
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
   ].join("\n");
 
-  const userPrompt = JSON.stringify({
+  const userPayload = {
+    odoo_version: ODOO_VERSION,
     goal: exercise.goal,
     step_index: step.index,
     instruction: step.instruction,
     hints: step.hints || [],
+    ...(docsContext ? { official_odoo_docs: docsContext } : {}),
+    ...(retryContext ? { previous_attempt_feedback: retryContext } : {}),
     elements: domSnapshot.items,
-  });
+  };
+  const userPrompt = JSON.stringify(userPayload);
+
+  const requestBody = {
+    model: AGENT_MODEL,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+  };
+  if (AGENT_MODEL.startsWith("gpt-4")) {
+    requestBody.temperature = 0;
+  }
 
   const resp = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -209,15 +266,7 @@ async function decideWithOpenAI({ step, exercise, domSnapshot }) {
       Authorization: `Bearer ${OPENAI_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model: AGENT_MODEL,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
+    body: JSON.stringify(requestBody),
   });
 
   if (!resp.ok) {
@@ -372,11 +421,39 @@ async function main() {
   const stepResults = [];
 
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } },
+  });
   const page = await context.newPage();
+  const pageVideo = page.video();
+
+  const ragStats = {
+    enabled: Boolean(BACKEND_URL && BACKEND_API_KEY),
+    odoo_version: ODOO_VERSION,
+    collection_name: "",
+    initial_hits: 0,
+    retry_queries: 0,
+  };
 
   try {
-    console.log(`[recorder-agent] Mode=${mode} Exercise=${exercise.exercise_id} Odoo=${ODOO_BASE_URL}`);
+    console.log(`[recorder-agent] Mode=${mode} Exercise=${exercise.exercise_id} Odoo=${ODOO_BASE_URL} Version=${ODOO_VERSION}`);
+    let exerciseDocsContext = "";
+    if (ragStats.enabled) {
+      const initialDocs = await fetchOdooDocsContext({
+        query: `${exercise.goal} ${exercise.required_module || ""}`,
+        odooVersion: ODOO_VERSION,
+        contextModel: exercise.required_module || null,
+        maxResults: 3,
+        maxTotalChars: 1800,
+      });
+      ragStats.collection_name = initialDocs.collectionName;
+      ragStats.initial_hits = initialDocs.hitCount;
+      exerciseDocsContext = initialDocs.formattedContext;
+      console.log(
+        `[recorder-agent] Odoo docs RAG (${initialDocs.collectionName || ODOO_VERSION}): ${initialDocs.hitCount} initial excerpt(s)`
+      );
+    }
     await loginToOdoo(page);
     await openTargetApp(page, exercise);
 
@@ -402,16 +479,54 @@ async function main() {
 
     for (const step of exercise.steps) {
       const stepStart = Date.now();
-      const domSnapshot = await extractInteractiveDom(page);
-      const { decision, usage } = OPENAI_API_KEY
-        ? await decideWithOpenAI({ step, exercise, domSnapshot })
+      let domSnapshot = await extractInteractiveDom(page);
+      let decisionResult = OPENAI_API_KEY
+        ? await decideWithOpenAI({ step, exercise, domSnapshot, docsContext: exerciseDocsContext })
         : decideHeuristic({ step, domSnapshot });
 
-      totalPromptTokens += usage.prompt_tokens || 0;
-      totalCompletionTokens += usage.completion_tokens || 0;
+      totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
+      totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
 
-      const targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
-      await executeDecision(page, decision);
+      let { decision } = decisionResult;
+      let targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
+      let usedRetryRag = false;
+
+      try {
+        await executeDecision(page, decision);
+      } catch (firstErr) {
+        if (!OPENAI_API_KEY) throw firstErr;
+        console.warn(
+          `[recorder-agent] Step ${step.index} attempt 1 failed (${firstErr?.message || firstErr}); consulting Odoo ${ODOO_VERSION} docs RAG and retrying...`
+        );
+        let stepDocs = exerciseDocsContext;
+        if (ragStats.enabled) {
+          ragStats.retry_queries += 1;
+          const retryDocs = await fetchOdooDocsContext({
+            query: `${step.instruction} ${(step.hints || []).join(" ")} ${exercise.goal}`,
+            odooVersion: ODOO_VERSION,
+            contextModel: exercise.required_module || null,
+            maxResults: 3,
+            maxTotalChars: 2000,
+          });
+          if (retryDocs.formattedContext) {
+            stepDocs = retryDocs.formattedContext;
+            usedRetryRag = true;
+          }
+        }
+        domSnapshot = await extractInteractiveDom(page);
+        decisionResult = await decideWithOpenAI({
+          step,
+          exercise,
+          domSnapshot,
+          docsContext: stepDocs,
+          retryContext: `Previous attempt (${decision.action} idx=${decision.idx}) failed with: ${firstErr?.message || firstErr}. Re-inspect the DOM and official Odoo ${ODOO_VERSION} docs to pick the right element.`,
+        });
+        totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
+        totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
+        decision = decisionResult.decision;
+        targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
+        await executeDecision(page, decision);
+      }
 
       const shotName = `step-${String(step.index).padStart(2, "0")}.png`;
       await page.screenshot({ path: path.join(OUT_DIR, shotName) });
@@ -430,6 +545,7 @@ async function main() {
         target: targetEl,
         elapsed_ms: elapsedMs,
         screenshot: shotName,
+        used_retry_rag: usedRetryRag,
       });
     }
 
@@ -454,6 +570,7 @@ async function main() {
 
     const report = {
       exercise_id: exercise.exercise_id,
+      odoo_version: ODOO_VERSION,
       goal: exercise.goal,
       mode,
       elapsed_seconds: totalElapsedSec,
@@ -464,6 +581,8 @@ async function main() {
         completion: totalCompletionTokens,
       },
       estimated_usd: estimatedUsd,
+      rag: ragStats,
+      video: "run-recording.webm",
       executed_steps: stepResults,
     };
 
@@ -480,6 +599,18 @@ async function main() {
     await page.screenshot({ path: path.join(OUT_DIR, "error.png"), fullPage: true }).catch(() => {});
     throw err;
   } finally {
+    await context.close().catch(() => {});
+    if (pageVideo) {
+      try {
+        const rawVideoPath = await pageVideo.path();
+        if (rawVideoPath && fs.existsSync(rawVideoPath)) {
+          fs.renameSync(rawVideoPath, path.join(OUT_DIR, "run-recording.webm"));
+          console.log(`[recorder-agent] Saved video recording: ${path.join(OUT_DIR, "run-recording.webm")}`);
+        }
+      } catch (videoErr) {
+        console.warn(`[recorder-agent] Could not finalize video path: ${videoErr?.message || videoErr}`);
+      }
+    }
     await browser.close();
   }
 }
