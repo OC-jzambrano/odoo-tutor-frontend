@@ -19,7 +19,7 @@ on:
       agent_model:
         description: "OpenAI model when OPENAI_API_KEY secret is configured"
         required: false
-        default: "gpt-4o-mini"
+        default: "gpt-4.1-mini"
         type: string
 
 permissions:
@@ -113,11 +113,14 @@ jobs:
       - name: Execute Recorder Agent POC
         env:
           ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_VERSION: ${{ inputs.odoo_version }}
           ODOO_LOGIN: admin
           ODOO_PASSWORD: admin
           EXERCISE_FILE: ${{ inputs.exercise_file }}
           AGENT_MODEL: ${{ inputs.agent_model }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
+          BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
         run: node scripts/recorder_agent_poc.mjs
 
       - name: Publish POC summary
@@ -134,6 +137,12 @@ jobs:
               out.push(`- **Elapsed:** \`${r.elapsed_seconds}s\``);
               out.push(`- **Input steps:** \`${r.input_steps}\` → **Captured Recorder steps:** \`${r.captured_recorder_steps}\``);
               out.push(`- **Tokens:** prompt=\`${r.tokens.prompt}\`, completion=\`${r.tokens.completion}\` | **Est. cost:** \`$${r.estimated_usd}\``);
+              if (r.rag) {
+                out.push(`- **Odoo Docs RAG:** enabled=\`${r.rag.enabled}\`, collection=\`${r.rag.collection_name || "none"}\`, initial_hits=\`${r.rag.initial_hits}\`, retry_queries=\`${r.rag.retry_queries}\``);
+              }
+              if (fs.existsSync("test-results/recorder-agent/run-recording.webm")) {
+                out.push(`- **Video:** \`run-recording.webm\` (included in workflow artifact)`);
+              }
             } else {
               out.push("Report not generated (see job logs).");
             }
