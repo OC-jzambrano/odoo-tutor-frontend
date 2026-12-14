@@ -596,14 +596,15 @@ export const aiRecorderService = {
           if (generatedStep) {
             captureMeta = recordCapturedStep(generatedStep);
             if (captureMeta) {
+              const emittedStep = captureMeta.step || generatedStep;
               pushLog({
-                _id: generatedStep.id,
+                _id: emittedStep.id,
                 session_id: sessionId,
                 exercise_id: exerciseId,
                 timestamp: normalized.ts,
-                event_type: "STEP_GENERATED",
-                target: generatedStep.target?.target_key || keyPart,
-                step: generatedStep,
+                event_type: captureMeta.merged ? "STEP_UPDATED" : "STEP_GENERATED",
+                target: emittedStep.target?.target_key || keyPart,
+                step: emittedStep,
                 insert_index: captureMeta.isInserting ? captureMeta.insertedIndex : null,
                 after_step_id: captureMeta.afterStepId,
               });

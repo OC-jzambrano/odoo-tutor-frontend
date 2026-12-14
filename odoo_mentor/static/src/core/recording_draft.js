@@ -992,6 +992,12 @@ export function buildDraftStepFromEvent(
     }
 
     const radioValue = trimText(normalized.meta?.radio_value || "", 240) || null;
+    const recordIdentity =
+        normalized.meta?.row_res_id !== null && normalized.meta?.row_res_id !== undefined
+            ? `row:${normalized.meta.row_res_id}`
+            : normalized.meta?.res_id !== null && normalized.meta?.res_id !== undefined
+              ? `rec:${normalized.meta.res_id}`
+              : null;
     const step = {
         id: id || generateUuid(),
         instruction: buildStepInstruction(normalized, { el }),
@@ -1002,6 +1008,7 @@ export function buildDraftStepFromEvent(
             target_key: targetKey,
             ...(radioValue ? { radio_value: radioValue } : {}),
         },
+        ...(recordIdentity ? { record_key: recordIdentity } : {}),
         is_optional: false,
         optional_group: null,
     };
@@ -1221,6 +1228,92 @@ export function insertStepsAt(steps = [], newSteps = [], insertIndex = null) {
     };
 }
 
+const REPEATABLE_CLICK_TOKEN_RE =
+    /(^|[._\-\s])(add|new|create|plus|line|row|next|prev|previous|page|pager|duplicate|copy)($|[._\-\s])/i;
+
+function resolveRecordedStepIdentity(step) {
+    if (!step?.target || typeof step.target !== "object") return null;
+    const model = normalizeMatchToken(step.target.model);
+    const field = normalizeMatchToken(step.target.field);
+    const targetKey = normalizeMatchToken(step.target.target_key);
+    const key = field || targetKey;
+    if (!key) return null;
+    const recordKey =
+        trimText(step.record_key || "", 120) ||
+        (step.nav?.res_id !== null && step.nav?.res_id !== undefined
+            ? `rec:${step.nav.res_id}`
+            : "");
+    const selector = trimText(step.target_hint?.selector || "", 240);
+    return {
+        model,
+        key,
+        recordKey,
+        selector,
+        action: step.target.action === "change" ? "change" : "click",
+        radioValue: trimText(step.target.radio_value || "", 240),
+        hasExpectedChecked: typeof step.expected_checked === "boolean",
+        isNavigation: isNavigationDraftStep(step),
+    };
+}
+
+function isRepeatableClickStep(step, ident) {
+    if (!ident || ident.hasExpectedChecked || ident.isNavigation) return true;
+    const haystack = [
+        step?.target?.field,
+        step?.target?.target_key,
+        step?.instruction,
+        step?.target_hint?.label,
+    ]
+        .filter(Boolean)
+        .join(" ");
+    return REPEATABLE_CLICK_TOKEN_RE.test(haystack);
+}
+
+function shouldCollapseNoisyStepPair(prevStep, newStep) {
+    const prev = resolveRecordedStepIdentity(prevStep);
+    const next = resolveRecordedStepIdentity(newStep);
+    if (!prev || !next) return false;
+    if (prev.key !== next.key) return false;
+    if (prev.model && next.model && prev.model !== next.model) return false;
+    if (prev.recordKey && next.recordKey && prev.recordKey !== next.recordKey) return false;
+    if (
+        prev.recordKey !== next.recordKey &&
+        (prev.recordKey.startsWith("row:") || next.recordKey.startsWith("row:"))
+    ) {
+        return false;
+    }
+    if (prev.selector && next.selector && prev.selector !== next.selector) return false;
+    if (prev.key === "list.select_rows") return false;
+
+    // 1. Focus-click immediately followed by change on the same input/field.
+    if (
+        prev.action === "click" &&
+        next.action === "change" &&
+        !prev.hasExpectedChecked &&
+        !prev.radioValue
+    ) {
+        return true;
+    }
+
+    // 2. Repeated consecutive change on the same field (e.g. human typo correction).
+    if (prev.action === "change" && next.action === "change") {
+        return true;
+    }
+
+    // 3. Accidental consecutive duplicate click on the same non-repeatable target.
+    if (
+        prev.action === "click" &&
+        next.action === "click" &&
+        prev.radioValue === next.radioValue &&
+        !isRepeatableClickStep(prevStep, prev) &&
+        !isRepeatableClickStep(newStep, next)
+    ) {
+        return true;
+    }
+
+    return false;
+}
+
 export function insertOrMergeRecordedStep(steps = [], newStep = null, insertIndex = null) {
     const list = Array.isArray(steps) ? steps.slice() : [];
     if (!newStep || typeof newStep !== "object" || !newStep.id) {
@@ -1276,6 +1369,26 @@ export function insertOrMergeRecordedStep(steps = [], newStep = null, insertInde
                           actionLabel: nextInstruction,
                       },
                   }
+                : {}),
+        };
+        list[prevIndex] = mergedStep;
+        return {
+            steps: recomputeOptionalGroups(list),
+            insertedIndex: prevIndex,
+            insertedCount: 0,
+            merged: true,
+            step: mergedStep,
+        };
+    }
+
+    if (prevStep && shouldCollapseNoisyStepPair(prevStep, newStep)) {
+        const mergedStep = {
+            ...newStep,
+            id: prevStep.id,
+            is_optional: prevStep.is_optional === true || newStep.is_optional === true,
+            optional_group: prevStep.optional_group ?? newStep.optional_group ?? null,
+            ...(prevStep.optional_suggestion_dismissed === true
+                ? { optional_suggestion_dismissed: true }
                 : {}),
         };
         list[prevIndex] = mergedStep;
@@ -2185,6 +2298,7 @@ export function sanitizePersistedRecordingSession(
                 const minSelected = normalizeMinSelected(step.target?.min_selected);
                 const targetScreen = normalizeTargetScreen(step.target?.target_screen);
                 const radioValue = trimText(step.target?.radio_value || "", 240) || null;
+                const recordKey = trimText(step.record_key || "", 120) || null;
                 const cleanStep = {
                     id,
                     instruction,
@@ -2197,6 +2311,7 @@ export function sanitizePersistedRecordingSession(
                         ...(minSelected ? { min_selected: minSelected } : {}),
                         ...(targetScreen ? { target_screen: targetScreen } : {}),
                     },
+                    ...(recordKey ? { record_key: recordKey } : {}),
                     is_optional: step.is_optional === true,
                     optional_group: trimText(step.optional_group || "", 64) || null,
                 };
