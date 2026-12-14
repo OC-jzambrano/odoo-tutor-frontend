@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeDomEvent } from "../../../odoo_mentor/static/src/core/normalize_event.js";
+import {
+    buildDraftStepFromEvent,
+    buildRecordingDraftPayload,
+    doesEventMatchRecordedStep,
+    hydrateDraftForEditing,
+    sanitizePersistedRecordingSession,
+} from "../../../odoo_mentor/static/src/core/recording_draft.js";
 
 function makeRadioDom() {
     const fieldWidget = {
@@ -154,5 +161,44 @@ describe("normalizeDomEvent radio/checkbox semantic capture", () => {
         expect(fromService.field).toBe("type");
         expect(fromService.meta.radio_value).toBe("service");
         expect(fromService.dom.dom_key).toBe("input.type:service");
+    });
+
+    it("preserves radio_value across draft serialization, hydration, and session persistence", () => {
+        const { inputEl } = makeRadioDom();
+        const contextService = {
+            getContext: () => ({ model: "product.template", view_type: "form" }),
+        };
+        const consuEvent = normalizeDomEvent({
+            el: inputEl,
+            domEventType: "click",
+            originalEvent: { target: inputEl },
+            contextService,
+        });
+        const step = buildDraftStepFromEvent(consuEvent, { el: inputEl, id: "step-radio-1" });
+        expect(step.target.radio_value).toBe("consu");
+
+        const payload = buildRecordingDraftPayload({
+            title: "Create Storable Product",
+            steps: [step],
+        });
+        expect(payload.steps[0].target.radio_value).toBe("consu");
+
+        const hydrated = hydrateDraftForEditing(payload);
+        expect(hydrated.steps[0].target.radio_value).toBe("consu");
+
+        const persisted = sanitizePersistedRecordingSession({
+            active: true,
+            title: "Create Storable Product",
+            steps: hydrated.steps,
+        });
+        const reloadedStep = persisted.steps[0];
+        expect(reloadedStep.target.radio_value).toBe("consu");
+
+        expect(doesEventMatchRecordedStep(reloadedStep, consuEvent)).toBe(true);
+        const serviceEvent = {
+            ...consuEvent,
+            meta: { ...consuEvent.meta, radio_value: "service" },
+        };
+        expect(doesEventMatchRecordedStep(reloadedStep, serviceEvent)).toBe(false);
     });
 });
