@@ -564,46 +564,67 @@ async function main() {
         }
       }
 
-      // Scalable navbar dropdown completion: if clicking a top menu opened a dropdown
-      // and the current step implies navigation (or the next step expects the target view,
-      // not a submenu click), complete the submenu click immediately.
+      // Scalable navbar dropdown completion: only when clicking a top navbar menu
+      // opened a dropdown, and the next step does NOT already target one of the
+      // visible submenu items inside that open dropdown.
       if (!stepSkipped && decision.action === "click") {
-        const dropdownOpen = await page
-          .locator(".o-dropdown--menu .o-dropdown-item, .o-dropdown--menu a")
+        const navbarDropdownExpanded = await page
+          .locator('.o_menu_sections [aria-expanded="true"]')
           .first()
-          .isVisible({ timeout: 400 })
+          .isVisible({ timeout: 300 })
           .catch(() => false);
-        const nextInstrLower = clean(nextStep?.instruction || "").toLowerCase();
-        const nextLooksLikeSubmenuClick =
-          Boolean(nextStep) &&
-          /\b(submenu|dropdown|menu|settings|products|orders|quotations|replenishment|tasks|stages|activity types)\b/i.test(
-            nextInstrLower
-          ) &&
-          /\b(click|select|open|choose|go to)\b/i.test(nextInstrLower);
-        const currentImpliesMultiMenu =
-          step.instruction.includes(">") || !nextLooksLikeSubmenuClick;
+        const dropdownTexts = navbarDropdownExpanded
+          ? await page
+              .locator(".o-dropdown--menu .o-dropdown-item, .o-dropdown--menu a")
+              .evaluateAll((nodes) =>
+                nodes
+                  .map((n) => String(n.innerText || n.textContent || "").replace(/\s+/g, " ").trim())
+                  .filter(Boolean)
+              )
+              .catch(() => [])
+          : [];
 
-        if (dropdownOpen && currentImpliesMultiMenu && OPENAI_API_KEY) {
-          try {
-            const subDom = await extractInteractiveDom(page);
-            const subRes = await decideWithOpenAI({
-              step,
-              exercise,
-              domSnapshot: subDom,
-              docsContext: exerciseDocsContext,
-              retryContext: `You just opened a top navbar dropdown menu. Now click the matching submenu item inside the open dropdown to navigate to the target view for: "${step.instruction}" (next step: "${nextStep?.instruction || "none"}").`,
+        if (dropdownTexts.length > 0 && OPENAI_API_KEY) {
+          const nextInstrFolded = fold(nextStep?.instruction || "");
+          const nextStepAlreadyTargetsDropdown =
+            Boolean(nextInstrFolded) &&
+            dropdownTexts.some((txt) => {
+              const f = fold(txt);
+              return f.length >= 3 && nextInstrFolded.includes(f);
             });
-            totalPromptTokens += subRes.usage.prompt_tokens || 0;
-            totalCompletionTokens += subRes.usage.completion_tokens || 0;
-            await executeDecision(page, subRes.decision);
-            const subTarget = subDom.items.find((it) => it.idx === subRes.decision.idx) || null;
-            console.log(
-              `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
-            );
-          } catch (subErr) {
-            console.warn(
-              `[recorder-agent] Step ${step.index} submenu sub-turn warning: ${subErr?.message || subErr}`
-            );
+
+          if (!nextStepAlreadyTargetsDropdown) {
+            try {
+              const subDom = await extractInteractiveDom(page);
+              const dropdownItems = subDom.items.filter(
+                (it) => it.xmlid || dropdownTexts.includes(it.text)
+              );
+              const subStep = {
+                ...step,
+                instruction: `Click the matching submenu item inside the open dropdown (${dropdownTexts.join(", ")}) to complete: ${step.instruction}`,
+              };
+              const subRes = await decideWithOpenAI({
+                step: subStep,
+                exercise,
+                domSnapshot: {
+                  ...subDom,
+                  items: dropdownItems.length > 0 ? dropdownItems : subDom.items,
+                },
+                docsContext: exerciseDocsContext,
+                retryContext: `A top navbar menu dropdown is open with items: ${dropdownTexts.join(", ")}. Choose the submenu item to navigate to the target view (next step will be: "${nextStep?.instruction || "none"}").`,
+              });
+              totalPromptTokens += subRes.usage.prompt_tokens || 0;
+              totalCompletionTokens += subRes.usage.completion_tokens || 0;
+              await executeDecision(page, subRes.decision);
+              const subTarget = subDom.items.find((it) => it.idx === subRes.decision.idx) || null;
+              console.log(
+                `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
+              );
+            } catch (subErr) {
+              console.warn(
+                `[recorder-agent] Step ${step.index} submenu sub-turn warning: ${subErr?.message || subErr}`
+              );
+            }
           }
         }
       }
