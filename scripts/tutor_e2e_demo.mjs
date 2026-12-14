@@ -1,0 +1,598 @@
+/* eslint-disable */
+/**
+ * Tutor-Mode E2E Demo Runner (NOT Recorder mode).
+ *
+ * Boots into a live Odoo 20 instance with `odoo_mentor` connected to the real
+ * Tutor backend, opens the AI Tutor sidebar, requests an exercise in chat,
+ * accepts the exercise invitation, follows every real Tutor step instruction +
+ * spotlight until the Tutor marks the exercise completed, and records a full
+ * video + step screenshots.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { chromium } from "@playwright/test";
+
+const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
+const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
+const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
+const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
+const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
+const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
+const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
+const BACKEND_API_KEY = (process.env.BACKEND_API_KEY || "").trim();
+const CHAT_PROMPT =
+  process.env.CHAT_PROMPT ||
+  "How to create a product configured as inventory-tracked goods, with a sales price and a cost";
+const APP_MENU_XMLID = process.env.APP_MENU_XMLID || "stock.menu_stock_root";
+const OUT_DIR = process.env.OUT_DIR || "test-results/tutor-e2e-demo";
+const MAX_TURNS = Number(process.env.MAX_TURNS || "20");
+
+const COMPLETION_RE =
+  /(exercise\s+completed|congratulations|well\s+done|great\s+job|all\s+steps\s+(?:are\s+)?complete|ejercicio\s+completado|felicidades|¡?enhorabuena|has\s+completado\s+(?:el\s+ejercicio|todos\s+los\s+pasos))/i;
+
+function clean(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
+async function loginToOdoo(page) {
+  await page.goto(`${ODOO_BASE_URL}/web/login`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  const loginInput = page.locator('input[name="login"]');
+  const webClient = page.locator(".o_web_client");
+  const visibleTarget = await Promise.race([
+    loginInput.waitFor({ state: "visible", timeout: 30000 }).then(() => "login"),
+    webClient.waitFor({ state: "visible", timeout: 30000 }).then(() => "web_client"),
+  ]);
+  if (visibleTarget === "login") {
+    await loginInput.fill(ODOO_LOGIN);
+    await page.locator('input[name="password"]').fill(ODOO_PASSWORD);
+    await Promise.all([
+      page.waitForURL((url) => !url.pathname.includes("/web/login"), { timeout: 60000 }),
+      page.locator('button[type="submit"]').click(),
+    ]);
+  }
+  await page.waitForSelector(".o_web_client", { timeout: 60000 });
+  await page.waitForTimeout(2500);
+}
+
+async function openTargetApp(page, xmlid) {
+  if (!xmlid) return;
+  const direct = page.locator(`[data-menu-xmlid="${xmlid}"]`).first();
+  if (await direct.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await direct.click();
+    await page.waitForTimeout(1500);
+    return;
+  }
+  const appMenuToggle = page
+    .locator('.o_navbar_apps_menu button, button[title="Home Menu"], .o_menu_toggle')
+    .first();
+  if (await appMenuToggle.isVisible({ timeout: 3000 }).catch(() => false)) {
+    await appMenuToggle.click();
+    await page.waitForTimeout(700);
+    const item = page.locator(`[data-menu-xmlid="${xmlid}"]`).first();
+    if (await item.isVisible({ timeout: 4000 }).catch(() => false)) {
+      await item.click();
+      await page.waitForTimeout(1500);
+    }
+  }
+}
+
+async function openTutorSidebarAndBypassOnboarding(page) {
+  const toggle = page.locator("[data-ai-sidebar-toggle]").first();
+  await toggle.waitFor({ state: "visible", timeout: 20000 });
+  await toggle.click();
+  await page.waitForTimeout(1200);
+
+  // If onboarding is displayed, skip it or complete it quickly.
+  const skipBtn = page.locator("#offcanvasAiSidebar .ai-onboard-skip").first();
+  if (await skipBtn.isVisible({ timeout: 2500 }).catch(() => false)) {
+    await skipBtn.click();
+    await page.waitForTimeout(1500);
+  } else {
+    const onboardPanel = page.locator("#offcanvasAiSidebar .ai-onboarding-panel").first();
+    if (await onboardPanel.isVisible({ timeout: 1500 }).catch(() => false)) {
+      const nameInput = page.locator("#aiOnboardName, #offcanvasAiSidebar input[type='text']").first();
+      if (await nameInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await nameInput.fill("Demo Learner");
+      }
+      const emailInput = page.locator("#aiOnboardEmail, #offcanvasAiSidebar input[type='email']").first();
+      if (await emailInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await emailInput.fill("demo-e2e@example.com");
+      }
+      const topicCard = page.locator("#offcanvasAiSidebar .ai-onboard-topic-card").first();
+      if (await topicCard.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await topicCard.click();
+      }
+      const submitBtn = page.locator("#offcanvasAiSidebar .ai-onboard-submit").first();
+      if (await submitBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+        await submitBtn.click();
+        await page.waitForTimeout(2500);
+      }
+    }
+  }
+
+  // Wait briefly for onboarding transition + initial WS connection to settle
+  await page.waitForTimeout(2500);
+  const composer = page.locator("#offcanvasAiSidebar textarea").first();
+  if (!(await composer.isVisible({ timeout: 5000 }).catch(() => false))) {
+    // Onboarding may have auto-closed the sidebar when starting the first exercise
+    return null;
+  }
+  return composer;
+}
+
+async function readTutorState(page) {
+  return page.evaluate(() => {
+    const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+    const received = Array.from(
+      document.querySelectorAll("#offcanvasAiSidebar .nlux-comp-chatItem--received")
+    )
+      .map((n) => cleanText(n.innerText || n.textContent))
+      .filter(Boolean);
+    const previewEl = document.querySelector(".ai-owl-preview");
+    const previewText = cleanText(
+      document.querySelector(".ai-owl-preview-text")?.innerText ||
+        document.querySelector(".ai-owl-preview-text")?.textContent ||
+        ""
+    );
+    const previewCompleted = Boolean(previewEl?.classList?.contains("is-completed"));
+    return {
+      received,
+      latestReceived: received[received.length - 1] || "",
+      previewText,
+      previewCompleted,
+      activeText: previewText || received[received.length - 1] || "",
+    };
+  });
+}
+
+async function waitForTutorUpdate(page, prevState, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const state = await readTutorState(page);
+    const countChanged = state.received.length > prevState.received.length;
+    const textChanged =
+      state.activeText &&
+      state.activeText !== prevState.activeText &&
+      state.activeText.length > 3;
+    if (countChanged || textChanged || state.previewCompleted) {
+      await page.waitForTimeout(900);
+      return await readTutorState(page);
+    }
+    await page.waitForTimeout(350);
+  }
+  return await readTutorState(page);
+}
+
+async function extractInteractiveDom(page) {
+  return page.evaluate(() => {
+    const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+    const isVisible = (el) => {
+      if (!el) return false;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const style = window.getComputedStyle(el);
+      return style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0";
+    };
+
+    document.querySelectorAll("[data-agent-idx]").forEach((el) => el.removeAttribute("data-agent-idx"));
+
+    const selector = [
+      ".o_menu_sections button",
+      ".o_menu_sections a",
+      ".o-dropdown--menu a",
+      ".o-dropdown--menu button",
+      ".o-dropdown--menu .o-dropdown-item",
+      ".o_control_panel button",
+      ".o_form_statusbar button",
+      ".o_notebook_headers .nav-link",
+      ".o_form_view input:not([type='hidden'])",
+      ".o_form_view textarea",
+      ".o_form_view select",
+      ".o_form_view .o_radio_item label",
+      ".o_form_view .o_field_widget button",
+    ].join(", ");
+
+    const rawNodes = Array.from(document.querySelectorAll(selector));
+    const seen = new Set();
+    const items = [];
+
+    for (const el of rawNodes) {
+      if (seen.has(el) || !isVisible(el)) continue;
+      if (el.closest("#offcanvasAiSidebar, .ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
+      seen.add(el);
+
+      const fieldWrap = el.closest("[name].o_field_widget, [data-odoo-field]");
+      const fieldName =
+        fieldWrap?.getAttribute("data-odoo-field") ||
+        fieldWrap?.getAttribute("name") ||
+        el.getAttribute("name") ||
+        "";
+
+      let labelText = "";
+      if (el.id) {
+        const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        if (lbl) labelText = cleanText(lbl.textContent);
+      }
+      if (!labelText && fieldName) {
+        const lbl = document.querySelector(
+          `label[for^="${CSS.escape(fieldName)}"], .o_wrap_label label[for="${CSS.escape(fieldName)}"]`
+        );
+        if (lbl) labelText = cleanText(lbl.textContent);
+      }
+      if (!labelText && el.closest(".o_wrap_field, .o_cell")) {
+        const cell = el.closest(".o_cell");
+        const prev = cell?.previousElementSibling;
+        if (prev?.classList?.contains("o_td_label")) {
+          labelText = cleanText(prev.textContent);
+        }
+      }
+
+      const idx = items.length;
+      el.setAttribute("data-agent-idx", String(idx));
+
+      const tag = el.tagName.toLowerCase();
+      const inputType = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : "";
+      const text = cleanText(el.textContent || el.getAttribute("aria-label") || el.getAttribute("placeholder"));
+      const xmlid = el.getAttribute("data-menu-xmlid") || el.getAttribute("data-menu-xml-id") || "";
+      const classes = typeof el.className === "string" ? el.className : "";
+      const inDropdown = Boolean(el.closest(".o-dropdown--menu, .dropdown-menu"));
+      const inTopMenu = Boolean(el.closest(".o_menu_sections"));
+
+      items.push({
+        idx,
+        tag,
+        ...(inputType ? { type: inputType } : {}),
+        ...(fieldName ? { field: fieldName } : {}),
+        ...(xmlid ? { xmlid } : {}),
+        ...(labelText ? { label: labelText } : {}),
+        ...(text ? { text: text.slice(0, 80) } : {}),
+        ...(inDropdown ? { area: "dropdown" } : inTopMenu ? { area: "top_menu" } : {}),
+        ...(tag === "input" && (inputType === "checkbox" || inputType === "radio")
+          ? { checked: Boolean(el.checked) }
+          : {}),
+        ...(classes.includes("o_list_button_add") || classes.includes("o-kanban-button-new")
+          ? { hint: "create_button" }
+          : {}),
+        ...(classes.includes("o_form_button_save") ? { hint: "save_button" } : {}),
+      });
+      if (items.length >= 90) break;
+    }
+
+    return { url: window.location.href, title: document.title, items };
+  });
+}
+
+async function fetchOdooDocsContext(query) {
+  if (!BACKEND_URL || !BACKEND_API_KEY || !clean(query)) return "";
+  try {
+    const resp = await fetch(`${BACKEND_URL}/odoo-docs/search`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": BACKEND_API_KEY,
+      },
+      body: JSON.stringify({
+        query: clean(query),
+        odoo_version: ODOO_VERSION,
+        max_results: 3,
+        max_total_chars: 1800,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) return "";
+    const data = await resp.json();
+    return String(data.formatted_context || "");
+  } catch {
+    return "";
+  }
+}
+
+async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, docsContext = "" }) {
+  const systemPrompt = [
+    `You are a learner following an interactive Odoo ${ODOO_VERSION} AI Tutor step by step.`,
+    "Given the latest Tutor instruction message, optional official Odoo docs for this version, and the visible Odoo DOM elements (indexed by `idx`),",
+    "choose the single best UI action in Odoo to satisfy the Tutor's current step.",
+    "Reply ONLY with valid JSON:",
+    '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "reason": "<short reason>"}',
+    "Rules:",
+    "- If asked to enter a product name without a specific name, use 'Industrial Sensor X100'.",
+    "- If asked to enter a sales price without a specific number, use '250'.",
+    "- If asked to enter a cost without a specific number, use '120'.",
+    "- CRITICAL: If an element with area='dropdown' is currently visible and matches the step (e.g. 'Products'/'Productos'), ALWAYS click the area='dropdown' item, NEVER click the area='top_menu' button again (clicking top_menu again closes the dropdown).",
+    "- If asked to open Products from the top menu and NO area='dropdown' item is visible yet, click area='top_menu' Products/Productos.",
+    "- If asked to click New/Nuevo, click the button with hint='create_button' or text New/Nuevo.",
+    "- If asked to select a field (e.g. 'Select the Name field' / 'Selecciona el campo Nombre'), click the matching input/textarea.",
+    "- If asked to enter/type a value in a field, use action='fill' on the matching input/textarea.",
+    "- If asked to select Goods / Bienes / Product Type / Tipo de producto, click the radio label or radio input for Goods/Bienes.",
+    "- If asked to click Save / Guardar, click the button with hint='save_button' or aria-label/text Save/Guardar.",
+  ].join("\n");
+
+  const requestBody = {
+    model: AGENT_MODEL,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: systemPrompt },
+      {
+        role: "user",
+        content: JSON.stringify({
+          tutor_instruction: tutorMessage,
+          ...(docsContext ? { official_odoo_docs: docsContext } : {}),
+          recent_actions: history.slice(-4),
+          elements: domSnapshot.items,
+        }),
+      },
+    ],
+  };
+  if (AGENT_MODEL.startsWith("gpt-4")) {
+    requestBody.temperature = 0;
+  }
+
+  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${OPENAI_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(requestBody),
+  });
+  if (!resp.ok) {
+    throw new Error(`OpenAI API error (${resp.status}): ${(await resp.text()).slice(0, 300)}`);
+  }
+  const data = await resp.json();
+  return JSON.parse(data.choices?.[0]?.message?.content || "{}");
+}
+
+async function executeDecision(page, decision) {
+  const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
+  await loc.waitFor({ state: "visible", timeout: 10000 });
+  if (decision.action === "click") {
+    await loc.click();
+  } else if (decision.action === "fill") {
+    await loc.click();
+    await loc.fill(String(decision.value ?? ""));
+    await loc.press("Tab").catch(() => {});
+  } else if (decision.action === "check") {
+    const isChecked = await loc.isChecked().catch(() => false);
+    if (!isChecked) await loc.click();
+  } else if (decision.action === "select") {
+    await loc.selectOption({ label: String(decision.value ?? "") }).catch(async () => {
+      await loc.selectOption(String(decision.value ?? ""));
+    });
+  } else {
+    throw new Error(`Unsupported action: ${decision.action}`);
+  }
+}
+
+async function main() {
+  if (!OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY is required for tutor_e2e_demo.mjs");
+  }
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } },
+  });
+  const page = await context.newPage();
+  const pageVideo = page.video();
+  const history = [];
+  let completed = false;
+
+  try {
+    console.log(`[tutor-e2e] Starting Odoo ${ODOO_VERSION} Tutor-mode E2E demo`);
+    await loginToOdoo(page);
+    await openTargetApp(page, APP_MENU_XMLID);
+
+    const composer = await openTutorSidebarAndBypassOnboarding(page);
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: path.join(OUT_DIR, "tutor-00-opened.png") });
+
+    let tutorState = await readTutorState(page);
+    const yesBtn = page
+      .locator(
+        '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:text-is("Sí"), #offcanvasAiSidebar button:text-is("Yes")'
+      )
+      .first();
+
+    // Only send CHAT_PROMPT if onboarding didn't already start or offer the exercise
+    const alreadyStarted =
+      Boolean(tutorState.previewText) ||
+      (await yesBtn.isVisible({ timeout: 1500 }).catch(() => false)) ||
+      /(open products|abre productos|click products|haz clic en productos)/i.test(tutorState.activeText);
+
+    if (!alreadyStarted && composer && (await composer.isVisible({ timeout: 3000 }).catch(() => false))) {
+      console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
+      await composer.fill(CHAT_PROMPT);
+      await composer.press("Enter");
+      tutorState = await waitForTutorUpdate(page, tutorState, 30000);
+      console.log(`[tutor-e2e] Bot reply: ${tutorState.activeText || "(none)"}`);
+    } else {
+      console.log(`[tutor-e2e] Exercise already offered/started: ${tutorState.activeText || "(none)"}`);
+    }
+    await page.screenshot({ path: path.join(OUT_DIR, "tutor-01-offer.png") });
+
+    // Accept exercise confirmation if offered
+    if (await yesBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+      await yesBtn.click();
+      tutorState = await waitForTutorUpdate(page, tutorState, 25000);
+      console.log(`[tutor-e2e] Exercise started: ${tutorState.activeText || "(none)"}`);
+    }
+
+    // Close the offcanvas sidebar so the backdrop does not block Odoo clicks and the floating Tutor bubble + spotlights are visible
+    const closeSidebarBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
+    if (await closeSidebarBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      await closeSidebarBtn.click();
+      await page.waitForTimeout(700);
+    }
+
+    const skippedSteps = [];
+    let lastInstruction = "";
+    let stuckCount = 0;
+
+    for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
+      // Ensure backdrop is gone before clicking Odoo
+      const backdrop = page.locator(".offcanvas-backdrop.show").first();
+      if (await backdrop.isVisible({ timeout: 300 }).catch(() => false)) {
+        await backdrop.click({ position: { x: 10, y: 10 } }).catch(() => {});
+        await page.waitForTimeout(500);
+      }
+
+      tutorState = await readTutorState(page);
+      const latestMsg = tutorState.activeText || "";
+      console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
+      await page.screenshot({
+        path: path.join(OUT_DIR, `tutor-turn-${String(turn).padStart(2, "0")}.png`),
+      });
+
+      if (tutorState.previewCompleted || COMPLETION_RE.test(latestMsg)) {
+        completed = true;
+        console.log("[tutor-e2e] Exercise COMPLETED end-to-end!");
+        await page.waitForTimeout(1500);
+        const reopenToggle = page.locator("[data-ai-sidebar-toggle]").first();
+        if (await reopenToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
+          await reopenToggle.click().catch(() => {});
+          await page.waitForTimeout(1500);
+        }
+        await page.screenshot({ path: path.join(OUT_DIR, "tutor-completed.png") });
+        break;
+      }
+
+      if (latestMsg && latestMsg === lastInstruction) {
+        stuckCount += 1;
+      } else {
+        lastInstruction = latestMsg;
+        stuckCount = 0;
+      }
+
+      // Level 3 recovery: after 1 normal attempt + 1 RAG-assisted retry, skip the stuck step and continue
+      if (stuckCount >= 2) {
+        const stateBeforeSkip = tutorState;
+        let skipped = false;
+        const floatingSkip = page.locator(".ai-owl-trigger-skip").first();
+        if (await floatingSkip.isVisible({ timeout: 1000 }).catch(() => false)) {
+          await floatingSkip.click();
+          skipped = true;
+        } else {
+          // Open sidebar to use the skip-step button if enabled
+          const openBtn = page.locator("[data-ai-sidebar-toggle]").first();
+          if (await openBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+            await openBtn.click();
+            await page.waitForTimeout(600);
+          }
+          const sidebarSkip = page.locator("#offcanvasAiSidebar .ai-skip-step-button").first();
+          if (await sidebarSkip.isVisible({ timeout: 1500 }).catch(() => false)) {
+            await sidebarSkip.click();
+            skipped = true;
+            await page.waitForTimeout(900);
+          }
+          const closeBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
+          if (await closeBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+            await closeBtn.click();
+            await page.waitForTimeout(500);
+          }
+        }
+        if (skipped) {
+          skippedSteps.push({
+            turn,
+            instruction: latestMsg,
+            reason: "step_did_not_advance_after_rag_retry",
+            screenshot: `tutor-turn-${String(turn).padStart(2, "0")}.png`,
+          });
+          console.warn(`[tutor-e2e] Turn ${turn} SKIPPED stuck step and continuing: ${latestMsg}`);
+          tutorState = await waitForTutorUpdate(page, stateBeforeSkip, 10000);
+          stuckCount = 0;
+          lastInstruction = "";
+          continue;
+        }
+      }
+
+      // Level 2 recovery: consult version-scoped Odoo docs RAG on first stuck retry
+      let docsContext = "";
+      if (stuckCount === 1) {
+        docsContext = await fetchOdooDocsContext(`${latestMsg} ${CHAT_PROMPT}`);
+        if (docsContext) {
+          console.log(`[tutor-e2e] Turn ${turn} consulting Odoo ${ODOO_VERSION} docs RAG for retry`);
+        }
+      }
+
+      const domSnapshot = await extractInteractiveDom(page);
+      const decision = await decideTutorStepWithOpenAI({
+        tutorMessage: latestMsg,
+        domSnapshot,
+        history,
+        docsContext,
+      });
+      const targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
+      console.log(
+        `[tutor-e2e] Turn ${turn} -> ${decision.action} idx=${decision.idx} (${targetEl?.field || targetEl?.xmlid || targetEl?.text || ""}) value=${decision.value ?? ""}`
+      );
+
+      const stateBeforeAction = tutorState;
+      let actionError = null;
+      try {
+        await executeDecision(page, decision);
+      } catch (err) {
+        actionError = String(err?.message || err).slice(0, 200);
+        console.warn(`[tutor-e2e] Turn ${turn} action error (routing to RAG/skip recovery): ${actionError}`);
+      }
+      history.push({
+        turn,
+        tutor_instruction: latestMsg,
+        action: decision.action,
+        target: targetEl?.field || targetEl?.xmlid || targetEl?.text || "",
+        value: decision.value ?? null,
+        used_rag: Boolean(docsContext),
+        ...(actionError ? { action_error: actionError } : {}),
+      });
+
+      // Wait for Tutor WebSocket validation & next instruction bubble
+      tutorState = actionError
+        ? await readTutorState(page)
+        : await waitForTutorUpdate(page, stateBeforeAction, 12000);
+      await page.waitForTimeout(600);
+    }
+
+    const finalStatus = !completed
+      ? "failed"
+      : skippedSteps.length > 0
+        ? "completed_with_skips"
+        : "passed";
+    fs.writeFileSync(
+      path.join(OUT_DIR, "tutor-report.json"),
+      JSON.stringify(
+        {
+          status: finalStatus,
+          completed,
+          turns: history.length,
+          skipped_steps: skippedSteps,
+          final_message: tutorState.activeText || "",
+          history,
+        },
+        null,
+        2
+      )
+    );
+    if (!completed) {
+      throw new Error(`Exercise did not reach completion within ${MAX_TURNS} turns. Last tutor message: ${tutorState.activeText || "(none)"}`);
+    }
+  } catch (err) {
+    await page.screenshot({ path: path.join(OUT_DIR, "tutor-error.png"), fullPage: true }).catch(() => {});
+    throw err;
+  } finally {
+    await context.close().catch(() => {});
+    if (pageVideo) {
+      try {
+        const rawPath = await pageVideo.path();
+        if (rawPath && fs.existsSync(rawPath)) {
+          fs.renameSync(rawPath, path.join(OUT_DIR, "tutor-recording.webm"));
+        }
+      } catch {}
+    }
+    await browser.close();
+  }
+}
+
+main().catch((err) => {
+  console.error("[tutor-e2e] FAILED:", err);
+  process.exit(1);
+});
