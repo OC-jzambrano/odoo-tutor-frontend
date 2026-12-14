@@ -53,11 +53,11 @@ def test_es_po_covers_all_static_src_translation_calls():
                 missing.add(key)
     assert not missing, f"Untranslated UI strings missing from es.po: {sorted(missing)}"
 
-    # Ensure every static/src/ PO block carries Odoo's required webclient metadata
+    # Ensure every JS or static/src/ PO block carries Odoo's required webclient metadata
     # (`#. odoo-javascript` + `#: code:` prefix) so PoFileReader loads them at runtime.
     bad_blocks: list[str] = []
     for block in re.split(r"\n\n+", text.strip())[1:]:
-        if "static/src/" not in block:
+        if "static/src/" not in block and "#. odoo-javascript" not in block:
             continue
         has_js = "#. odoo-javascript" in block
         has_code_ref = any(

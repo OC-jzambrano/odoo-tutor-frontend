@@ -228,14 +228,16 @@ export function buildFeatureQuestWelcome(
             id: "exercise",
             completed: state.exercise === true,
             featured: !state.exercise,
-            title: translate(exercise.title),
-            subtitle: translate(exercise.goal || exercise.prompt),
+            title: exercise.localized ? exercise.title : translate(exercise.title),
+            subtitle: exercise.localized
+                ? (exercise.goal || exercise.prompt)
+                : translate(exercise.goal || exercise.prompt),
             module: translate(topicId),
             steps: exercise.steps,
             ctaLabel: state.exercise ? translate("Again") : translate("Start"),
             action: "start_exercise",
             exerciseCode: exercise.code || "",
-            prompt: exercise.prompt || "",
+            prompt: exercise.localized ? (exercise.prompt || "") : translate(exercise.prompt || ""),
         }));
     });
     const questionItems = [
@@ -247,7 +249,7 @@ export function buildFeatureQuestWelcome(
             subtitle: translate("Understand this page and its purpose"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
-            prompt: "Which Odoo screen am I on, and what is it used for?",
+            prompt: translate("Which Odoo screen am I on, and what is it used for?"),
         },
         {
             id: "question",
@@ -257,7 +259,7 @@ export function buildFeatureQuestWelcome(
             subtitle: translate("Explore the tools available in this version"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
-            prompt: "What can I do in Odoo 20, and which features are available to me?",
+            prompt: translate("What can I do in Odoo 20, and which features are available to me?"),
         },
         {
             id: "question",
@@ -267,7 +269,7 @@ export function buildFeatureQuestWelcome(
             subtitle: translate("Get step-by-step help for this screen"),
             ctaLabel: translate("Ask"),
             action: "ask_question",
-            prompt: "What can I do on this screen, and how do I complete the main task?",
+            prompt: translate("What can I do on this screen, and how do I complete the main task?"),
         },
     ];
     const guidedExercises = exerciseItems.length ? exerciseItems : [{

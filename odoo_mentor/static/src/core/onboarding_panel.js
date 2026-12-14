@@ -426,7 +426,7 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
             title: curated?.title || title,
             prompt: curated?.prompt || prompt,
             steps,
-            goal,
+            goal: localized || !curated ? goal : "",
             localized,
         });
     }
