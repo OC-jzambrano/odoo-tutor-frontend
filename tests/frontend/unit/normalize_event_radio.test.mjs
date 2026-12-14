@@ -4,7 +4,7 @@ import { normalizeDomEvent } from "../../../odoo_mentor/static/src/core/normaliz
 import {
     buildDraftStepFromEvent,
     buildRecordingDraftPayload,
-    doesEventMatchRecordedStep,
+    doesEventMatchDraftStep,
     hydrateDraftForEditing,
     sanitizePersistedRecordingSession,
 } from "../../../odoo_mentor/static/src/core/recording_draft.js";
@@ -196,11 +196,11 @@ describe("normalizeDomEvent radio/checkbox semantic capture", () => {
         const reloadedStep = persisted.steps[0];
         expect(reloadedStep.target.radio_value).toBe("consu");
 
-        expect(doesEventMatchRecordedStep(reloadedStep, consuEvent)).toBe(true);
+        expect(doesEventMatchDraftStep(reloadedStep, consuEvent)).toBe(true);
         const serviceEvent = {
             ...consuEvent,
             meta: { ...consuEvent.meta, radio_value: "service" },
         };
-        expect(doesEventMatchRecordedStep(reloadedStep, serviceEvent)).toBe(false);
+        expect(doesEventMatchDraftStep(reloadedStep, serviceEvent)).toBe(false);
     });
 });
