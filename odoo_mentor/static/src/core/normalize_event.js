@@ -116,6 +116,9 @@ function resolveFieldName(el, owlFieldMeta = resolveOwlFieldMeta(el)) {
   const fw = el.closest?.(".o_field_widget[data-name]");
   if (fw?.dataset?.name) return fw.dataset.name;
 
+  const fwName = el.closest?.(".o_field_widget[name]");
+  if (fwName?.getAttribute?.("name")) return fwName.getAttribute("name");
+
   const td = el.closest?.("td[data-name], th[data-name]");
   if (td?.dataset?.name) return td.dataset.name;
 
