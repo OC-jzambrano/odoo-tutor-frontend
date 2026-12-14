@@ -616,6 +616,7 @@
                                             <button t-if="!this.state.dryRunActive"
                                                     type="button"
                                                     class="btn btn-sm btn-outline-primary"
+                                                    data-testid="ai-recorder-start-dry-run"
                                                     t-att-disabled="!(this.state.recorderSteps || []).length"
                                                     t-on-click.stop.prevent="this.onRecorderStartDryRun">
                                                 <i class="fa fa-play" aria-hidden="true"/> <t t-out="this.translate('Test exercise')"/>

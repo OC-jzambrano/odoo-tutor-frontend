@@ -991,6 +991,7 @@ export function buildDraftStepFromEvent(
         return null;
     }
 
+    const radioValue = trimText(normalized.meta?.radio_value || "", 240) || null;
     const step = {
         id: id || generateUuid(),
         instruction: buildStepInstruction(normalized, { el }),
@@ -999,6 +1000,7 @@ export function buildDraftStepFromEvent(
             model,
             field,
             target_key: targetKey,
+            ...(radioValue ? { radio_value: radioValue } : {}),
         },
         is_optional: false,
         optional_group: null,
@@ -1498,6 +1500,12 @@ export function doesEventMatchDraftStep(step, normalized) {
     const expectedModel = normalizeMatchToken(target.model);
     const eventModel = normalizeMatchToken(normalized.meta?.model);
     if (expectedModel && eventModel && expectedModel !== eventModel) {
+        return false;
+    }
+
+    const expectedRadioValue = normalizeMatchToken(target.radio_value);
+    const eventRadioValue = normalizeMatchToken(normalized.meta?.radio_value);
+    if (expectedRadioValue && eventRadioValue !== expectedRadioValue) {
         return false;
     }
 
