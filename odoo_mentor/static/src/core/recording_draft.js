@@ -1221,6 +1221,76 @@ export function insertStepsAt(steps = [], newSteps = [], insertIndex = null) {
     };
 }
 
+const REPEATABLE_CLICK_TOKEN_RE =
+    /(^|[._\-\s])(add|new|create|plus|line|row|next|prev|previous|page|pager|duplicate|copy)($|[._\-\s])/i;
+
+function resolveRecordedStepIdentity(step) {
+    if (!step?.target || typeof step.target !== "object") return null;
+    const model = normalizeMatchToken(step.target.model);
+    const field = normalizeMatchToken(step.target.field);
+    const targetKey = normalizeMatchToken(step.target.target_key);
+    const key = field || targetKey;
+    if (!key) return null;
+    return {
+        model,
+        key,
+        action: step.target.action === "change" ? "change" : "click",
+        radioValue: trimText(step.target.radio_value || "", 240),
+        hasExpectedChecked: typeof step.expected_checked === "boolean",
+        isNavigation: isNavigationDraftStep(step),
+    };
+}
+
+function isRepeatableClickStep(step, ident) {
+    if (!ident || ident.hasExpectedChecked || ident.isNavigation) return true;
+    const haystack = [
+        step?.target?.field,
+        step?.target?.target_key,
+        step?.instruction,
+        step?.target_hint?.label,
+    ]
+        .filter(Boolean)
+        .join(" ");
+    return REPEATABLE_CLICK_TOKEN_RE.test(haystack);
+}
+
+function shouldCollapseNoisyStepPair(prevStep, newStep) {
+    const prev = resolveRecordedStepIdentity(prevStep);
+    const next = resolveRecordedStepIdentity(newStep);
+    if (!prev || !next) return false;
+    if (prev.key !== next.key) return false;
+    if (prev.model && next.model && prev.model !== next.model) return false;
+    if (prev.key === "list.select_rows") return false;
+
+    // 1. Focus-click immediately followed by change on the same input/field.
+    if (
+        prev.action === "click" &&
+        next.action === "change" &&
+        !prev.hasExpectedChecked &&
+        !prev.radioValue
+    ) {
+        return true;
+    }
+
+    // 2. Repeated consecutive change on the same field (e.g. human typo correction).
+    if (prev.action === "change" && next.action === "change") {
+        return true;
+    }
+
+    // 3. Accidental consecutive duplicate click on the same non-repeatable target.
+    if (
+        prev.action === "click" &&
+        next.action === "click" &&
+        prev.radioValue === next.radioValue &&
+        !isRepeatableClickStep(prevStep, prev) &&
+        !isRepeatableClickStep(newStep, next)
+    ) {
+        return true;
+    }
+
+    return false;
+}
+
 export function insertOrMergeRecordedStep(steps = [], newStep = null, insertIndex = null) {
     const list = Array.isArray(steps) ? steps.slice() : [];
     if (!newStep || typeof newStep !== "object" || !newStep.id) {
@@ -1277,6 +1347,21 @@ export function insertOrMergeRecordedStep(steps = [], newStep = null, insertInde
                       },
                   }
                 : {}),
+        };
+        list[prevIndex] = mergedStep;
+        return {
+            steps: recomputeOptionalGroups(list),
+            insertedIndex: prevIndex,
+            insertedCount: 0,
+            merged: true,
+            step: mergedStep,
+        };
+    }
+
+    if (prevStep && shouldCollapseNoisyStepPair(prevStep, newStep)) {
+        const mergedStep = {
+            ...newStep,
+            id: prevStep.id,
         };
         list[prevIndex] = mergedStep;
         return {
