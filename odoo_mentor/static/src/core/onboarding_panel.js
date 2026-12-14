@@ -1,7 +1,5 @@
 /** @odoo-module **/
 
-import { normalizeTutorLang } from "./user_lang";
-
 export const ONBOARDING_APP_DIRECTORY = [
     {
         id: "Sales",
@@ -344,9 +342,19 @@ function getCatalogIndex(catalog) {
     return { list: effective, byId };
 }
 
+const SUPPORTED_CATALOG_LANGS = new Set(["en", "es"]);
+
+function normalizeCatalogLang(rawLang) {
+    if (typeof rawLang !== "string") return null;
+    const clean = rawLang.trim().toLowerCase().replace(/-/g, "_");
+    if (!clean) return null;
+    const primary = clean.split("_")[0];
+    return SUPPORTED_CATALOG_LANGS.has(primary) ? primary : "en";
+}
+
 function resolveLocalizedExerciseText(raw, targetLang) {
-    const lang = normalizeTutorLang(targetLang);
-    const rawLang = normalizeTutorLang(raw?.lang || raw?.language);
+    const lang = normalizeCatalogLang(targetLang);
+    const rawLang = normalizeCatalogLang(raw?.lang || raw?.language);
     const trans =
         lang && raw?.translations && typeof raw.translations === "object"
             ? raw.translations[lang]
@@ -361,11 +369,10 @@ function resolveLocalizedExerciseText(raw, targetLang) {
         ? cleanField(trans?.goal ?? raw?.[`goal_${lang}`], 300)
         : "";
 
-    const isBackendLocalized = Boolean(
-        localizedTitle ||
-            localizedPrompt ||
-            (lang && lang !== "en" && rawLang && rawLang === lang)
-    );
+    const isRecordLocalized = Boolean(lang && lang !== "en" && rawLang && rawLang === lang);
+    const titleLocalized = Boolean(localizedTitle || isRecordLocalized);
+    const promptLocalized = Boolean(localizedPrompt || isRecordLocalized);
+    const goalLocalized = Boolean(localizedGoal || isRecordLocalized);
 
     const baseTitle = localizedTitle || normalizeTitleFromExercise(raw);
     const basePrompt =
@@ -380,7 +387,9 @@ function resolveLocalizedExerciseText(raw, targetLang) {
         title: baseTitle,
         prompt: basePrompt,
         goal: localizedGoal || cleanField(raw?.goal || raw?.description || raw?.summary, 300),
-        localized: isBackendLocalized,
+        titleLocalized,
+        promptLocalized,
+        goalLocalized,
     };
 }
 
@@ -389,7 +398,7 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
         return ONBOARDING_TOPIC_META;
     }
 
-    const targetLang = normalizeTutorLang(lang);
+    const targetLang = normalizeCatalogLang(lang);
     const grouped = new Map();
     for (const raw of availableExercises) {
         if (!raw || typeof raw !== "object") continue;
@@ -399,7 +408,14 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
 
         const code = cleanField(raw.exercise_code || raw.code || raw.import_exercise_id, 120);
         const resolvedText = resolveLocalizedExerciseText(raw, targetLang);
-        const { title, prompt, goal, localized } = resolvedText;
+        const {
+            title,
+            prompt,
+            goal,
+            titleLocalized,
+            promptLocalized,
+            goalLocalized,
+        } = resolvedText;
         if (!title || !prompt) continue;
 
         const rawSteps = Number(raw.step_count ?? raw.steps);
@@ -413,21 +429,22 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
         if (bucket.seenCodes.has(dedupeKey)) continue;
         bucket.seenCodes.add(dedupeKey);
 
-        // Prefer dynamic backend text whenever it is already localized for the user's language.
-        // Fall back to curated concise English title/prompt only for unlocalized entries so
-        // static es.po translations can cleanly localize them when the backend has not yet localized.
+        // Resolve each field independently so partial backend localization (e.g., prompt_es
+        // without title_es) never disables translation of the remaining unlocalized fields.
         const staticTopic = STATIC_META_BY_ID.get(app.id);
-        const curated = !localized && code
+        const curated = code
             ? (staticTopic?.exercises || []).find((ex) => ex.code === code)
             : null;
 
         bucket.exercises.push({
             code: code || dedupeKey,
-            title: curated?.title || title,
-            prompt: curated?.prompt || prompt,
+            title: titleLocalized ? title : curated?.title || title,
+            prompt: promptLocalized ? prompt : curated?.prompt || prompt,
             steps,
-            goal: localized || !curated ? goal : "",
-            localized,
+            goal: goalLocalized ? goal : curated ? "" : goal,
+            titleLocalized,
+            promptLocalized,
+            goalLocalized,
         });
     }
 
@@ -459,7 +476,7 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
             sampleExercise: primary.title,
             samplePrompt: primary.prompt,
             sampleSteps: primary.steps,
-            sampleLocalized: Boolean(primary.localized),
+            sampleLocalized: Boolean(primary.titleLocalized),
             exercises: bucket.exercises.slice(0, 5),
         });
     }
@@ -599,8 +616,8 @@ export function buildOnboardingWelcomeSuggestion(
     const quickReplies = chosenEntries.map(({ meta, ex }, index) => ({
         id: `onboarding_${String(meta.code || meta.id).toLowerCase()}_${index}`,
         exerciseCode: ex.code,
-        label: ex.localized ? ex.title : translate(ex.title),
-        message: ex.localized ? ex.prompt : translate(ex.prompt),
+        label: ex.titleLocalized ? ex.title : translate(ex.title),
+        message: ex.promptLocalized ? ex.prompt : translate(ex.prompt),
         variant: index === 0 ? "primary" : "secondary",
     }));
 

@@ -575,4 +575,32 @@ describe("onboarding_panel", () => {
         expect(suggestion.quickReplies[0].label).toBe("Ajustar el stock con un recuento de inventario");
         expect(suggestion.quickReplies[0].message).toBe("¿Cómo ajustar el stock con un recuento de inventario?");
     });
+
+    it("tracks title and prompt localization independently when backend supplies partial translations", () => {
+        const partialExercises = [
+            {
+                module: "inventory",
+                exercise_code: "ex-inventory-adjust-stock-with-inventory-count",
+                title: "Adjust stock with an inventory count",
+                prompt_es: "¿Cómo ajustar existencias en almacén?",
+                step_count: 8,
+            },
+        ];
+        const catalog = resolveOnboardingTopicCatalog(partialExercises, { lang: "es" });
+        const preview = getOnboardingPreviewExercise(["Inventory"], catalog);
+        // Title was not localized by backend, so preview remains eligible for es.po translation
+        expect(preview.localized).toBeUndefined();
+
+        const esMap = {
+            "Adjust stock with an inventory count": "Ajustar el stock con un recuento de inventario",
+            Inventory: "Inventario",
+        };
+        const suggestion = buildOnboardingWelcomeSuggestion(
+            { topics: ["Inventory"] },
+            (text) => esMap[text] || text,
+            { catalog, maxSuggestions: 1 }
+        );
+        expect(suggestion.quickReplies[0].label).toBe("Ajustar el stock con un recuento de inventario");
+        expect(suggestion.quickReplies[0].message).toBe("¿Cómo ajustar existencias en almacén?");
+    });
 });

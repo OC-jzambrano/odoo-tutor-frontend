@@ -228,16 +228,20 @@ export function buildFeatureQuestWelcome(
             id: "exercise",
             completed: state.exercise === true,
             featured: !state.exercise,
-            title: exercise.localized ? exercise.title : translate(exercise.title),
-            subtitle: exercise.localized
-                ? (exercise.goal || exercise.prompt)
-                : translate(exercise.goal || exercise.prompt),
+            title: exercise.titleLocalized ? exercise.title : translate(exercise.title),
+            subtitle: exercise.goal
+                ? exercise.goalLocalized
+                    ? exercise.goal
+                    : translate(exercise.goal)
+                : exercise.promptLocalized
+                  ? exercise.prompt
+                  : translate(exercise.prompt),
             module: translate(topicId),
             steps: exercise.steps,
             ctaLabel: state.exercise ? translate("Again") : translate("Start"),
             action: "start_exercise",
             exerciseCode: exercise.code || "",
-            prompt: exercise.localized ? (exercise.prompt || "") : translate(exercise.prompt || ""),
+            prompt: exercise.promptLocalized ? (exercise.prompt || "") : translate(exercise.prompt || ""),
         }));
     });
     const questionItems = [
