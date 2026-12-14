@@ -1503,8 +1503,8 @@ export function doesEventMatchDraftStep(step, normalized) {
         return false;
     }
 
-    const expectedRadioValue = normalizeMatchToken(target.radio_value);
-    const eventRadioValue = normalizeMatchToken(normalized.meta?.radio_value);
+    const expectedRadioValue = trimText(target.radio_value || "", 240);
+    const eventRadioValue = trimText(normalized.meta?.radio_value || "", 240);
     if (expectedRadioValue && eventRadioValue !== expectedRadioValue) {
         return false;
     }
@@ -1846,6 +1846,7 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
             const targetKey = trimText(step?.target?.target_key || "", 240) || null;
             const minSelected = normalizeMinSelected(step?.target?.min_selected);
             const targetScreen = normalizeTargetScreen(step?.target?.target_screen);
+            const radioValue = trimText(step?.target?.radio_value || "", 240) || null;
             const item = {
                 id: step.id || generateUuid(),
                 instruction,
@@ -1854,6 +1855,7 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
                     model: trimText(step?.target?.model || "", 240) || null,
                     field: trimText(step?.target?.field || "", 240) || null,
                     target_key: targetKey,
+                    ...(radioValue ? { radio_value: radioValue } : {}),
                     ...(minSelected ? { min_selected: minSelected } : {}),
                     ...(targetScreen ? { target_screen: targetScreen } : {}),
                 },
@@ -1948,6 +1950,7 @@ export function hydrateDraftForEditing(draft) {
                 };
             }
 
+            const radioValue = trimText(step?.target?.radio_value || "", 240) || null;
             const hydrated = {
                 id: trimText(step.id || "", 128) || generateUuid(),
                 instruction,
@@ -1958,6 +1961,7 @@ export function hydrateDraftForEditing(draft) {
                     model,
                     field,
                     target_key: targetKey,
+                    ...(radioValue ? { radio_value: radioValue } : {}),
                     ...(minSelected ? { min_selected: minSelected } : {}),
                     ...(targetScreen ? { target_screen: targetScreen } : {}),
                 },
@@ -2180,6 +2184,7 @@ export function sanitizePersistedRecordingSession(
                 const action = normalizeStepAction(step.target?.action);
                 const minSelected = normalizeMinSelected(step.target?.min_selected);
                 const targetScreen = normalizeTargetScreen(step.target?.target_screen);
+                const radioValue = trimText(step.target?.radio_value || "", 240) || null;
                 const cleanStep = {
                     id,
                     instruction,
@@ -2188,6 +2193,7 @@ export function sanitizePersistedRecordingSession(
                         model: trimText(step.target?.model || "", 240) || null,
                         field: trimText(step.target?.field || "", 240) || null,
                         target_key: trimText(step.target?.target_key || "", 240) || null,
+                        ...(radioValue ? { radio_value: radioValue } : {}),
                         ...(minSelected ? { min_selected: minSelected } : {}),
                         ...(targetScreen ? { target_screen: targetScreen } : {}),
                     },
