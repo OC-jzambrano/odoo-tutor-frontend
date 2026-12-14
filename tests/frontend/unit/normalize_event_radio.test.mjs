@@ -179,6 +179,7 @@ describe("normalizeDomEvent radio/checkbox semantic capture", () => {
 
         const payload = buildRecordingDraftPayload({
             title: "Create Storable Product",
+            module: "inventory",
             steps: [step],
         });
         expect(payload.steps[0].target.radio_value).toBe("consu");
