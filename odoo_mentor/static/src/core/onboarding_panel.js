@@ -1,5 +1,7 @@
 /** @odoo-module **/
 
+import { normalizeTutorLang } from "./user_lang";
+
 export const ONBOARDING_APP_DIRECTORY = [
     {
         id: "Sales",
@@ -342,11 +344,52 @@ function getCatalogIndex(catalog) {
     return { list: effective, byId };
 }
 
-export function resolveOnboardingTopicCatalog(availableExercises = null) {
+function resolveLocalizedExerciseText(raw, targetLang) {
+    const lang = normalizeTutorLang(targetLang);
+    const rawLang = normalizeTutorLang(raw?.lang || raw?.language);
+    const trans =
+        lang && raw?.translations && typeof raw.translations === "object"
+            ? raw.translations[lang]
+            : null;
+    const localizedTitle = lang
+        ? cleanField(trans?.title ?? raw?.[`title_${lang}`], 120)
+        : "";
+    const localizedPrompt = lang
+        ? cleanField(trans?.prompt ?? raw?.[`prompt_${lang}`], 240)
+        : "";
+    const localizedGoal = lang
+        ? cleanField(trans?.goal ?? raw?.[`goal_${lang}`], 300)
+        : "";
+
+    const isBackendLocalized = Boolean(
+        localizedTitle ||
+            localizedPrompt ||
+            (lang && lang !== "en" && rawLang && rawLang === lang)
+    );
+
+    const baseTitle = localizedTitle || normalizeTitleFromExercise(raw);
+    const basePrompt =
+        localizedPrompt ||
+        normalizePromptFromExercise(
+            localizedTitle || localizedGoal
+                ? { ...raw, title: localizedTitle || raw?.title, goal: localizedGoal || raw?.goal }
+                : raw
+        );
+
+    return {
+        title: baseTitle,
+        prompt: basePrompt,
+        goal: localizedGoal || cleanField(raw?.goal || raw?.description || raw?.summary, 300),
+        localized: isBackendLocalized,
+    };
+}
+
+export function resolveOnboardingTopicCatalog(availableExercises = null, { lang = null } = {}) {
     if (!Array.isArray(availableExercises) || !availableExercises.length) {
         return ONBOARDING_TOPIC_META;
     }
 
+    const targetLang = normalizeTutorLang(lang);
     const grouped = new Map();
     for (const raw of availableExercises) {
         if (!raw || typeof raw !== "object") continue;
@@ -355,8 +398,8 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
         if (!app) continue;
 
         const code = cleanField(raw.exercise_code || raw.code || raw.import_exercise_id, 120);
-        const prompt = normalizePromptFromExercise(raw);
-        const title = normalizeTitleFromExercise(raw);
+        const resolvedText = resolveLocalizedExerciseText(raw, targetLang);
+        const { title, prompt, goal, localized } = resolvedText;
         if (!title || !prompt) continue;
 
         const rawSteps = Number(raw.step_count ?? raw.steps);
@@ -370,9 +413,11 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
         if (bucket.seenCodes.has(dedupeKey)) continue;
         bucket.seenCodes.add(dedupeKey);
 
-        // Prefer curated concise title/prompt when the live DB exercise matches a known code.
+        // Prefer dynamic backend text whenever it is already localized for the user's language.
+        // Fall back to curated concise English title/prompt only for unlocalized entries so
+        // static es.po translations can cleanly localize them when the backend has not yet localized.
         const staticTopic = STATIC_META_BY_ID.get(app.id);
-        const curated = code
+        const curated = !localized && code
             ? (staticTopic?.exercises || []).find((ex) => ex.code === code)
             : null;
 
@@ -381,7 +426,8 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
             title: curated?.title || title,
             prompt: curated?.prompt || prompt,
             steps,
-            goal: cleanField(raw.goal || raw.description || raw.summary, 300),
+            goal,
+            localized,
         });
     }
 
@@ -413,6 +459,7 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
             sampleExercise: primary.title,
             samplePrompt: primary.prompt,
             sampleSteps: primary.steps,
+            sampleLocalized: Boolean(primary.localized),
             exercises: bucket.exercises.slice(0, 5),
         });
     }
@@ -468,6 +515,7 @@ export function getOnboardingPreviewExercise(topics, catalog = ONBOARDING_TOPIC_
         title: primary.sampleExercise,
         prompt: primary.samplePrompt,
         steps: primary.sampleSteps,
+        ...(primary.sampleLocalized ? { localized: true } : {}),
         extraCount: Math.max(0, cleaned.length - 1),
     };
 }
@@ -551,8 +599,8 @@ export function buildOnboardingWelcomeSuggestion(
     const quickReplies = chosenEntries.map(({ meta, ex }, index) => ({
         id: `onboarding_${String(meta.code || meta.id).toLowerCase()}_${index}`,
         exerciseCode: ex.code,
-        label: translate(ex.title),
-        message: ex.prompt,
+        label: ex.localized ? ex.title : translate(ex.title),
+        message: ex.localized ? ex.prompt : translate(ex.prompt),
         variant: index === 0 ? "primary" : "secondary",
     }));
 

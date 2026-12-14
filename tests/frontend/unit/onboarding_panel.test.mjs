@@ -507,4 +507,72 @@ describe("onboarding_panel", () => {
         expect(prodStatus.creatorRewardEnabled).toBe(true);
         expect(prodStatus.creatorRewardDays).toBe(15);
     });
+
+    it("preserves dynamic backend Spanish exercise titles/prompts instead of clobbering with English curated defaults", () => {
+        const liveSpanishExercises = [
+            {
+                module: "inventory",
+                exercise_code: "ex-inventory-adjust-stock-with-inventory-count",
+                lang: "es",
+                title: "Ajustar existencias con un inventario físico",
+                prompt: "¿Cómo ajustar existencias con un inventario físico?",
+                step_count: 8,
+            },
+            {
+                module: "purchase",
+                exercise_code: "ex-purchase-merge-rfqs",
+                title: "Merge two RFQs into one purchase order",
+                prompt: "How to merge two RFQs into one purchase order?",
+                translations: {
+                    es: {
+                        title: "Unificar dos solicitudes de presupuesto",
+                        prompt: "¿Cómo unificar dos solicitudes de presupuesto?",
+                    },
+                },
+                step_count: 18,
+            },
+        ];
+
+        const catalog = resolveOnboardingTopicCatalog(liveSpanishExercises, { lang: "es_ES" });
+        const inv = catalog.find((item) => item.id === "Inventory");
+        const pur = catalog.find((item) => item.id === "Purchase");
+
+        expect(inv.sampleExercise).toBe("Ajustar existencias con un inventario físico");
+        expect(inv.samplePrompt).toBe("¿Cómo ajustar existencias con un inventario físico?");
+        expect(inv.sampleLocalized).toBe(true);
+
+        expect(pur.sampleExercise).toBe("Unificar dos solicitudes de presupuesto");
+        expect(pur.samplePrompt).toBe("¿Cómo unificar dos solicitudes de presupuesto?");
+        expect(pur.sampleLocalized).toBe(true);
+
+        const preview = getOnboardingPreviewExercise(["Inventory"], catalog);
+        expect(preview.title).toBe("Ajustar existencias con un inventario físico");
+        expect(preview.localized).toBe(true);
+
+        const esTranslate = (text) => `[ES:${text}]`;
+        const suggestion = buildOnboardingWelcomeSuggestion(
+            { topics: ["Inventory"] },
+            esTranslate,
+            { catalog, maxSuggestions: 1 }
+        );
+        // Backend-localized title & prompt are kept verbatim (not double-translated)
+        expect(suggestion.quickReplies[0].label).toBe("Ajustar existencias con un inventario físico");
+        expect(suggestion.quickReplies[0].message).toBe("¿Cómo ajustar existencias con un inventario físico?");
+    });
+
+    it("translates unlocalized fallback exercise titles and prompts when building welcome suggestions", () => {
+        const esMap = {
+            "Adjust stock with an inventory count": "Ajustar el stock con un recuento de inventario",
+            "How to adjust stock with an inventory count?": "¿Cómo ajustar el stock con un recuento de inventario?",
+            Inventory: "Inventario",
+        };
+        const translate = (text) => esMap[text] || text;
+        const suggestion = buildOnboardingWelcomeSuggestion(
+            { topics: ["Inventory"] },
+            translate,
+            { maxSuggestions: 1 }
+        );
+        expect(suggestion.quickReplies[0].label).toBe("Ajustar el stock con un recuento de inventario");
+        expect(suggestion.quickReplies[0].message).toBe("¿Cómo ajustar el stock con un recuento de inventario?");
+    });
 });

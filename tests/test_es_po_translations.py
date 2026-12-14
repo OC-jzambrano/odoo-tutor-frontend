@@ -70,3 +70,27 @@ def test_es_po_covers_all_static_src_translation_calls():
     assert not bad_blocks, (
         f"PO entries missing #. odoo-javascript or #: code: metadata: {bad_blocks[:5]}"
     )
+
+
+def test_es_po_covers_all_onboarding_catalog_and_option_strings():
+    translated = {msgid for msgid, _ in _parse_po(PO_PATH)}
+    onboarding_js = (ROOT / "static" / "src" / "core" / "onboarding_panel.js").read_text(
+        encoding="utf-8"
+    )
+    patterns = (
+        r'\bid:\s*"([^"]+)"',
+        r'\bsubtitle:\s*"([^"]+)"',
+        r'\blabel:\s*"([^"]+)"',
+        r'\btitle:\s*"([^"]+)"',
+        r'\bprompt:\s*"([^"]+)"',
+        r'errors\.(?:email|topics)\s*=\s*"([^"]+)"',
+    )
+    keys: set[str] = set()
+    for pat in patterns:
+        for match in re.finditer(pat, onboarding_js):
+            val = match.group(1)
+            if val and not val.startswith("onboarding_"):
+                keys.add(val)
+
+    missing = sorted(k for k in keys if k not in translated)
+    assert not missing, f"Onboarding strings missing from es.po: {missing}"
