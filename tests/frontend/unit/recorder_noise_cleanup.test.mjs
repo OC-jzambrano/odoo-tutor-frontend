@@ -162,4 +162,45 @@ describe("insertOrMergeRecordedStep noise cleanup (humans & migration agent)", (
         expect(afterToggle.merged).toBe(false);
         expect(afterToggle.steps).toHaveLength(2);
     });
+
+    it("does not collapse edits to the same field across different rows/records", () => {
+        const row1 = {
+            ...makeStep({
+                id: "q1",
+                action: "change",
+                model: "sale.order.line",
+                field: "product_uom_qty",
+                instruction: "Update Quantity to 2",
+            }),
+            record_key: "row:101",
+        };
+        const row2 = {
+            ...makeStep({
+                id: "q2",
+                action: "change",
+                model: "sale.order.line",
+                field: "product_uom_qty",
+                instruction: "Update Quantity to 5",
+            }),
+            record_key: "row:102",
+        };
+        const afterRow2 = insertOrMergeRecordedStep(insertOrMergeRecordedStep([], row1).steps, row2);
+        expect(afterRow2.merged).toBe(false);
+        expect(afterRow2.steps).toHaveLength(2);
+
+        const row2Fix = {
+            ...makeStep({
+                id: "q3",
+                action: "change",
+                model: "sale.order.line",
+                field: "product_uom_qty",
+                instruction: "Update Quantity to 6",
+            }),
+            record_key: "row:102",
+        };
+        const afterRow2Fix = insertOrMergeRecordedStep(afterRow2.steps, row2Fix);
+        expect(afterRow2Fix.merged).toBe(true);
+        expect(afterRow2Fix.steps).toHaveLength(2);
+        expect(afterRow2Fix.steps[1].instruction).toBe("Update Quantity to 6");
+    });
 });

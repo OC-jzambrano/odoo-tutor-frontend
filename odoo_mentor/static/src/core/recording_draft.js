@@ -992,6 +992,12 @@ export function buildDraftStepFromEvent(
     }
 
     const radioValue = trimText(normalized.meta?.radio_value || "", 240) || null;
+    const recordIdentity =
+        normalized.meta?.row_res_id !== null && normalized.meta?.row_res_id !== undefined
+            ? `row:${normalized.meta.row_res_id}`
+            : normalized.meta?.res_id !== null && normalized.meta?.res_id !== undefined
+              ? `rec:${normalized.meta.res_id}`
+              : null;
     const step = {
         id: id || generateUuid(),
         instruction: buildStepInstruction(normalized, { el }),
@@ -1002,6 +1008,7 @@ export function buildDraftStepFromEvent(
             target_key: targetKey,
             ...(radioValue ? { radio_value: radioValue } : {}),
         },
+        ...(recordIdentity ? { record_key: recordIdentity } : {}),
         is_optional: false,
         optional_group: null,
     };
@@ -1231,9 +1238,17 @@ function resolveRecordedStepIdentity(step) {
     const targetKey = normalizeMatchToken(step.target.target_key);
     const key = field || targetKey;
     if (!key) return null;
+    const recordKey =
+        trimText(step.record_key || "", 120) ||
+        (step.nav?.res_id !== null && step.nav?.res_id !== undefined
+            ? `rec:${step.nav.res_id}`
+            : "");
+    const selector = trimText(step.target_hint?.selector || "", 240);
     return {
         model,
         key,
+        recordKey,
+        selector,
         action: step.target.action === "change" ? "change" : "click",
         radioValue: trimText(step.target.radio_value || "", 240),
         hasExpectedChecked: typeof step.expected_checked === "boolean",
@@ -1260,6 +1275,14 @@ function shouldCollapseNoisyStepPair(prevStep, newStep) {
     if (!prev || !next) return false;
     if (prev.key !== next.key) return false;
     if (prev.model && next.model && prev.model !== next.model) return false;
+    if (prev.recordKey && next.recordKey && prev.recordKey !== next.recordKey) return false;
+    if (
+        prev.recordKey !== next.recordKey &&
+        (prev.recordKey.startsWith("row:") || next.recordKey.startsWith("row:"))
+    ) {
+        return false;
+    }
+    if (prev.selector && next.selector && prev.selector !== next.selector) return false;
     if (prev.key === "list.select_rows") return false;
 
     // 1. Focus-click immediately followed by change on the same input/field.
