@@ -188,7 +188,8 @@ describe("normalizeDomEvent radio/checkbox semantic capture", () => {
         expect(hydrated.steps[0].target.radio_value).toBe("consu");
 
         const persisted = sanitizePersistedRecordingSession({
-            active: true,
+            status: "recording",
+            sessionId: "rec-session-radio-1",
             title: "Create Storable Product",
             steps: hydrated.steps,
         });
