@@ -1,108 +1,111 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 
 import { normalizeDomEvent } from "../../../odoo_mentor/static/src/core/normalize_event.js";
 
 function makeRadioDom() {
-  const fieldWidget = {
-    tagName: "DIV",
-    className: "o_field_widget o_field_radio",
-    dataset: {},
-    getAttribute(attr) {
-      if (attr === "name") return "type";
-      return null;
-    },
-    closest(sel) {
-      if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
-      return null;
-    },
-  };
+    const fieldWidget = {
+        tagName: "DIV",
+        className: "o_field_widget o_field_radio",
+        dataset: {},
+        getAttribute(attr) {
+            if (attr === "name") return "type";
+            return null;
+        },
+        closest(sel) {
+            if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
+            return null;
+        },
+    };
 
-  const labelEl = {
-    tagName: "LABEL",
-    className: "form-check-label",
-    innerText: "Bienes",
-    textContent: "Bienes",
-    dataset: {},
-    getAttribute(attr) {
-      if (attr === "for") return "radio_field_0";
-      return null;
-    },
-    closest(sel) {
-      if (sel.includes(".o_radio_item") || sel.includes(".form-check")) return radioItem;
-      if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
-      return null;
-    },
-  };
+    const labelEl = {
+        tagName: "LABEL",
+        className: "form-check-label",
+        innerText: "Bienes",
+        textContent: "Bienes",
+        dataset: {},
+        getAttribute(attr) {
+            if (attr === "for") return "radio_field_0";
+            return null;
+        },
+        closest(sel) {
+            if (sel.includes(".o_radio_item") || sel.includes(".form-check")) return radioItem;
+            if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
+            return null;
+        },
+    };
 
-  const inputEl = {
-    tagName: "INPUT",
-    type: "radio",
-    id: "radio_field_0",
-    className: "form-check-input",
-    dataset: { value: "consu" },
-    ownerDocument: {
-      querySelector(sel) {
-        if (sel.includes("radio_field_0")) return labelEl;
-        return null;
-      },
-    },
-    getAttribute(attr) {
-      if (attr === "type") return "radio";
-      if (attr === "name") return "radio_field_0";
-      if (attr === "data-value") return "consu";
-      return null;
-    },
-    closest(sel) {
-      if (sel.includes(".o_radio_item") || sel.includes(".form-check")) return radioItem;
-      if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
-      return null;
-    },
-  };
+    const inputEl = {
+        tagName: "INPUT",
+        type: "radio",
+        id: "radio_field_0",
+        className: "form-check-input",
+        dataset: { value: "consu" },
+        ownerDocument: {
+            querySelector(sel) {
+                if (sel.includes("radio_field_0")) return labelEl;
+                return null;
+            },
+        },
+        getAttribute(attr) {
+            if (attr === "type") return "radio";
+            if (attr === "name") return "radio_field_0";
+            if (attr === "data-value") return "consu";
+            return null;
+        },
+        closest(sel) {
+            if (sel.includes(".o_radio_item") || sel.includes(".form-check")) return radioItem;
+            if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
+            return null;
+        },
+    };
 
-  const radioItem = {
-    tagName: "DIV",
-    className: "o_radio_item form-check",
-    querySelector(sel) {
-      if (sel.includes("input")) return inputEl;
-      if (sel.includes("label")) return labelEl;
-      return null;
-    },
-    closest(sel) {
-      if (sel.includes(".o_radio_item") || sel.includes(".form-check")) return radioItem;
-      if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
-      return null;
-    },
-  };
+    const radioItem = {
+        tagName: "DIV",
+        className: "o_radio_item form-check",
+        querySelector(sel) {
+            if (sel.includes("input")) return inputEl;
+            if (sel.includes("label")) return labelEl;
+            return null;
+        },
+        closest(sel) {
+            if (sel.includes(".o_radio_item") || sel.includes(".form-check")) return radioItem;
+            if (sel.includes(".o_field_widget") || sel.includes("[name]")) return fieldWidget;
+            return null;
+        },
+    };
 
-  return { labelEl, inputEl };
+    return { labelEl, inputEl };
 }
 
-test("radio label and radio input clicks resolve to the same semantic field and dom_key", () => {
-  const { labelEl, inputEl } = makeRadioDom();
-  const contextService = { getContext: () => ({ model: "product.template", view_type: "form" }) };
+describe("normalizeDomEvent radio/checkbox semantic capture", () => {
+    it("resolves both radio label and radio input clicks to the same semantic field and dom_key", () => {
+        const { labelEl, inputEl } = makeRadioDom();
+        const contextService = {
+            getContext: () => ({ model: "product.template", view_type: "form" }),
+        };
 
-  const fromLabel = normalizeDomEvent({
-    el: labelEl,
-    domEventType: "click",
-    originalEvent: { target: labelEl },
-    contextService,
-  });
+        const fromLabel = normalizeDomEvent({
+            el: labelEl,
+            domEventType: "click",
+            originalEvent: { target: labelEl },
+            contextService,
+        });
 
-  const fromInput = normalizeDomEvent({
-    el: inputEl,
-    domEventType: "click",
-    originalEvent: { target: inputEl },
-    contextService,
-  });
+        const fromInput = normalizeDomEvent({
+            el: inputEl,
+            domEventType: "click",
+            originalEvent: { target: inputEl },
+            contextService,
+        });
 
-  assert.equal(fromLabel.field, "type");
-  assert.equal(fromLabel.meta.target_name, "type");
-  assert.equal(fromLabel.meta.radio_value, "consu");
-  assert.equal(fromLabel.dom.dom_key, "input.type");
+        expect(fromLabel.field).toBe("type");
+        expect(fromLabel.meta.target_name).toBe("type");
+        expect(fromLabel.meta.radio_value).toBe("consu");
+        expect(fromLabel.dom.dom_key).toBe("input.type");
 
-  assert.equal(fromInput.field, "type");
-  assert.equal(fromInput.meta.target_name, "type");
-  assert.equal(fromInput.meta.radio_value, "consu");
-  assert.equal(fromInput.dom.dom_key, "input.type");
+        expect(fromInput.field).toBe("type");
+        expect(fromInput.meta.target_name).toBe("type");
+        expect(fromInput.meta.radio_value).toBe("consu");
+        expect(fromInput.dom.dom_key).toBe("input.type");
+    });
 });

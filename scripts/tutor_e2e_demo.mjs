@@ -528,7 +528,13 @@ async function main() {
       );
 
       const stateBeforeAction = tutorState;
-      await executeDecision(page, decision);
+      let actionError = null;
+      try {
+        await executeDecision(page, decision);
+      } catch (err) {
+        actionError = String(err?.message || err).slice(0, 200);
+        console.warn(`[tutor-e2e] Turn ${turn} action error (routing to RAG/skip recovery): ${actionError}`);
+      }
       history.push({
         turn,
         tutor_instruction: latestMsg,
@@ -536,10 +542,13 @@ async function main() {
         target: targetEl?.field || targetEl?.xmlid || targetEl?.text || "",
         value: decision.value ?? null,
         used_rag: Boolean(docsContext),
+        ...(actionError ? { action_error: actionError } : {}),
       });
 
       // Wait for Tutor WebSocket validation & next instruction bubble
-      tutorState = await waitForTutorUpdate(page, stateBeforeAction, 12000);
+      tutorState = actionError
+        ? await readTutorState(page)
+        : await waitForTutorUpdate(page, stateBeforeAction, 12000);
       await page.waitForTimeout(600);
     }
 

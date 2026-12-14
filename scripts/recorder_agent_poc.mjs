@@ -610,13 +610,13 @@ async function main() {
         }
         const recToggle = page.locator("#offcanvasAiSidebar .ai-sidebar-recorder-toggle").first();
         if (await recToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
-          const testBtnCheck = page.locator('#offcanvasAiSidebar button:has(i[data-icon="play_arrow"])').first();
+          const testBtnCheck = page.locator('[data-testid="ai-recorder-start-dry-run"]').first();
           if (!(await testBtnCheck.isVisible({ timeout: 1000 }).catch(() => false))) {
             await recToggle.click();
             await page.waitForTimeout(600);
           }
         }
-        const startDryRunBtn = page.locator('#offcanvasAiSidebar button:has(i[data-icon="play_arrow"])').first();
+        const startDryRunBtn = page.locator('[data-testid="ai-recorder-start-dry-run"]').first();
         if (await startDryRunBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
           await startDryRunBtn.click();
           await page.waitForTimeout(1000);
@@ -624,11 +624,13 @@ async function main() {
           const maxDryTurns = dryRunReport.total_steps + 6;
           let lastBadge = "";
           let stuckOnBadge = 0;
+          let dryRunReachedEnd = false;
 
           for (let dTurn = 1; dTurn <= maxDryTurns; dTurn += 1) {
             const dryBubble = page.locator(".ai-owl-dry-run-bubble").first();
             if (!(await dryBubble.isVisible({ timeout: 2500 }).catch(() => false))) {
               console.log("[recorder-agent] Dry-Run bubble closed — Dry-Run finished!");
+              dryRunReachedEnd = dryRunReport.verified_steps > 0 || dryRunReport.skipped_steps.length > 0;
               break;
             }
             const badge = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText().catch(() => ""));
@@ -695,8 +697,11 @@ async function main() {
               dryRunReport.verified_steps += 1;
             }
           }
-          dryRunReport.status =
-            dryRunReport.skipped_steps.length > 0 ? "completed_with_skips" : "passed";
+          dryRunReport.status = !dryRunReachedEnd
+            ? "incomplete"
+            : dryRunReport.skipped_steps.length > 0
+              ? "completed_with_skips"
+              : "passed";
           await page.screenshot({ path: path.join(OUT_DIR, "dry-run-final.png") });
         } else {
           dryRunReport.status = "button_not_found";
@@ -715,8 +720,14 @@ async function main() {
       ).toFixed(5)
     );
 
-    const overallStatus =
-      skippedSteps.length > 0 || dryRunReport.skipped_steps.length > 0
+    const dryRunFailed =
+      dryRunReport.enabled &&
+      dryRunReport.total_steps > 0 &&
+      dryRunReport.status !== "passed" &&
+      dryRunReport.status !== "completed_with_skips";
+    const overallStatus = dryRunFailed
+      ? "failed"
+      : skippedSteps.length > 0 || dryRunReport.skipped_steps.length > 0
         ? "completed_with_skips"
         : "passed";
 
