@@ -187,6 +187,7 @@
                             <button
                                 type="button"
                                 class="ai-owl-dry-run-btn"
+                                data-testid="ai-dry-run-skip"
                                 t-on-mousedown.stop.prevent="this.noop"
                                 t-on-touchstart.stop.prevent="this.noop"
                                 t-on-click.stop.prevent="this.onDryRunSkip"
