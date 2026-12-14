@@ -494,7 +494,9 @@ async function main() {
     console.log("[recorder-agent] Recorder started via window.aiRecorder.startRecording()");
 
     const skippedSteps = [];
-    for (const step of exercise.steps) {
+    for (let stepIdx = 0; stepIdx < exercise.steps.length; stepIdx += 1) {
+      const step = exercise.steps[stepIdx];
+      const nextStep = exercise.steps[stepIdx + 1] || null;
       const stepStart = Date.now();
       let domSnapshot = await extractInteractiveDom(page);
       let decisionResult = OPENAI_API_KEY
@@ -562,6 +564,71 @@ async function main() {
         }
       }
 
+      // Scalable navbar dropdown completion: only when clicking a top navbar menu
+      // opened a dropdown, and the next step does NOT already target one of the
+      // visible submenu items inside that open dropdown.
+      if (!stepSkipped && decision.action === "click") {
+        const navbarDropdownExpanded = await page
+          .locator('.o_menu_sections [aria-expanded="true"]')
+          .first()
+          .isVisible({ timeout: 300 })
+          .catch(() => false);
+        const dropdownTexts = navbarDropdownExpanded
+          ? await page
+              .locator(".o-dropdown--menu .o-dropdown-item, .o-dropdown--menu a")
+              .evaluateAll((nodes) =>
+                nodes
+                  .map((n) => String(n.innerText || n.textContent || "").replace(/\s+/g, " ").trim())
+                  .filter(Boolean)
+              )
+              .catch(() => [])
+          : [];
+
+        if (dropdownTexts.length > 0 && OPENAI_API_KEY) {
+          const nextInstrFolded = fold(nextStep?.instruction || "");
+          const nextStepAlreadyTargetsDropdown =
+            Boolean(nextInstrFolded) &&
+            dropdownTexts.some((txt) => {
+              const f = fold(txt);
+              return f.length >= 3 && nextInstrFolded.includes(f);
+            });
+
+          if (!nextStepAlreadyTargetsDropdown) {
+            try {
+              const subDom = await extractInteractiveDom(page);
+              const dropdownItems = subDom.items.filter(
+                (it) => it.xmlid || dropdownTexts.includes(it.text)
+              );
+              const subStep = {
+                ...step,
+                instruction: `Click the matching submenu item inside the open dropdown (${dropdownTexts.join(", ")}) to complete: ${step.instruction}`,
+              };
+              const subRes = await decideWithOpenAI({
+                step: subStep,
+                exercise,
+                domSnapshot: {
+                  ...subDom,
+                  items: dropdownItems.length > 0 ? dropdownItems : subDom.items,
+                },
+                docsContext: exerciseDocsContext,
+                retryContext: `A top navbar menu dropdown is open with items: ${dropdownTexts.join(", ")}. Choose the submenu item to navigate to the target view (next step will be: "${nextStep?.instruction || "none"}").`,
+              });
+              totalPromptTokens += subRes.usage.prompt_tokens || 0;
+              totalCompletionTokens += subRes.usage.completion_tokens || 0;
+              await executeDecision(page, subRes.decision);
+              const subTarget = subDom.items.find((it) => it.idx === subRes.decision.idx) || null;
+              console.log(
+                `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
+              );
+            } catch (subErr) {
+              console.warn(
+                `[recorder-agent] Step ${step.index} submenu sub-turn warning: ${subErr?.message || subErr}`
+              );
+            }
+          }
+        }
+      }
+
       const shotName = `step-${String(step.index).padStart(2, "0")}.png`;
       await page.screenshot({ path: path.join(OUT_DIR, shotName) });
 
@@ -610,7 +677,9 @@ async function main() {
       try {
         console.log(`[recorder-agent] Starting post-recorder Dry-Run verification (${dryRunReport.total_steps} steps)...`);
         await page.evaluate(() => window.aiRecorder?.pauseRecording?.());
-        await openTargetApp(page, exercise);
+        await openTargetApp(page, exercise).catch((err) => {
+          console.warn(`[recorder-agent] Dry-Run openTargetApp warning: ${err?.message || err}`);
+        });
 
         // Open sidebar -> Recorder panel -> click "Test exercise" (Dry-Run)
         const toggle = page.locator("[data-ai-sidebar-toggle]").first();
@@ -631,7 +700,7 @@ async function main() {
           await startDryRunBtn.click();
           await page.waitForTimeout(1000);
 
-          const maxDryTurns = dryRunReport.total_steps + 6;
+          const maxDryTurns = dryRunReport.total_steps * 3 + 6;
           let lastBadge = "";
           let stuckOnBadge = 0;
           let dryRunReachedEnd = false;
@@ -664,11 +733,16 @@ async function main() {
             }
 
             if (stuckOnBadge >= 2) {
-              const skipBtn = page.locator('.ai-owl-dry-run-btn:has(i[data-icon="skip_next"])').first();
+              const skipBtn = page
+                .locator(
+                  '[data-testid="ai-dry-run-skip"], .ai-owl-dry-run-btn:has(i[data-icon="skip_next"]), .ai-owl-dry-run-btn:has(i.fa-step-forward)'
+                )
+                .first();
               if (await skipBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
                 await skipBtn.click();
                 dryRunReport.skipped_steps.push({ badge, instruction: instr, reason: "dry_run_step_did_not_advance" });
                 console.warn(`[recorder-agent] Dry-Run skipped stuck step ${badge}: ${instr}`);
+                stuckOnBadge = 0;
                 await page.waitForTimeout(800);
                 continue;
               }
