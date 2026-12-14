@@ -1385,6 +1385,11 @@ export function insertOrMergeRecordedStep(steps = [], newStep = null, insertInde
         const mergedStep = {
             ...newStep,
             id: prevStep.id,
+            is_optional: prevStep.is_optional === true || newStep.is_optional === true,
+            optional_group: prevStep.optional_group ?? newStep.optional_group ?? null,
+            ...(prevStep.optional_suggestion_dismissed === true
+                ? { optional_suggestion_dismissed: true }
+                : {}),
         };
         list[prevIndex] = mergedStep;
         return {
@@ -2293,6 +2298,7 @@ export function sanitizePersistedRecordingSession(
                 const minSelected = normalizeMinSelected(step.target?.min_selected);
                 const targetScreen = normalizeTargetScreen(step.target?.target_screen);
                 const radioValue = trimText(step.target?.radio_value || "", 240) || null;
+                const recordKey = trimText(step.record_key || "", 120) || null;
                 const cleanStep = {
                     id,
                     instruction,
@@ -2305,6 +2311,7 @@ export function sanitizePersistedRecordingSession(
                         ...(minSelected ? { min_selected: minSelected } : {}),
                         ...(targetScreen ? { target_screen: targetScreen } : {}),
                     },
+                    ...(recordKey ? { record_key: recordKey } : {}),
                     is_optional: step.is_optional === true,
                     optional_group: trimText(step.optional_group || "", 64) || null,
                 };
