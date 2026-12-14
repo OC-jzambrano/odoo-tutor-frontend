@@ -1,0 +1,46 @@
+{
+  "exercise_id": "ex-inventory-configure-replenishment-manufacture",
+  "source_odoo_version": "20",
+  "required_module": "stock",
+  "app_menu_xmlid": "stock.menu_stock_root",
+  "app_name": "Inventory",
+  "goal": "how to configure a replenishment rule in the Inventory app",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Great! From the top menu, go to Operations > Replenishment.",
+      "hints": [
+        "Replenishment rules are managed under Operations."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click New to create a replenishment rule.",
+      "hints": [
+        "Use the New button in the top-left corner."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Good job. In the Product field, create a new storable product named Product Z.",
+      "hints": [
+        "Click 'Create and Edit' from the Product dropdown.",
+        "Make sure the product type is set to Storable Product."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Set the Min Quantity to 10.",
+      "hints": [
+        "The Min Quantity defines when replenishment is triggered."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Set the Max Quantity to 50.",
+      "hints": [
+        "The Max Quantity defines the target stock level."
+      ]
+    }
+  ]
+}

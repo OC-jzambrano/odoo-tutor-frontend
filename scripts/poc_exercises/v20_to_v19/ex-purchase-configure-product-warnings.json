@@ -1,0 +1,108 @@
+{
+  "exercise_id": "ex-purchase-configure-product-warnings",
+  "source_odoo_version": "20",
+  "required_module": "purchase",
+  "app_menu_xmlid": "purchase.menu_purchase_root",
+  "app_name": "Purchase",
+  "goal": "configure purchase warnings on products and observe blocking and non-blocking warning behavior during RFQ creation",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Click Configuration.",
+      "hints": [
+        "Settings are managed under the Configuration menu."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click Settings.",
+      "hints": [
+        "Scroll down if the Orders section is not immediately visible."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Enable Warnings.",
+      "hints": [
+        "The checkbox state is visible: enabled if ticked, disabled if empty."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Click Save.",
+      "hints": [
+        "The Save button only appears at the top of the page when there are unsaved changes."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Open the Products menu and click Products.",
+      "hints": [
+        "The Products list is reached from the Products menu."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Open Industrial Sensor X100.",
+      "hints": [
+        "Use the search bar at the top of the list view to filter by name."
+      ]
+    },
+    {
+      "index": 7,
+      "instruction": "Click the Purchase tab.",
+      "hints": [
+        "The product form has multiple tabs (General Information, Purchase, Inventory, etc.)."
+      ]
+    },
+    {
+      "index": 8,
+      "instruction": "Enter Confirm availability before sending this RFQ. in the Warning on Purchase Orders field.",
+      "hints": [
+        "The dropdown has three values: No Message, Warning, Blocking Message."
+      ]
+    },
+    {
+      "index": 9,
+      "instruction": "Open Orders and click Requests for Quotation.",
+      "hints": [
+        "The text area only appears once Warning or Blocking Message is selected."
+      ]
+    },
+    {
+      "index": 10,
+      "instruction": "Click New.",
+      "hints": [
+        "Use the cloud/save icon next to the breadcrumb."
+      ]
+    },
+    {
+      "index": 11,
+      "instruction": "Select My Company in the Vendor field.",
+      "hints": [
+        "Click Products in the breadcrumb at the top of the page."
+      ]
+    },
+    {
+      "index": 12,
+      "instruction": "Click Add a product.",
+      "hints": [
+        "Use the search bar at the top of the list view to filter by name."
+      ]
+    },
+    {
+      "index": 13,
+      "instruction": "Select Industrial Sensor X100 in the Product field.",
+      "hints": [
+        "The product form has multiple tabs."
+      ]
+    },
+    {
+      "index": 14,
+      "instruction": "Verify the inline warning reads Industrial Sensor X100 - Confirm availability before sending this RFQ.",
+      "hints": [
+        "The dropdown is the same one used for the previous product."
+      ]
+    }
+  ]
+}

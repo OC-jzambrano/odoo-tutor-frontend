@@ -1,0 +1,87 @@
+{
+  "exercise_id": "ex-project-configure-task-dependencies",
+  "source_odoo_version": "20",
+  "required_module": "project",
+  "app_menu_xmlid": "project.menu_main_pm",
+  "app_name": "Project",
+  "goal": "how to configure task dependencies and task progression",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Great! Create a new project named Dependency Control Project.",
+      "hints": [
+        "Start from the Projects page and use the New button."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Create a new stage named Tutor inside the project.",
+      "hints": [
+        "Use the kanban view to add the stage before creating the tasks."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Create the task Requirements inside the project.",
+      "hints": [
+        "For the first task, use Quick add, type the task name in the Task Title field, and click Add."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Create the task Design inside the project.",
+      "hints": [
+        "If a new empty task box appears automatically, type directly there. Otherwise click Quick add again."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Create the task Development inside the project.",
+      "hints": [
+        "Use the same behavior as before: either type directly in the new empty box or click Quick add again."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Create the task Testing inside the project.",
+      "hints": [
+        "Use the same behavior as before: either type directly in the new empty box or click Quick add again."
+      ]
+    },
+    {
+      "index": 7,
+      "instruction": "Good job. Open the task Design and in Blocked by set Requirements.",
+      "hints": [
+        "In the dependency section, click Add a line, select Requirements, and confirm with Select."
+      ]
+    },
+    {
+      "index": 8,
+      "instruction": "Open the task Development and in Blocked by set Design.",
+      "hints": [
+        "In the dependency section, click Add a line, select Design, and confirm with Select."
+      ]
+    },
+    {
+      "index": 9,
+      "instruction": "Open the task Testing and in Blocked by set Development.",
+      "hints": [
+        "In the dependency section, click Add a line, select Development, and confirm with Select."
+      ]
+    },
+    {
+      "index": 10,
+      "instruction": "Go to the task Requirements and mark it as Done.",
+      "hints": [
+        "Once Requirements is completed, the next dependent task should be unlocked."
+      ]
+    },
+    {
+      "index": 11,
+      "instruction": "Return to the task view and verify that Design is now unlocked and can move to In Progress automatically because Requirements is done.",
+      "hints": [
+        "After Requirements is done, check that Design is no longer blocked."
+      ]
+    }
+  ]
+}
