@@ -13,6 +13,7 @@ const MODULE_APP_MAP = {
     manufacturing: { required_module: "mrp", app_menu_xmlid: "mrp.menu_mrp_root", app_name: "Manufacturing" },
     mrp: { required_module: "mrp", app_menu_xmlid: "mrp.menu_mrp_root", app_name: "Manufacturing" },
     project: { required_module: "project", app_menu_xmlid: "project.menu_main_pm", app_name: "Project" },
+    project_management: { required_module: "project", app_menu_xmlid: "project.menu_main_pm", app_name: "Project" },
     contacts: { required_module: "contacts", app_menu_xmlid: "contacts.menu_contacts", app_name: "Contacts" },
     hr: { required_module: "hr", app_menu_xmlid: "hr.menu_hr_root", app_name: "Employees" },
     employees: { required_module: "hr", app_menu_xmlid: "hr.menu_hr_root", app_name: "Employees" },
@@ -58,7 +59,7 @@ export function normalizeMcpExerciseDoc(doc, { exerciseId, sourceOdooVersion = "
                 hints.push(clean(step.hint));
             }
             return {
-                index: Number(step.step_number || step.index || i + 1),
+                index: Number(step.step_order || step.step_number || step.index || i + 1),
                 instruction,
                 hints,
             };

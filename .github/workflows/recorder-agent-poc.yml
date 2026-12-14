@@ -65,6 +65,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Checkout Odoo 19.0 odoo_mentor addon when targeting 19.0
+        if: ${{ inputs.odoo_version == '19.0' }}
+        uses: actions/checkout@v4
+        with:
+          ref: "19.0"
+          path: addon-19
+          sparse-checkout: odoo_mentor
+
       - name: Boot Postgres 16 + Odoo ${{ inputs.odoo_version }} with ${{ inputs.odoo_modules }} & odoo_mentor
         env:
           ODOO_MODULES_INPUT: ${{ inputs.odoo_modules }}
@@ -89,8 +97,14 @@ jobs:
             exit 1
           fi
 
+          ADDON_PATH="${GITHUB_WORKSPACE}/odoo_mentor"
+          if [ "${{ inputs.odoo_version }}" = "19.0" ] && [ -d "${GITHUB_WORKSPACE}/addon-19/odoo_mentor" ]; then
+            ADDON_PATH="${GITHUB_WORKSPACE}/addon-19/odoo_mentor"
+          fi
+          echo "Mounting odoo_mentor from: ${ADDON_PATH}"
+
           docker run --rm --name odoo-agent-init --network odoo-agent-net \
-            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            -v "${ADDON_PATH}:/mnt/extra-addons/odoo_mentor:ro" \
             -e HOST=odoo-agent-db -e USER=odoo -e PASSWORD=odoo \
             "odoo:${{ inputs.odoo_version }}" \
             odoo --database=odoo_agent --init="${MODULES},odoo_mentor" \
@@ -100,7 +114,7 @@ jobs:
 
           docker run -d --name odoo-agent-app --network odoo-agent-net \
             -p 127.0.0.1:8069:8069 \
-            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            -v "${ADDON_PATH}:/mnt/extra-addons/odoo_mentor:ro" \
             -e HOST=odoo-agent-db -e USER=odoo -e PASSWORD=odoo \
             -e APP_ENV="${{ inputs.mode == 'tutor_demo' && 'prod' || 'dev' }}" \
             "odoo:${{ inputs.odoo_version }}" \
