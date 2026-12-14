@@ -610,7 +610,9 @@ async function main() {
       try {
         console.log(`[recorder-agent] Starting post-recorder Dry-Run verification (${dryRunReport.total_steps} steps)...`);
         await page.evaluate(() => window.aiRecorder?.pauseRecording?.());
-        await openTargetApp(page, exercise);
+        await openTargetApp(page, exercise).catch((err) => {
+          console.warn(`[recorder-agent] Dry-Run openTargetApp warning: ${err?.message || err}`);
+        });
 
         // Open sidebar -> Recorder panel -> click "Test exercise" (Dry-Run)
         const toggle = page.locator("[data-ai-sidebar-toggle]").first();
@@ -631,7 +633,7 @@ async function main() {
           await startDryRunBtn.click();
           await page.waitForTimeout(1000);
 
-          const maxDryTurns = dryRunReport.total_steps + 6;
+          const maxDryTurns = dryRunReport.total_steps * 3 + 6;
           let lastBadge = "";
           let stuckOnBadge = 0;
           let dryRunReachedEnd = false;
@@ -664,11 +666,16 @@ async function main() {
             }
 
             if (stuckOnBadge >= 2) {
-              const skipBtn = page.locator('.ai-owl-dry-run-btn:has(i[data-icon="skip_next"])').first();
+              const skipBtn = page
+                .locator(
+                  '.ai-owl-dry-run-btn:has(i[data-icon="skip_next"]), .ai-owl-dry-run-btn:has(i.fa-step-forward), .ai-owl-dry-run-btn:has(i.fa-forward), .ai-owl-dry-run-btn[title*="Skip"], .ai-owl-dry-run-btn[title*="Saltar"]'
+                )
+                .first();
               if (await skipBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
                 await skipBtn.click();
                 dryRunReport.skipped_steps.push({ badge, instruction: instr, reason: "dry_run_step_did_not_advance" });
                 console.warn(`[recorder-agent] Dry-Run skipped stuck step ${badge}: ${instr}`);
+                stuckOnBadge = 0;
                 await page.waitForTimeout(800);
                 continue;
               }
