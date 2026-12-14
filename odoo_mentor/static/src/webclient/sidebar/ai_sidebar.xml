@@ -1222,7 +1222,7 @@
                                     </div>
                                     <t t-if="this.onboardingPreviewExercise">
                                         <div class="ai-onboard-preview-body" t-key="this.onboardingPreviewExercise.topic">
-                                            <div class="ai-onboard-preview-title" t-out="this.translate(this.onboardingPreviewExercise.title)"/>
+                                            <div class="ai-onboard-preview-title" t-out="this.onboardingPreviewExercise.localized ? this.onboardingPreviewExercise.title : this.translate(this.onboardingPreviewExercise.title)"/>
                                             <div class="ai-onboard-preview-meta">
                                                 <t t-out="this.translate('%s guided steps', this.onboardingPreviewExercise.steps)"/>
                                                 <t t-if="this.onboardingPreviewExercise.extraCount &gt; 0">

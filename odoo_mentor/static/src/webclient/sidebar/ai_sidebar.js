@@ -116,6 +116,7 @@ import {
     recordCompletedExercise,
     trackTutorEvent,
 } from "../../core/tutor_analytics";
+import { detectOdooUserLang } from "../../core/user_lang";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -3250,7 +3251,8 @@ export class AiSidebar extends Component {
                 this.state.onboardingChecked = true;
                 this.state.onboardingCanSkip = status.canSkip;
                 this.state.onboardingCatalog = resolveOnboardingTopicCatalog(
-                    status.availableExercises
+                    status.availableExercises,
+                    { lang: this.aiWs?.userLang || detectOdooUserLang() }
                 );
                 if (status.profile) {
                     this.state.onboardingProfile = status.profile;
