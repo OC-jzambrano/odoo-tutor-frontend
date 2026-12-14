@@ -18,6 +18,8 @@ const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
 const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
 const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
+const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
+const BACKEND_API_KEY = (process.env.BACKEND_API_KEY || "").trim();
 const CHAT_PROMPT =
   process.env.CHAT_PROMPT ||
   "How to create a product configured as inventory-tracked goods, with a sales price and a cost";
@@ -260,10 +262,35 @@ async function extractInteractiveDom(page) {
   });
 }
 
-async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history }) {
+async function fetchOdooDocsContext(query) {
+  if (!BACKEND_URL || !BACKEND_API_KEY || !clean(query)) return "";
+  try {
+    const resp = await fetch(`${BACKEND_URL}/odoo-docs/search`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": BACKEND_API_KEY,
+      },
+      body: JSON.stringify({
+        query: clean(query),
+        odoo_version: ODOO_VERSION,
+        max_results: 3,
+        max_total_chars: 1800,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) return "";
+    const data = await resp.json();
+    return String(data.formatted_context || "");
+  } catch {
+    return "";
+  }
+}
+
+async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, docsContext = "" }) {
   const systemPrompt = [
     `You are a learner following an interactive Odoo ${ODOO_VERSION} AI Tutor step by step.`,
-    "Given the latest Tutor instruction message and the visible Odoo DOM elements (indexed by `idx`),",
+    "Given the latest Tutor instruction message, optional official Odoo docs for this version, and the visible Odoo DOM elements (indexed by `idx`),",
     "choose the single best UI action in Odoo to satisfy the Tutor's current step.",
     "Reply ONLY with valid JSON:",
     '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "reason": "<short reason>"}',
@@ -289,6 +316,7 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history })
         role: "user",
         content: JSON.stringify({
           tutor_instruction: tutorMessage,
+          ...(docsContext ? { official_odoo_docs: docsContext } : {}),
           recent_actions: history.slice(-4),
           elements: domSnapshot.items,
         }),
@@ -395,6 +423,10 @@ async function main() {
       await page.waitForTimeout(700);
     }
 
+    const skippedSteps = [];
+    let lastInstruction = "";
+    let stuckCount = 0;
+
     for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
       // Ensure backdrop is gone before clicking Odoo
       const backdrop = page.locator(".offcanvas-backdrop.show").first();
@@ -423,11 +455,70 @@ async function main() {
         break;
       }
 
+      if (latestMsg && latestMsg === lastInstruction) {
+        stuckCount += 1;
+      } else {
+        lastInstruction = latestMsg;
+        stuckCount = 0;
+      }
+
+      // Level 3 recovery: after 1 normal attempt + 1 RAG-assisted retry, skip the stuck step and continue
+      if (stuckCount >= 2) {
+        const stateBeforeSkip = tutorState;
+        let skipped = false;
+        const floatingSkip = page.locator(".ai-owl-trigger-skip").first();
+        if (await floatingSkip.isVisible({ timeout: 1000 }).catch(() => false)) {
+          await floatingSkip.click();
+          skipped = true;
+        } else {
+          // Open sidebar to use the skip-step button if enabled
+          const openBtn = page.locator("[data-ai-sidebar-toggle]").first();
+          if (await openBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+            await openBtn.click();
+            await page.waitForTimeout(600);
+          }
+          const sidebarSkip = page.locator("#offcanvasAiSidebar .ai-skip-step-button").first();
+          if (await sidebarSkip.isVisible({ timeout: 1500 }).catch(() => false)) {
+            await sidebarSkip.click();
+            skipped = true;
+            await page.waitForTimeout(900);
+          }
+          const closeBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
+          if (await closeBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+            await closeBtn.click();
+            await page.waitForTimeout(500);
+          }
+        }
+        if (skipped) {
+          skippedSteps.push({
+            turn,
+            instruction: latestMsg,
+            reason: "step_did_not_advance_after_rag_retry",
+            screenshot: `tutor-turn-${String(turn).padStart(2, "0")}.png`,
+          });
+          console.warn(`[tutor-e2e] Turn ${turn} SKIPPED stuck step and continuing: ${latestMsg}`);
+          tutorState = await waitForTutorUpdate(page, stateBeforeSkip, 10000);
+          stuckCount = 0;
+          lastInstruction = "";
+          continue;
+        }
+      }
+
+      // Level 2 recovery: consult version-scoped Odoo docs RAG on first stuck retry
+      let docsContext = "";
+      if (stuckCount === 1) {
+        docsContext = await fetchOdooDocsContext(`${latestMsg} ${CHAT_PROMPT}`);
+        if (docsContext) {
+          console.log(`[tutor-e2e] Turn ${turn} consulting Odoo ${ODOO_VERSION} docs RAG for retry`);
+        }
+      }
+
       const domSnapshot = await extractInteractiveDom(page);
       const decision = await decideTutorStepWithOpenAI({
         tutorMessage: latestMsg,
         domSnapshot,
         history,
+        docsContext,
       });
       const targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
       console.log(
@@ -442,6 +533,7 @@ async function main() {
         action: decision.action,
         target: targetEl?.field || targetEl?.xmlid || targetEl?.text || "",
         value: decision.value ?? null,
+        used_rag: Boolean(docsContext),
       });
 
       // Wait for Tutor WebSocket validation & next instruction bubble
@@ -449,9 +541,25 @@ async function main() {
       await page.waitForTimeout(600);
     }
 
+    const finalStatus = !completed
+      ? "failed"
+      : skippedSteps.length > 0
+        ? "completed_with_skips"
+        : "passed";
     fs.writeFileSync(
       path.join(OUT_DIR, "tutor-report.json"),
-      JSON.stringify({ completed, turns: history.length, final_message: tutorState.activeText || "", history }, null, 2)
+      JSON.stringify(
+        {
+          status: finalStatus,
+          completed,
+          turns: history.length,
+          skipped_steps: skippedSteps,
+          final_message: tutorState.activeText || "",
+          history,
+        },
+        null,
+        2
+      )
     );
     if (!completed) {
       throw new Error(`Exercise did not reach completion within ${MAX_TURNS} turns. Last tutor message: ${tutorState.activeText || "(none)"}`);

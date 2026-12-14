@@ -477,6 +477,18 @@ export function normalizeDomEvent({
     const tabTarget = resolveTabTarget(rawTarget);
     autocompleteOption = resolveAutocompleteOption(rawTarget);
 
+    const radioOrCheckWrap =
+      rawTarget?.closest?.(".o_radio_item, .form-check") ||
+      el?.closest?.(".o_radio_item, .form-check") ||
+      null;
+    const radioOrCheckInput =
+      (el?.tagName === "INPUT" && (el.type === "radio" || el.type === "checkbox")
+        ? el
+        : null) ||
+      radioOrCheckWrap?.querySelector?.('input[type="radio"], input[type="checkbox"]') ||
+      null;
+    const isRadioOrCheckClick = Boolean(radioOrCheckInput);
+
     if (kanbanRecord && view_type === "kanban" && isKanbanCardNavigation(el, kanbanRecord)) {
       type = "card_clicked";
       field = "kanban.card";
@@ -500,11 +512,22 @@ export function normalizeDomEvent({
       target_name = resolveButtonName(el);
       field = target_name;
     }
+    else if (isRadioOrCheckClick) {
+      type = "click";
+      field = resolveFieldName(radioOrCheckInput, owlFieldMeta) || resolveFieldName(el, owlFieldMeta);
+      target_name = field || null;
+      if (radioOrCheckInput.type === "radio") {
+        radioOption = resolveRadioOption(radioOrCheckInput);
+        value = radioOption?.label || radioOption?.value || null;
+      } else if (radioOrCheckInput.type === "checkbox") {
+        value = !!radioOrCheckInput.checked;
+      }
+    }
     else if (kind === "button") type = "button_clicked";
     else if (kind === "link") type = "link_clicked";
     else type = "click";
 
-    if (type !== "tab_changed" && !autocompleteOption) {
+    if (type !== "tab_changed" && !autocompleteOption && !isRadioOrCheckClick) {
       target_name = resolveButtonName(el);
       // some clicks are effectively on fields (e.g. checkbox)
       if (!target_name && kind === "field") {
@@ -540,11 +563,17 @@ export function normalizeDomEvent({
     null;
 
   const selector = listSelection?.selector || breadcrumbTarget?.selector || buildSelector(el);
+  const domKeyTag =
+    (rawTarget?.closest?.(".o_radio_item, .form-check") || el?.closest?.(".o_radio_item, .form-check")) && field
+      ? "input"
+      : el?.tagName
+        ? el.tagName.toLowerCase()
+        : "el";
   const dom_key = listSelection
     ? listSelection.target_name
     : breadcrumbTarget
       ? breadcrumbTarget.target_name
-      : (el?.tagName ? el.tagName.toLowerCase() : "el") +
+      : domKeyTag +
         (field ? `.${field}` : target_name ? `.${slugify(target_name)}` : selector ? `.${slugify(selector)}` : "");
 
   const quality = computeQuality({ model, view_type, field, target_name, owlFieldMeta });

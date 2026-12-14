@@ -15,6 +15,7 @@ const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
 const OUT_DIR = process.env.OUT_DIR || "test-results/recorder-agent";
+const RUN_DRY_RUN = String(process.env.RUN_DRY_RUN || "true").toLowerCase() !== "false";
 
 // Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
 const INPUT_COST_PER_M = 0.4;
@@ -482,6 +483,7 @@ async function main() {
     );
     console.log("[recorder-agent] Recorder started via window.aiRecorder.startRecording()");
 
+    const skippedSteps = [];
     for (const step of exercise.steps) {
       const stepStart = Date.now();
       let domSnapshot = await extractInteractiveDom(page);
@@ -495,42 +497,59 @@ async function main() {
       let { decision } = decisionResult;
       let targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
       let usedRetryRag = false;
+      let stepSkipped = false;
+      let skipReason = "";
 
       try {
         await executeDecision(page, decision);
       } catch (firstErr) {
-        if (!OPENAI_API_KEY) throw firstErr;
         console.warn(
           `[recorder-agent] Step ${step.index} attempt 1 failed (${firstErr?.message || firstErr}); consulting Odoo ${ODOO_VERSION} docs RAG and retrying...`
         );
-        let stepDocs = exerciseDocsContext;
-        if (ragStats.enabled) {
-          ragStats.retry_queries += 1;
-          const retryDocs = await fetchOdooDocsContext({
-            query: `${step.instruction} ${(step.hints || []).join(" ")} ${exercise.goal}`,
-            odooVersion: ODOO_VERSION,
-            contextModel: exercise.required_module || null,
-            maxResults: 3,
-            maxTotalChars: 2000,
-          });
-          if (retryDocs.formattedContext) {
-            stepDocs = retryDocs.formattedContext;
-            usedRetryRag = true;
+        try {
+          if (!OPENAI_API_KEY) throw firstErr;
+          let stepDocs = exerciseDocsContext;
+          if (ragStats.enabled) {
+            ragStats.retry_queries += 1;
+            const retryDocs = await fetchOdooDocsContext({
+              query: `${step.instruction} ${(step.hints || []).join(" ")} ${exercise.goal}`,
+              odooVersion: ODOO_VERSION,
+              contextModel: exercise.required_module || null,
+              maxResults: 3,
+              maxTotalChars: 2000,
+            });
+            if (retryDocs.formattedContext) {
+              stepDocs = retryDocs.formattedContext;
+              usedRetryRag = true;
+            }
           }
+          domSnapshot = await extractInteractiveDom(page);
+          decisionResult = await decideWithOpenAI({
+            step,
+            exercise,
+            domSnapshot,
+            docsContext: stepDocs,
+            retryContext: `Previous attempt (${decision.action} idx=${decision.idx}) failed with: ${firstErr?.message || firstErr}. Re-inspect the DOM and official Odoo ${ODOO_VERSION} docs to pick the right element.`,
+          });
+          totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
+          totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
+          decision = decisionResult.decision;
+          targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
+          await executeDecision(page, decision);
+        } catch (secondErr) {
+          stepSkipped = true;
+          skipReason = String(secondErr?.message || secondErr).slice(0, 240);
+          console.warn(
+            `[recorder-agent] Step ${step.index} skipped after RAG retry (${skipReason}); continuing remaining steps...`
+          );
+          skippedSteps.push({
+            index: step.index,
+            instruction: step.instruction,
+            reason: skipReason,
+            rag_tried: usedRetryRag || ragStats.enabled,
+            screenshot: `step-${String(step.index).padStart(2, "0")}.png`,
+          });
         }
-        domSnapshot = await extractInteractiveDom(page);
-        decisionResult = await decideWithOpenAI({
-          step,
-          exercise,
-          domSnapshot,
-          docsContext: stepDocs,
-          retryContext: `Previous attempt (${decision.action} idx=${decision.idx}) failed with: ${firstErr?.message || firstErr}. Re-inspect the DOM and official Odoo ${ODOO_VERSION} docs to pick the right element.`,
-        });
-        totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
-        totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
-        decision = decisionResult.decision;
-        targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
-        await executeDecision(page, decision);
       }
 
       const shotName = `step-${String(step.index).padStart(2, "0")}.png`;
@@ -538,7 +557,7 @@ async function main() {
 
       const elapsedMs = Date.now() - stepStart;
       console.log(
-        `[recorder-agent] Step ${step.index}/${exercise.steps.length} OK (${elapsedMs}ms): ` +
+        `[recorder-agent] Step ${step.index}/${exercise.steps.length} ${stepSkipped ? "SKIPPED" : "OK"} (${elapsedMs}ms): ` +
           `${decision.action} idx=${decision.idx} (${targetEl?.field || targetEl?.xmlid || targetEl?.text || ""})`
       );
       stepResults.push({
@@ -551,6 +570,8 @@ async function main() {
         elapsed_ms: elapsedMs,
         screenshot: shotName,
         used_retry_rag: usedRetryRag,
+        skipped: stepSkipped,
+        ...(skipReason ? { skip_reason: skipReason } : {}),
       });
     }
 
@@ -565,6 +586,127 @@ async function main() {
 
     // Extract the REAL captured draft from window.aiRecorder!
     const capturedState = await page.evaluate(() => window.aiRecorder.getSessionState());
+
+    // Post-Recorder Dry-Run verification: replay the captured draft through odoo_mentor's real Dry-Run mode
+    const dryRunReport = {
+      enabled: RUN_DRY_RUN,
+      status: "skipped",
+      total_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
+      verified_steps: 0,
+      already_satisfied_steps: 0,
+      skipped_steps: [],
+    };
+    if (RUN_DRY_RUN && dryRunReport.total_steps > 0) {
+      try {
+        console.log(`[recorder-agent] Starting post-recorder Dry-Run verification (${dryRunReport.total_steps} steps)...`);
+        await page.evaluate(() => window.aiRecorder?.pauseRecording?.());
+        await openTargetApp(page, exercise);
+
+        // Open sidebar -> Recorder panel -> click "Test exercise" (Dry-Run)
+        const toggle = page.locator("[data-ai-sidebar-toggle]").first();
+        if (await toggle.isVisible({ timeout: 4000 }).catch(() => false)) {
+          await toggle.click();
+          await page.waitForTimeout(800);
+        }
+        const recToggle = page.locator("#offcanvasAiSidebar .ai-sidebar-recorder-toggle").first();
+        if (await recToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
+          const testBtnCheck = page.locator('#offcanvasAiSidebar button:has(i[data-icon="play_arrow"])').first();
+          if (!(await testBtnCheck.isVisible({ timeout: 1000 }).catch(() => false))) {
+            await recToggle.click();
+            await page.waitForTimeout(600);
+          }
+        }
+        const startDryRunBtn = page.locator('#offcanvasAiSidebar button:has(i[data-icon="play_arrow"])').first();
+        if (await startDryRunBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+          await startDryRunBtn.click();
+          await page.waitForTimeout(1000);
+
+          const maxDryTurns = dryRunReport.total_steps + 6;
+          let lastBadge = "";
+          let stuckOnBadge = 0;
+
+          for (let dTurn = 1; dTurn <= maxDryTurns; dTurn += 1) {
+            const dryBubble = page.locator(".ai-owl-dry-run-bubble").first();
+            if (!(await dryBubble.isVisible({ timeout: 2500 }).catch(() => false))) {
+              console.log("[recorder-agent] Dry-Run bubble closed — Dry-Run finished!");
+              break;
+            }
+            const badge = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText().catch(() => ""));
+            const instr = clean(await page.locator(".ai-owl-dry-run-instruction").first().innerText().catch(() => ""));
+
+            // If Odoo already satisfies this step (e.g. default radio option), click Continue
+            const satisfiedBtn = page.locator(".ai-owl-dry-run-satisfied-btn").first();
+            if (await satisfiedBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+              await satisfiedBtn.click();
+              dryRunReport.already_satisfied_steps += 1;
+              dryRunReport.verified_steps += 1;
+              await page.waitForTimeout(800);
+              continue;
+            }
+
+            if (badge && badge === lastBadge) {
+              stuckOnBadge += 1;
+            } else {
+              lastBadge = badge;
+              stuckOnBadge = 0;
+            }
+
+            if (stuckOnBadge >= 2) {
+              const skipBtn = page.locator('.ai-owl-dry-run-btn:has(i[data-icon="skip_next"])').first();
+              if (await skipBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+                await skipBtn.click();
+                dryRunReport.skipped_steps.push({ badge, instruction: instr, reason: "dry_run_step_did_not_advance" });
+                console.warn(`[recorder-agent] Dry-Run skipped stuck step ${badge}: ${instr}`);
+                await page.waitForTimeout(800);
+                continue;
+              }
+            }
+
+            const dryDom = await extractInteractiveDom(page);
+            let dryDocs = exerciseDocsContext;
+            if (stuckOnBadge === 1 && ragStats.enabled) {
+              ragStats.retry_queries += 1;
+              const rDocs = await fetchOdooDocsContext({
+                query: `${instr} ${exercise.goal}`,
+                odooVersion: ODOO_VERSION,
+                contextModel: exercise.required_module || null,
+                maxResults: 3,
+                maxTotalChars: 1800,
+              });
+              if (rDocs.formattedContext) dryDocs = rDocs.formattedContext;
+            }
+
+            const dryRes = OPENAI_API_KEY
+              ? await decideWithOpenAI({
+                  step: { index: dTurn, instruction: instr, hints: [] },
+                  exercise,
+                  domSnapshot: dryDom,
+                  docsContext: dryDocs,
+                })
+              : decideHeuristic({ step: { index: dTurn, instruction: instr, hints: [] }, domSnapshot: dryDom });
+            totalPromptTokens += dryRes.usage.prompt_tokens || 0;
+            totalCompletionTokens += dryRes.usage.completion_tokens || 0;
+
+            await executeDecision(page, dryRes.decision).catch((err) => {
+              console.warn(`[recorder-agent] Dry-Run action error on ${badge}: ${err?.message || err}`);
+            });
+            const nextBadge = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText().catch(() => ""));
+            if (nextBadge !== badge) {
+              dryRunReport.verified_steps += 1;
+            }
+          }
+          dryRunReport.status =
+            dryRunReport.skipped_steps.length > 0 ? "completed_with_skips" : "passed";
+          await page.screenshot({ path: path.join(OUT_DIR, "dry-run-final.png") });
+        } else {
+          dryRunReport.status = "button_not_found";
+        }
+      } catch (dryErr) {
+        dryRunReport.status = `error: ${String(dryErr?.message || dryErr).slice(0, 160)}`;
+        console.warn(`[recorder-agent] Dry-Run verification error: ${dryRunReport.status}`);
+      }
+    }
+
     const totalElapsedSec = Number(((Date.now() - startedAt) / 1000).toFixed(2));
     const estimatedUsd = Number(
       (
@@ -573,14 +715,22 @@ async function main() {
       ).toFixed(5)
     );
 
+    const overallStatus =
+      skippedSteps.length > 0 || dryRunReport.skipped_steps.length > 0
+        ? "completed_with_skips"
+        : "passed";
+
     const report = {
       exercise_id: exercise.exercise_id,
       odoo_version: ODOO_VERSION,
       goal: exercise.goal,
+      status: overallStatus,
       mode,
       elapsed_seconds: totalElapsedSec,
       input_steps: exercise.steps.length,
       captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
+      skipped_steps: skippedSteps,
+      dry_run: dryRunReport,
       tokens: {
         prompt: totalPromptTokens,
         completion: totalCompletionTokens,
