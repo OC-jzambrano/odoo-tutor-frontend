@@ -389,7 +389,9 @@ async function main() {
 
     let tutorState = await readTutorState(page);
     const yesBtn = page
-      .locator("#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes")
+      .locator(
+        '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:text-is("Sí"), #offcanvasAiSidebar button:text-is("Yes")'
+      )
       .first();
 
     // Only send CHAT_PROMPT if onboarding didn't already start or offer the exercise
