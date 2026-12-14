@@ -24,8 +24,26 @@ on:
         required: false
         default: "How to create a product configured as inventory-tracked goods, with a sales price and a cost"
         type: string
+      exercise_id:
+        description: "Optional exercise_id to fetch deterministically from backend POST /mcp (overrides exercise_file)"
+        required: false
+        default: ""
+        type: string
+      source_odoo_version:
+        description: "Source Odoo version to read exercise_id from when migrating (19 -> 20 or 20 -> 19)"
+        required: false
+        default: "19"
+        type: choice
+        options:
+          - "19"
+          - "20"
+      odoo_modules:
+        description: "Comma-separated Odoo modules to install alongside odoo_mentor (e.g. stock or sale_management,stock)"
+        required: false
+        default: "stock"
+        type: string
       exercise_file:
-        description: "Path to exercise JSON spec"
+        description: "Fallback path to local exercise JSON spec when exercise_id is empty"
         required: false
         default: "scripts/poc_exercises/ex-inventory-create-storable-product.json"
         type: string
@@ -47,7 +65,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Boot Postgres 16 + Odoo ${{ inputs.odoo_version }} with stock & odoo_mentor
+      - name: Boot Postgres 16 + Odoo ${{ inputs.odoo_version }} with ${{ inputs.odoo_modules }} & odoo_mentor
+        env:
+          ODOO_MODULES_INPUT: ${{ inputs.odoo_modules }}
         run: |
           set -euo pipefail
           mkdir -p test-results/recorder-agent
@@ -63,11 +83,17 @@ jobs:
             sleep 1
           done
 
+          MODULES="${ODOO_MODULES_INPUT:-stock}"
+          if [[ ! "$MODULES" =~ ^[a-z0-9_,]+$ ]]; then
+            echo "Invalid odoo_modules input: $MODULES"
+            exit 1
+          fi
+
           docker run --rm --name odoo-agent-init --network odoo-agent-net \
             -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
             -e HOST=odoo-agent-db -e USER=odoo -e PASSWORD=odoo \
             "odoo:${{ inputs.odoo_version }}" \
-            odoo --database=odoo_agent --init=stock,odoo_mentor \
+            odoo --database=odoo_agent --init="${MODULES},odoo_mentor" \
                  --stop-after-init --without-demo=all \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
@@ -130,6 +156,8 @@ jobs:
           ODOO_VERSION: ${{ inputs.odoo_version }}
           ODOO_LOGIN: admin
           ODOO_PASSWORD: admin
+          EXERCISE_ID: ${{ inputs.exercise_id }}
+          SOURCE_ODOO_VERSION: ${{ inputs.source_odoo_version }}
           EXERCISE_FILE: ${{ inputs.exercise_file }}
           AGENT_MODEL: ${{ inputs.agent_model }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

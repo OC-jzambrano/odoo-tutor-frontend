@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
+import { fetchExerciseViaMcp } from "./lib/mcp_exercise_loader.mjs";
 
 const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
 const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
@@ -11,6 +12,8 @@ const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
 const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
 const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
 const BACKEND_API_KEY = (process.env.BACKEND_API_KEY || "").trim();
+const EXERCISE_ID = (process.env.EXERCISE_ID || "").trim();
+const SOURCE_ODOO_VERSION = (process.env.SOURCE_ODOO_VERSION || "19").trim();
 const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
@@ -418,7 +421,14 @@ async function executeDecision(page, decision) {
 
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  const exercise = JSON.parse(fs.readFileSync(EXERCISE_FILE, "utf8"));
+  const exercise = EXERCISE_ID
+    ? await fetchExerciseViaMcp({
+        backendUrl: BACKEND_URL,
+        backendApiKey: BACKEND_API_KEY,
+        exerciseId: EXERCISE_ID,
+        sourceOdooVersion: SOURCE_ODOO_VERSION,
+      })
+    : JSON.parse(fs.readFileSync(EXERCISE_FILE, "utf8"));
   const startedAt = Date.now();
   const mode = OPENAI_API_KEY ? `openai:${AGENT_MODEL}` : "heuristic-fallback";
 
