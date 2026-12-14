@@ -335,9 +335,12 @@ function resolveRadioOption(el) {
     el.closest?.(".o_radio_item, .form-check")?.querySelector?.("label") ||
     null;
 
+  const nativeValue =
+    el.getAttribute?.("value") ?? (el.value && el.value !== "on" ? el.value : null);
+
   return {
     label: cleanText(labelEl?.innerText || labelEl?.textContent || "") || null,
-    value: el.getAttribute?.("data-value") ?? el.dataset?.value ?? null,
+    value: el.getAttribute?.("data-value") ?? el.dataset?.value ?? nativeValue ?? null,
   };
 }
 
@@ -572,12 +575,24 @@ export function normalizeDomEvent({
       : el?.tagName
         ? el.tagName.toLowerCase()
         : "el";
+  const radioKeySuffix =
+    radioOption?.value
+      ? `:${slugify(radioOption.value)}`
+      : radioOption?.label
+        ? `:${slugify(radioOption.label)}`
+        : "";
   const dom_key = listSelection
     ? listSelection.target_name
     : breadcrumbTarget
       ? breadcrumbTarget.target_name
       : domKeyTag +
-        (field ? `.${field}` : target_name ? `.${slugify(target_name)}` : selector ? `.${slugify(selector)}` : "");
+        (field
+          ? `.${field}${radioKeySuffix}`
+          : target_name
+            ? `.${slugify(target_name)}`
+            : selector
+              ? `.${slugify(selector)}`
+              : "");
 
   const quality = computeQuality({ model, view_type, field, target_name, owlFieldMeta });
 
