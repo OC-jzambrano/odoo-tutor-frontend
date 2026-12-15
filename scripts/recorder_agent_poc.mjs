@@ -865,8 +865,15 @@ async function main() {
                 `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
               );
             } catch (subErr) {
+              stepSkipped = true;
+              skipReason = `submenu sub-turn failed: ${String(subErr?.message || subErr).slice(0, 200)}`;
+              skippedSteps.push({
+                index: step.index,
+                instruction: step.instruction,
+                reason: skipReason,
+              });
               console.warn(
-                `[recorder-agent] Step ${step.index} submenu sub-turn warning: ${subErr?.message || subErr}`
+                `[recorder-agent] Step ${step.index} SKIPPED (${skipReason})`
               );
             }
           }
