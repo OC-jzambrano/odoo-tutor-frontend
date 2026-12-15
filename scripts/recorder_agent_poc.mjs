@@ -198,8 +198,9 @@ async function extractInteractiveDom(page) {
 
     for (const el of rawNodes) {
       if (seen.has(el) || !isVisible(el)) continue;
-      // Ignore Tutor sidebar elements, search-panel/search-icon buttons, and table select-all checkboxes
+      // Ignore Tutor sidebar elements, search-panel sidebar/toggles, search-icon buttons, and table select-all checkboxes
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
+      if (el.closest(".o_search_panel")) continue;
       if (el.closest(".o_searchview_dropdown_toggler")) continue;
       if (el.closest("thead .o_list_record_selector")) continue;
       const ariaTitle = `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""}`.trim();
@@ -640,7 +641,28 @@ async function executeDecision(page, decision) {
       }
     }
     await fillTarget.fill(String(decision.value ?? ""));
-    await fillTarget.press("Tab").catch(() => {});
+    const isAutocomplete = await fillTarget
+      .evaluate((el) => Boolean(el.classList?.contains("o-autocomplete--input") || el.closest?.(".o-autocomplete")))
+      .catch(() => false);
+    if (isAutocomplete) {
+      // Wait for Odoo Many2one autocomplete dropdown and select the matching or "Create ..." option
+      const dropdownOption = page
+        .locator(
+          ".o-autocomplete--dropdown-menu li.ui-menu-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a, .o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a"
+        )
+        .first();
+      const hasOption = await dropdownOption
+        .waitFor({ state: "visible", timeout: 2000 })
+        .then(() => true)
+        .catch(() => false);
+      if (hasOption) {
+        await dropdownOption.click().catch(() => {});
+      } else {
+        await fillTarget.press("Tab").catch(() => {});
+      }
+    } else {
+      await fillTarget.press("Tab").catch(() => {});
+    }
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
     if (!isChecked) {
