@@ -896,7 +896,9 @@ async function main() {
                 )
                 .first();
               if (await skipBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-                await skipBtn.click();
+                await skipBtn.click({ force: true, timeout: 5000 }).catch((skipErr) => {
+                  console.warn(`[recorder-agent] Dry-Run skip click warning on ${badge}: ${skipErr?.message || skipErr}`);
+                });
                 dryRunReport.skipped_steps.push({ badge, instruction: instr, reason: "dry_run_step_did_not_advance" });
                 console.warn(`[recorder-agent] Dry-Run skipped stuck step ${badge}: ${instr}`);
                 stuckOnBadge = 0;
@@ -919,14 +921,53 @@ async function main() {
               if (rDocs.formattedContext) dryDocs = rDocs.formattedContext;
             }
 
+            // Enrich Dry-Run prompt with recorded target metadata and source exercise values
+            const badgeMatch = badge.match(/(\d+)\s*\/\s*(\d+)/);
+            const recordedIdx = badgeMatch ? Number(badgeMatch[1]) - 1 : -1;
+            const recordedStep =
+              recordedIdx >= 0 && Array.isArray(capturedState?.steps)
+                ? capturedState.steps[recordedIdx] || null
+                : null;
+            const dryHints = [];
+            if (recordedStep?.target) {
+              const t = recordedStep.target;
+              const parts = [
+                t.action ? `action="${t.action}"` : "",
+                t.field ? `field="${t.field}"` : "",
+                t.model ? `model="${t.model}"` : "",
+                t.target_key ? `target_key="${t.target_key}"` : "",
+              ].filter(Boolean);
+              if (parts.length) dryHints.push(`Recorded target: ${parts.join(", ")}`);
+            }
+            if (recordedStep?.target_hint) {
+              const h = recordedStep.target_hint;
+              const parts = [
+                h.kind ? `kind="${h.kind}"` : "",
+                h.label ? `label="${h.label}"` : "",
+                h.xmlid ? `xmlid="${h.xmlid}"` : "",
+                h.selector ? `selector="${h.selector}"` : "",
+              ].filter(Boolean);
+              if (parts.length) dryHints.push(`Target hint: ${parts.join(", ")}`);
+            }
+            if (Array.isArray(exercise.steps) && exercise.steps.length > 0) {
+              const sourceSummary = exercise.steps
+                .map((s, idx) => `${idx + 1}. ${clean(s.instruction)}`)
+                .join(" | ")
+                .slice(0, 1400);
+              dryHints.push(
+                `Source exercise steps (use exact record names, field values, and numbers from here when filling fields): ${sourceSummary}`
+              );
+            }
+
+            const dryStep = { index: dTurn, instruction: instr, hints: dryHints };
             const dryRes = OPENAI_API_KEY
               ? await decideWithOpenAI({
-                  step: { index: dTurn, instruction: instr, hints: [] },
+                  step: dryStep,
                   exercise,
                   domSnapshot: dryDom,
                   docsContext: dryDocs,
                 })
-              : decideHeuristic({ step: { index: dTurn, instruction: instr, hints: [] }, domSnapshot: dryDom });
+              : decideHeuristic({ step: dryStep, domSnapshot: dryDom });
             totalPromptTokens += dryRes.usage.prompt_tokens || 0;
             totalCompletionTokens += dryRes.usage.completion_tokens || 0;
 
