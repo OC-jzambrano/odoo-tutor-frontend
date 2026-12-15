@@ -35,6 +35,7 @@ const RUN_DRY_RUN =
     : PHASE === "dry_run_only"
       ? true
       : String(process.env.RUN_DRY_RUN || "true").toLowerCase() !== "false";
+const USE_VISION = String(process.env.USE_VISION || "true").toLowerCase() !== "false";
 
 // Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
 const INPUT_COST_PER_M = 0.4;
@@ -288,14 +289,38 @@ async function extractInteractiveDom(page) {
   });
 }
 
-async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "", retryContext = "" }) {
+async function captureViewportJpegBase64(page, quality = 65) {
+  if (!USE_VISION) return null;
+  try {
+    await page
+      .evaluate(() => {
+        document.querySelectorAll("[data-ai-demo-cursor='1']").forEach((n) => n.remove());
+      })
+      .catch(() => {});
+    const buf = await page.screenshot({ type: "jpeg", quality });
+    return buf ? buf.toString("base64") : null;
+  } catch {
+    return null;
+  }
+}
+
+async function decideWithOpenAI({
+  step,
+  exercise,
+  domSnapshot,
+  docsContext = "",
+  retryContext = "",
+  screenshotBase64 = null,
+  visionDetail = "low",
+}) {
   const systemPrompt = [
     `You are an Odoo UI automation agent driving a real Odoo ${ODOO_VERSION} browser with a Recorder active.`,
-    "Given the current step instruction, hint, optional official Odoo documentation excerpts for this version, and the list of visible interactive DOM elements (indexed by `idx`),",
+    "Given the current step instruction, hint, optional live viewport screenshot, optional official Odoo documentation excerpts for this version, and the list of visible interactive DOM elements (indexed by `idx`),",
     "pick the single best element and action to execute this step.",
     "Reply ONLY with valid JSON matching:",
     '{"action": "click" | "fill" | "check" | "select" | "skip", "idx": <integer or null>, "value": <string or null>, "continue": <boolean>, "reason": "<short reason>"}',
     "Rules:",
+    "- When a live screenshot is attached, ALWAYS cross-check it to verify which screen, modal, table column, Chatter panel, or row you are actually looking at BEFORE picking `idx`. Never mistake a left filter panel for table columns or an opportunity title for an activity popup field.",
     "- Stick STRICTLY to the tested source exercise instruction. NEVER make exploratory or speculative clicks on unrelated tabs (e.g. 'Notes', 'Other Info', 'Contacts'), 'Actions' gear menus, or 'Search...' bars unless the current step instruction explicitly mentions them.",
     "- If the exact target requested by the current step is genuinely not visible on screen (and is not a missing named demo record), reply with action='skip' and idx=null instead of clicking an unrelated element while the Recorder is active.",
     "- Use official Odoo documentation context when a button, menu, tab, or field label differs from older Odoo versions.",
@@ -319,13 +344,25 @@ async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "",
     elements: domSnapshot.items,
   };
   const userPrompt = JSON.stringify(userPayload);
+  const userContent = screenshotBase64
+    ? [
+        { type: "text", text: userPrompt },
+        {
+          type: "image_url",
+          image_url: {
+            url: `data:image/jpeg;base64,${screenshotBase64}`,
+            detail: visionDetail,
+          },
+        },
+      ]
+    : userPrompt;
 
   const requestBody = {
     model: AGENT_MODEL,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt },
+      { role: "user", content: userContent },
     ],
   };
   if (AGENT_MODEL.startsWith("gpt-4")) {
@@ -351,6 +388,95 @@ async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "",
   const decision = JSON.parse(content);
   const usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };
   return { decision, usage };
+}
+
+async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = [] }) {
+  if (!USE_VISION || !OPENAI_API_KEY) {
+    return { verdict: null, usage: { prompt_tokens: 0, completion_tokens: 0 } };
+  }
+  try {
+    const screenshotBase64 = await captureViewportJpegBase64(page, 75);
+    if (!screenshotBase64) {
+      return { verdict: null, usage: { prompt_tokens: 0, completion_tokens: 0 } };
+    }
+    const systemPrompt = [
+      `You are a strict QA visual judge verifying whether an Odoo ${ODOO_VERSION} exercise truly achieved its functional goal.`,
+      "Inspect the final screenshot together with the exercise goal, original source instructions, and executed/recorded steps.",
+      "Do NOT be fooled by technical step completion: if the final screen shows wrong fields edited (e.g., sidebar filter instead of table column), wrong actions (e.g., marking Won instead of completing an activity, or opening Actions instead of applying a discount), or missing required results, set goal_achieved=false.",
+      "Reply ONLY with valid JSON matching:",
+      '{"goal_achieved": <boolean>, "confidence": <number 0.0-1.0>, "summary": "<1 concise sentence>", "missing_or_wrong": ["<concrete issue if any>"]}',
+    ].join("\n");
+
+    const payload = {
+      phase: phaseLabel,
+      odoo_version: ODOO_VERSION,
+      exercise_id: exercise.exercise_id,
+      goal: exercise.goal,
+      source_instructions: (exercise.steps || []).map((s, i) => `${i + 1}. ${clean(s.instruction)}`),
+      executed_or_recorded_steps: stepSummary.slice(0, 40),
+    };
+
+    const requestBody = {
+      model: AGENT_MODEL,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: JSON.stringify(payload) },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${screenshotBase64}`,
+                detail: "high",
+              },
+            },
+          ],
+        },
+      ],
+    };
+    if (AGENT_MODEL.startsWith("gpt-4")) {
+      requestBody.temperature = 0;
+    }
+
+    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(requestBody),
+    });
+    if (!resp.ok) {
+      throw new Error(`OpenAI visual judge error (${resp.status})`);
+    }
+    const data = await resp.json();
+    const parsed = JSON.parse(data.choices?.[0]?.message?.content || "{}");
+    const verdict = {
+      goal_achieved: Boolean(parsed.goal_achieved),
+      confidence: Number.isFinite(Number(parsed.confidence)) ? Number(parsed.confidence) : 0,
+      summary: clean(parsed.summary || ""),
+      missing_or_wrong: Array.isArray(parsed.missing_or_wrong)
+        ? parsed.missing_or_wrong.map((x) => clean(x)).filter(Boolean)
+        : [],
+    };
+    console.log(
+      `[recorder-agent] Visual Judge (${phaseLabel}): goal_achieved=${verdict.goal_achieved} (conf=${verdict.confidence}) — ${verdict.summary}`
+    );
+    return { verdict, usage: data.usage || { prompt_tokens: 0, completion_tokens: 0 } };
+  } catch (err) {
+    console.warn(`[recorder-agent] Visual Judge (${phaseLabel}) warning: ${err?.message || err}`);
+    return {
+      verdict: {
+        goal_achieved: null,
+        confidence: 0,
+        summary: `visual_judge_error: ${String(err?.message || err).slice(0, 140)}`,
+        missing_or_wrong: [],
+      },
+      usage: { prompt_tokens: 0, completion_tokens: 0 },
+    };
+  }
 }
 
 function decideHeuristic({ step, domSnapshot }) {
@@ -676,6 +802,8 @@ async function main() {
     let capturedState = null;
     let skippedSteps = [];
     let priorReport = null;
+    let recorderVisualVerdict = null;
+    let dryRunVisualVerdict = null;
 
     if (PHASE === "dry_run_only") {
       const draftPath = path.join(OUT_DIR, "captured-draft.json");
@@ -741,8 +869,16 @@ async function main() {
       const nextStep = exercise.steps[stepIdx + 1] || null;
       const stepStart = Date.now();
       let domSnapshot = await extractInteractiveDom(page);
+      let screenshotBase64 = OPENAI_API_KEY ? await captureViewportJpegBase64(page) : null;
       let decisionResult = OPENAI_API_KEY
-        ? await decideWithOpenAI({ step, exercise, domSnapshot, docsContext: exerciseDocsContext })
+        ? await decideWithOpenAI({
+            step,
+            exercise,
+            domSnapshot,
+            docsContext: exerciseDocsContext,
+            screenshotBase64,
+            visionDetail: "low",
+          })
         : decideHeuristic({ step, domSnapshot });
 
       totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
@@ -778,12 +914,15 @@ async function main() {
             }
           }
           domSnapshot = await extractInteractiveDom(page);
+          screenshotBase64 = await captureViewportJpegBase64(page, 75);
           decisionResult = await decideWithOpenAI({
             step,
             exercise,
             domSnapshot,
             docsContext: stepDocs,
-            retryContext: `Previous attempt (${decision.action} idx=${decision.idx}) failed with: ${firstErr?.message || firstErr}. Re-inspect the DOM and official Odoo ${ODOO_VERSION} docs to pick the right element.`,
+            retryContext: `Previous attempt (${decision.action} idx=${decision.idx}) failed with: ${firstErr?.message || firstErr}. Re-inspect the live screenshot, DOM, and official Odoo ${ODOO_VERSION} docs to pick the right element.`,
+            screenshotBase64,
+            visionDetail: "high",
           });
           totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
           totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
@@ -886,12 +1025,15 @@ async function main() {
         for (let subTurn = 1; subTurn <= 2 && compoundDecision?.continue === true; subTurn += 1) {
           try {
             const subDom = await extractInteractiveDom(page);
+            const subShot = await captureViewportJpegBase64(page, 70);
             const subRes = await decideWithOpenAI({
               step,
               exercise,
               domSnapshot: subDom,
               docsContext: exerciseDocsContext,
               retryContext: `Compound step sub-turn ${subTurn}/2: you already executed "${compoundDecision.action} idx=${compoundDecision.idx}" (${compoundDecision.reason || ""}). Execute the next UI action needed to complete "${step.instruction}", and set "continue": false once done.`,
+              screenshotBase64: subShot,
+              visionDetail: "high",
             });
             totalPromptTokens += subRes.usage.prompt_tokens || 0;
             totalCompletionTokens += subRes.usage.completion_tokens || 0;
@@ -953,6 +1095,19 @@ async function main() {
 
       // Extract the REAL captured draft from window.aiRecorder!
       capturedState = await page.evaluate(() => window.aiRecorder.getSessionState());
+
+      // Visual Goal Judge on final Recorder screen
+      const recJudge = await verifyGoalWithVision({
+        page,
+        exercise,
+        phaseLabel: "recorder",
+        stepSummary: Array.isArray(capturedState?.steps)
+          ? capturedState.steps.map((s, i) => `${i + 1}. ${clean(s.instruction)}`)
+          : [],
+      });
+      recorderVisualVerdict = recJudge.verdict;
+      totalPromptTokens += recJudge.usage.prompt_tokens || 0;
+      totalCompletionTokens += recJudge.usage.completion_tokens || 0;
     }
 
     // Post-Recorder Dry-Run verification: replay the captured draft through odoo_mentor's real Dry-Run mode
@@ -1094,12 +1249,15 @@ async function main() {
             }
 
             const dryStep = { index: dTurn, instruction: instr, hints: dryHints };
+            const dryShot = OPENAI_API_KEY ? await captureViewportJpegBase64(page) : null;
             const dryRes = OPENAI_API_KEY
               ? await decideWithOpenAI({
                   step: dryStep,
                   exercise,
                   domSnapshot: dryDom,
                   docsContext: dryDocs,
+                  screenshotBase64: dryShot,
+                  visionDetail: stuckOnBadge > 0 ? "high" : "low",
                 })
               : decideHeuristic({ step: dryStep, domSnapshot: dryDom });
             totalPromptTokens += dryRes.usage.prompt_tokens || 0;
@@ -1119,6 +1277,18 @@ async function main() {
               ? "completed_with_skips"
               : "passed";
           await page.screenshot({ path: path.join(OUT_DIR, "dry-run-final.png") });
+          // Visual Goal Judge on final Dry-Run screen (clean DB verification)
+          const dryJudge = await verifyGoalWithVision({
+            page,
+            exercise,
+            phaseLabel: "dry_run",
+            stepSummary: Array.isArray(capturedState?.steps)
+              ? capturedState.steps.map((s, i) => `${i + 1}. ${clean(s.instruction)}`)
+              : [],
+          });
+          dryRunVisualVerdict = dryJudge.verdict;
+          totalPromptTokens += dryJudge.usage.prompt_tokens || 0;
+          totalCompletionTokens += dryJudge.usage.completion_tokens || 0;
         } else {
           dryRunReport.status = "button_not_found";
         }
@@ -1140,6 +1310,17 @@ async function main() {
       ).toFixed(5)
     );
 
+    const mergedVisualVerification = {
+      enabled: USE_VISION,
+      recorder: recorderVisualVerdict || priorReport?.visual_verification?.recorder || null,
+      dry_run: dryRunVisualVerdict || priorReport?.visual_verification?.dry_run || null,
+    };
+    const visualGoalFailed =
+      (mergedVisualVerification.dry_run?.goal_achieved === false &&
+        (mergedVisualVerification.dry_run?.confidence || 0) >= 0.7) ||
+      (mergedVisualVerification.recorder?.goal_achieved === false &&
+        (mergedVisualVerification.recorder?.confidence || 0) >= 0.7);
+
     const dryRunFailed =
       dryRunReport.enabled &&
       dryRunReport.total_steps > 0 &&
@@ -1147,9 +1328,11 @@ async function main() {
       dryRunReport.status !== "completed_with_skips";
     const overallStatus = dryRunFailed
       ? "failed"
-      : skippedSteps.length > 0 || dryRunReport.skipped_steps.length > 0
-        ? "completed_with_skips"
-        : "passed";
+      : visualGoalFailed
+        ? "goal_not_achieved"
+        : skippedSteps.length > 0 || dryRunReport.skipped_steps.length > 0
+          ? "completed_with_skips"
+          : "passed";
 
     const report = {
       exercise_id: exercise.exercise_id,
@@ -1162,6 +1345,7 @@ async function main() {
       captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
       skipped_steps: skippedSteps,
       dry_run: dryRunReport,
+      visual_verification: mergedVisualVerification,
       tokens: {
         prompt: mergedPromptTokens,
         completion: mergedCompletionTokens,
