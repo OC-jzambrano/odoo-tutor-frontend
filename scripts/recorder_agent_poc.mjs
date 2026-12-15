@@ -184,6 +184,10 @@ async function extractInteractiveDom(page) {
       ".o_dialog textarea",
       ".o_dialog select",
       ".o_dialog button",
+      ".modal.d-block input:not([type='hidden'])",
+      ".modal.d-block textarea",
+      ".modal.d-block select",
+      ".modal.d-block button",
       ".o-mail-Chatter button",
       ".o-mail-Chatter a",
       ".o-mail-Activity button",
@@ -296,18 +300,58 @@ async function extractInteractiveDom(page) {
   });
 }
 
-async function captureViewportJpegBase64(page, quality = 65) {
+async function captureViewportJpegBase64(page, quality = 70, { setOfMark = false } = {}) {
   if (!USE_VISION) return null;
   try {
     await page
-      .evaluate(() => {
-        document.querySelectorAll("[data-ai-demo-cursor='1']").forEach((n) => n.remove());
-      })
+      .evaluate((drawSom) => {
+        document.querySelectorAll("[data-ai-demo-cursor='1'], [data-ai-som-tag='1']").forEach((n) => n.remove());
+        if (!drawSom) return;
+        const nodes = document.querySelectorAll("[data-agent-idx]");
+        nodes.forEach((el) => {
+          const idx = el.getAttribute("data-agent-idx");
+          if (idx === null) return;
+          const rect = el.getBoundingClientRect();
+          if (!rect || (rect.width === 0 && rect.height === 0)) return;
+          if (rect.bottom < 0 || rect.top > window.innerHeight || rect.right < 0 || rect.left > window.innerWidth) {
+            return;
+          }
+          const tag = document.createElement("div");
+          tag.setAttribute("data-ai-som-tag", "1");
+          tag.setAttribute("data-ai-tutor-ignore-event", "true");
+          tag.textContent = idx;
+          Object.assign(tag.style, {
+            position: "fixed",
+            left: `${Math.max(0, Math.min(window.innerWidth - 24, rect.left))}px`,
+            top: `${Math.max(0, Math.min(window.innerHeight - 16, rect.top))}px`,
+            padding: "0px 4px",
+            borderRadius: "3px",
+            background: "#0b132b",
+            color: "#ffffff",
+            border: "1.5px solid #00e5ff",
+            fontFamily: "monospace",
+            fontSize: "11px",
+            fontWeight: "700",
+            lineHeight: "14px",
+            pointerEvents: "none",
+            zIndex: "2147483644",
+          });
+          document.body.appendChild(tag);
+        });
+      }, setOfMark)
       .catch(() => {});
     const buf = await page.screenshot({ type: "jpeg", quality });
     return buf ? buf.toString("base64") : null;
   } catch {
     return null;
+  } finally {
+    if (setOfMark) {
+      await page
+        .evaluate(() => {
+          document.querySelectorAll("[data-ai-som-tag='1']").forEach((n) => n.remove());
+        })
+        .catch(() => {});
+    }
   }
 }
 
@@ -327,7 +371,8 @@ async function decideWithOpenAI({
     "Reply ONLY with valid JSON matching:",
     '{"action": "click" | "fill" | "check" | "select" | "skip", "idx": <integer or null>, "value": <string or null>, "continue": <boolean>, "reason": "<short reason>"}',
     "Rules:",
-    "- When a live screenshot is attached, ALWAYS cross-check it to verify which screen, modal, table column, Chatter panel, or row you are actually looking at BEFORE picking `idx`. Never mistake a left filter panel for table columns or an opportunity title for an activity popup field.",
+    "- The attached screenshot has Set-of-Mark numeric badges (0, 1, 2, ...) overlaid on every interactive element matching `idx` in `elements`. ALWAYS read the exact badge number directly on the target button/field/row in the screenshot and return that `idx`.",
+    "- If an Odoo modal or dialog popup is open on screen (e.g., Schedule Activity, Create modal, Warning dialog), interact with elements INSIDE that modal first.",
     "- Stick STRICTLY to the tested source exercise instruction. NEVER make exploratory or speculative clicks on unrelated tabs (e.g. 'Notes', 'Other Info', 'Contacts'), 'Actions' gear menus, or 'Search...' bars unless the current step instruction explicitly mentions them.",
     "- If the exact target requested by the current step is genuinely not visible on screen (and is not a missing named demo record), reply with action='skip' and idx=null instead of clicking an unrelated element while the Recorder is active.",
     "- Use official Odoo documentation context when a button, menu, tab, or field label differs from older Odoo versions.",
@@ -409,7 +454,8 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
     const systemPrompt = [
       `You are a strict QA visual judge verifying whether an Odoo ${ODOO_VERSION} exercise truly achieved its functional goal.`,
       "Inspect the final screenshot together with the exercise goal, original source instructions, and executed/recorded steps.",
-      "Do NOT be fooled by technical step completion: if the final screen shows wrong fields edited (e.g., sidebar filter instead of table column), wrong actions (e.g., marking Won instead of completing an activity, or opening Actions instead of applying a discount), or missing required results, set goal_achieved=false.",
+      "Do NOT be fooled by technical step completion: if the final screen or recorded steps show wrong fields edited (e.g., sidebar filter instead of table column), wrong actions (e.g., marking Won instead of completing an activity, or opening Actions instead of applying a discount), or missing required results, set goal_achieved=false.",
+      "Conversely, if the final instruction navigates to a summary/list view (e.g., 'My Activities') where an already-completed item naturally disappears, judge based on BOTH the completed step trace and the final screen.",
       "Reply ONLY with valid JSON matching:",
       '{"goal_achieved": <boolean>, "confidence": <number 0.0-1.0>, "summary": "<1 concise sentence>", "missing_or_wrong": ["<concrete issue if any>"]}',
     ].join("\n");
@@ -454,6 +500,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
         "Content-Type": "application/json",
       },
       body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(30_000),
     });
     if (!resp.ok) {
       throw new Error(`OpenAI visual judge error (${resp.status})`);
@@ -947,7 +994,9 @@ async function main() {
       const nextStep = exercise.steps[stepIdx + 1] || null;
       const stepStart = Date.now();
       let domSnapshot = await extractInteractiveDom(page);
-      let screenshotBase64 = OPENAI_API_KEY ? await captureViewportJpegBase64(page) : null;
+      let screenshotBase64 = OPENAI_API_KEY
+        ? await captureViewportJpegBase64(page, 70, { setOfMark: true })
+        : null;
       let decisionResult = OPENAI_API_KEY
         ? await decideWithOpenAI({
             step,
@@ -955,7 +1004,7 @@ async function main() {
             domSnapshot,
             docsContext: exerciseDocsContext,
             screenshotBase64,
-            visionDetail: "low",
+            visionDetail: "high",
           })
         : decideHeuristic({ step, domSnapshot });
 
@@ -992,7 +1041,7 @@ async function main() {
             }
           }
           domSnapshot = await extractInteractiveDom(page);
-          screenshotBase64 = await captureViewportJpegBase64(page, 75);
+          screenshotBase64 = await captureViewportJpegBase64(page, 75, { setOfMark: true });
           decisionResult = await decideWithOpenAI({
             step,
             exercise,
@@ -1103,7 +1152,7 @@ async function main() {
         for (let subTurn = 1; subTurn <= 2 && compoundDecision?.continue === true; subTurn += 1) {
           try {
             const subDom = await extractInteractiveDom(page);
-            const subShot = await captureViewportJpegBase64(page, 70);
+            const subShot = await captureViewportJpegBase64(page, 70, { setOfMark: true });
             const subRes = await decideWithOpenAI({
               step,
               exercise,
@@ -1327,7 +1376,9 @@ async function main() {
             }
 
             const dryStep = { index: dTurn, instruction: instr, hints: dryHints };
-            const dryShot = OPENAI_API_KEY ? await captureViewportJpegBase64(page) : null;
+            const dryShot = OPENAI_API_KEY
+              ? await captureViewportJpegBase64(page, 70, { setOfMark: true })
+              : null;
             const dryRes = OPENAI_API_KEY
               ? await decideWithOpenAI({
                   step: dryStep,
@@ -1335,7 +1386,7 @@ async function main() {
                   domSnapshot: dryDom,
                   docsContext: dryDocs,
                   screenshotBase64: dryShot,
-                  visionDetail: stuckOnBadge > 0 ? "high" : "low",
+                  visionDetail: "high",
                 })
               : decideHeuristic({ step: dryStep, domSnapshot: dryDom });
             totalPromptTokens += dryRes.usage.prompt_tokens || 0;
