@@ -1,0 +1,77 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "@playwright/test";
+import { executeDecision, extractInteractiveDom } from "./recorder_agent_poc.mjs";
+import { checkedVerdict, finishEdits, creationIntent } from "./lib/recorder_guards.mjs";
+
+let browser, page;
+before(async () => {
+  browser = await chromium.launch();
+  page = await browser.newPage();
+});
+after(async () => browser?.close());
+
+test("only the foremost dialog receives badges, including footer and radio labels", async () => {
+  await page.setContent(`<div class="o_control_panel"><button>Background</button></div>
+    <div class="modal d-block" style="position:relative;z-index:30"><h4>Activity</h4>
+    <label for="type">Call</label><input id="type" type="radio" hidden><footer><button>Save</button></footer></div>
+    <div role="dialog" style="position:relative;z-index:10"><button>Behind</button></div>`);
+  const dom = await extractInteractiveDom(page);
+  assert.equal(dom.dialog, "Activity");
+  assert.deepEqual(dom.items.map(i => i.text), ["Save", "Call"]);
+  await assert.rejects(executeDecision(page, { action: "click", idx: 0 }, "Select Call in the Activity Type field."), /does not match/);
+  assert.equal(await finishEdits(page), "dialog_still_open");
+});
+
+test("reject a stale background action when a modal appears after discovery", async () => {
+  await page.setContent('<div class="o_control_panel"><button>Orders</button></div>');
+  await extractInteractiveDom(page);
+  await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="modal d-block">Create Vendor</div>'));
+  await assert.rejects(executeDecision(page, { action: "click", idx: 0 }), /outside/);
+});
+
+test("new Company cannot silently become My US Company", async () => {
+  await page.setContent(`<div class="o_form_view"><div class="o-autocomplete"><input>
+    <ul class="o-autocomplete--dropdown-menu">
+      <li class="ui-menu-item"><a onclick="document.title='wrong'">My US Company</a></li>
+      <li class="o_m2o_dropdown_option_create"><a onclick="document.title='created';this.parentElement.remove()">Create "Company"</a></li>
+    </ul></div></div>`);
+  await extractInteractiveDom(page);
+  const decision = { action: "fill", idx: 0, value: "Company" };
+  await assert.rejects(executeDecision(page, decision, "Select Company"), /unambiguous/);
+  await executeDecision(page, decision, "Create a new customer named Company");
+  assert.equal(await page.title(), "created");
+});
+
+test("save editable lists and flag outstanding validation errors", async () => {
+  await page.setContent('<button class="o_list_button_save" onclick="this.remove()">Save</button>');
+  assert.equal(await finishEdits(page), "save_not_confirmed");
+  assert.equal(await page.locator("button").count(), 0);
+  await page.setContent('<input class="o_field_invalid">');
+  assert.equal(await finishEdits(page), "validation_or_edit_pending");
+});
+
+test("a positive replay cannot override missing source evidence", () => {
+  const model = { goal_achieved: true, confidence: 0.95 };
+  const result = checkedVerdict(model, ["Skipped source step 14: Select Call"]);
+  assert.equal(result.goal_achieved, false);
+  assert.equal(result.model_verdict, model);
+  assert.equal(checkedVerdict(model, []), model);
+});
+
+test("an accepted web_save is required before accepting the save", async () => {
+  await page.route("https://odoo.test/**", route => route.request().method() === "POST"
+    ? route.fulfill({ json: { result: [{ id: 8 }] } })
+    : route.fulfill({ contentType: "text/html", body: `<button class="o_list_button_save"
+        onclick="fetch('/web/dataset/call_kw/stock.warehouse.orderpoint/web_save', {method:'POST'}).then(() => this.remove())">Save</button>` }));
+  await page.goto("https://odoo.test/");
+  assert.equal(await finishEdits(page), null);
+});
+
+test("replay restores source creation intent only for an exact name", () => {
+  const steps = [{ instruction: "Create a new storable product named Product Z." }];
+  assert.equal(creationIntent("Set Product", "Product Z", steps), true);
+  assert.equal(creationIntent("Set Product", "Product", steps), false);
+  assert.equal(creationIntent("Set Product", "Product Z", []), false);
+  assert.throws(() => creationIntent(steps[0].instruction, "Product A"), /differs/);
+});

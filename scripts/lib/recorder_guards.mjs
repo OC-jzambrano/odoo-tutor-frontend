@@ -1,0 +1,92 @@
+// Runs in the page for both discovery and action-time validation.
+export function activeDialog(target) {
+  const selector = ".modal, dialog[open], [role=dialog], [aria-modal=true], .o_dialog";
+  const dialogs = [...document.querySelectorAll(selector)].filter(el => {
+    const style = getComputedStyle(el);
+    return el.getClientRects().length && style.visibility !== "hidden" &&
+      style.opacity !== "0" && !el.closest('.o_inactive_modal, [inert], [aria-hidden="true"]');
+  });
+  // Odoo wraps the actual modal in .o_dialog. Prefer the innermost surface.
+  const surfaces = dialogs.filter(d => !dialogs.some(other => d !== other && d.contains(other)));
+  const layer = el => {
+    for (let node = el; node; node = node.parentElement) {
+      const z = Number.parseInt(getComputedStyle(node).zIndex, 10);
+      if (Number.isFinite(z)) return z;
+    }
+    return 0;
+  };
+  const top = surfaces.sort((a, b) => layer(a) - layer(b)).at(-1);
+  if (target) return target.isConnected && (!top || top.contains(target));
+  return top || document.body;
+}
+
+export async function assertActive(locator) {
+  if (!await locator.evaluate(activeDialog, undefined, { timeout: 2500 })) {
+    throw new Error("Target is outside the active Odoo dialog");
+  }
+}
+
+export async function finishEdits(page) {
+  const root = await page.evaluateHandle(activeDialog);
+  try {
+    if (!await root.evaluate(el => el === document.body)) return "dialog_still_open";
+  } finally {
+    await root.dispose();
+  }
+  const save = page.locator("button.o_form_button_save:visible, button.o_list_button_save:visible");
+  if (await save.count() > 1) return "ambiguous_save";
+  if (await save.count()) {
+    // A disappearing button alone is not proof of an accepted Odoo write.
+    const writes = [];
+    const onResponse = response => {
+      if (response.request().method() !== "POST" ||
+          !/\/web\/dataset\/call_kw\/[^/]+\/(web_save|write|create)(?:\?|$)/.test(response.url())) return;
+      writes.push(response.json().then(body => response.ok() && !body.error &&
+        !!body.result && (!Array.isArray(body.result) || body.result.length > 0)).catch(() => false));
+    };
+    page.on("response", onResponse);
+    try {
+      await assertActive(save);
+      await save.click({ timeout: 3500 });
+      await save.waitFor({ state: "hidden", timeout: 4000 });
+      if (!writes.length || !(await Promise.all(writes)).every(Boolean)) return "save_not_confirmed";
+    } catch {
+      return "save_not_confirmed";
+    } finally {
+      page.off("response", onResponse);
+    }
+  }
+  if (await page.locator(".o_field_invalid:visible, .o_notification.bg-danger:visible, .o_data_row.o_selected_row:visible").count()) {
+    return "validation_or_edit_pending";
+  }
+  return null;
+}
+
+export function checkedVerdict(verdict, issues) {
+  if (!issues.length) return verdict;
+  return {
+    ...verdict, goal_achieved: false, confidence: 1,
+    summary: "Required evidence missing: " + issues.join("; "),
+    missing_or_wrong: [...(verdict?.missing_or_wrong || []), ...issues],
+    ...(verdict ? { model_verdict: verdict } : {}),
+  };
+}
+
+// Replay captions say 'Set "Customer" to "Company"' and lose the original
+// creation intent. Only carry it over for the exact value in a source step.
+export function creationIntent(instruction, value, sourceSteps = []) {
+  const name = String(value ?? "").trim().toLowerCase();
+  if (!name) return false;
+  const creates = text => /\bcreate\b/i.test(text) && !/\b(?:not|never|don't)\s+create\b/i.test(text);
+  const namedValue = text => text.match(/\b(?:named|called)\s+["“']?(.+?)["”']?[.!]?\s*$/i)?.[1]?.trim().toLowerCase();
+  if (creates(instruction)) {
+    const expected = namedValue(instruction);
+    if (expected && expected !== name) throw new Error("Requested record name differs from typed value");
+    return true;
+  }
+  return sourceSteps.some(({ instruction: text }) => creates(text) && namedValue(text) === name);
+}
+
+export function requestedChoice(instruction) {
+  return instruction.match(/^select\s+(.+?)\s+(?:in|as|for)\s+(?:the\s+)?[^.]+(?:field|type)\.?$/i)?.[1];
+}

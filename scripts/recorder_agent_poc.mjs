@@ -1,4 +1,6 @@
 /* eslint-disable */
+import { pathToFileURL } from "node:url";
+import { activeDialog, assertActive, finishEdits, checkedVerdict, creationIntent, requestedChoice } from "./lib/recorder_guards.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
@@ -141,8 +143,16 @@ async function openTargetApp(page, exercise) {
   }
 }
 
-async function extractInteractiveDom(page) {
-  return page.evaluate(() => {
+export async function extractInteractiveDom(page) {
+  const root = await page.evaluateHandle(activeDialog);
+  try {
+    return await root.evaluate(collectControls);
+  } finally {
+    await root.dispose();
+  }
+}
+
+function collectControls(scope) {
     const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
     const isVisible = (el) => {
       if (!el) return false;
@@ -195,14 +205,19 @@ async function extractInteractiveDom(page) {
       ".o-mail-ActivityButton",
     ].join(", ");
 
-    const rawNodes = Array.from(document.querySelectorAll(selector));
+    const inDialog = scope !== document.body;
+    const rawNodes = Array.from(scope.querySelectorAll(inDialog
+      ? selector + ", button, a, [role=button], [role=radio], input:not([type=hidden]), textarea, select, label[for]"
+      : selector));
+    // Keep modal footer actions reachable even for long lists.
+    if (inDialog) rawNodes.sort((a, b) => Number(!!b.closest("footer,.modal-footer")) - Number(!!a.closest("footer,.modal-footer")));
     const seen = new Set();
     const items = [];
     let kanbanCardsSeen = 0;
     let firstDataRow = null;
 
     for (const el of rawNodes) {
-      if (seen.has(el) || !isVisible(el)) continue;
+      if (seen.has(el) || !isVisible(el) || el.closest(".o_inactive_modal, [inert]")) continue;
       // Ignore Tutor sidebar elements, search-panel sidebar/toggles, search-icon buttons, and table select-all checkboxes
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
       if (el.closest(".o_search_panel")) continue;
@@ -224,7 +239,7 @@ async function extractInteractiveDom(page) {
         const row = el.closest("tr.o_data_row");
         if (row) {
           if (!firstDataRow) firstDataRow = row;
-          if (row !== firstDataRow) continue;
+          if (row !== firstDataRow && !inDialog && !row.classList.contains("o_selected_row")) continue;
         }
       }
       seen.add(el);
@@ -238,11 +253,11 @@ async function extractInteractiveDom(page) {
 
       let labelText = "";
       if (el.id) {
-        const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+        const lbl = scope.querySelector(`label[for="${CSS.escape(el.id)}"]`);
         if (lbl) labelText = cleanText(lbl.textContent);
       }
       if (!labelText && fieldName) {
-        const lbl = document.querySelector(
+        const lbl = scope.querySelector(
           `label[for^="${CSS.escape(fieldName)}"], .o_wrap_label label[for="${CSS.escape(fieldName)}"]`
         );
         if (lbl) labelText = cleanText(lbl.textContent);
@@ -295,9 +310,9 @@ async function extractInteractiveDom(page) {
     return {
       url: window.location.href,
       title: document.title,
+      dialog: inDialog ? cleanText(scope.querySelector(".modal-title, h4, header")?.textContent) || "Dialog" : null,
       items,
     };
-  });
 }
 
 async function captureViewportJpegBase64(page, quality = 70, { setOfMark = false } = {}) {
@@ -376,9 +391,9 @@ async function decideWithOpenAI({
           "- The attached screenshot has Set-of-Mark numeric badges (0, 1, 2, ...) overlaid on every interactive element matching `idx` in `elements`. ALWAYS read the exact badge number directly on the target button/field/row in the screenshot and return that `idx`.",
         ]
       : []),
-    "- If an Odoo modal or dialog popup is open on screen (e.g., Schedule Activity, Create modal, Warning dialog), interact with elements INSIDE that modal first.",
+    "- If an Odoo modal or dialog popup is open on screen (e.g., Schedule Activity, Create modal, Warning dialog), only its controls are available. Finish the requested selection with Select/Save and continue the original instruction using continue=true if needed. Never confirm unrelated changes.",
     "- Stick STRICTLY to the tested source exercise instruction. NEVER make exploratory or speculative clicks on unrelated tabs (e.g. 'Notes', 'Other Info', 'Contacts'), 'Actions' gear menus, or 'Search...' bars unless the current step instruction explicitly mentions them.",
-    "- If the exact target requested by the current step is genuinely not visible on screen (and is not a missing named demo record), reply with action='skip' and idx=null instead of clicking an unrelated element while the Recorder is active.",
+    "- If the exact target requested by the current step is genuinely not visible on screen, reply with action='skip' and idx=null instead of clicking an unrelated element while the Recorder is active.",
     "- Use official Odoo documentation context when a button, menu, tab, or field label differs from older Odoo versions.",
     "- For 'Click Products in the top menu', pick an element in area='top_menu'.",
     "- For 'Click Products in the submenu', pick an element in area='dropdown'.",
@@ -386,7 +401,7 @@ async function decideWithOpenAI({
     "- For 'Enable <toggle>', use action='check' on the matching checkbox input.",
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
     "- Set \"continue\": true ONLY when the current single instruction clearly requires another UI action right after this one (e.g., clicking a Kanban card then filling a field inside it); otherwise set \"continue\": false.",
-    "- If an instruction asks to open or select a specific named record (e.g., 'Industrial Sensor X100', 'Company', 'Vendor X') that is NOT visible in the current Odoo demo database, do NOT type endlessly into Search; pick ANY visible equivalent demo record (product, customer, vendor, or task) instead.",
+    "- Preserve exact requested names. Never substitute a similar demo record. Use quick create only if creation is requested, otherwise skip a missing record.",
   ].join("\n");
 
   const userPayload = {
@@ -397,6 +412,7 @@ async function decideWithOpenAI({
     hints: step.hints || [],
     ...(docsContext ? { official_odoo_docs: docsContext } : {}),
     ...(retryContext ? { previous_attempt_feedback: retryContext } : {}),
+    active_dialog: domSnapshot.dialog,
     elements: domSnapshot.items,
   };
   const userPrompt = JSON.stringify(userPayload);
@@ -442,6 +458,16 @@ async function decideWithOpenAI({
   const data = await resp.json();
   const content = data.choices?.[0]?.message?.content || "{}";
   const decision = JSON.parse(content);
+  // Odoo renders choices such as Call as buttons rather than a select.
+  const choice = requestedChoice(step.instruction);
+  if (choice && domSnapshot.dialog) {
+    const matches = domSnapshot.items.filter(item =>
+      ["button", "label"].includes(item.tag) && fold(item.text) === fold(choice));
+    if (matches.length === 1) {
+      return { decision: { action: "click", idx: matches[0].idx, continue: false,
+        reason: "Exact dialog choice" }, usage: data.usage || {} };
+    }
+  }
   const usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };
   return { decision, usage };
 }
@@ -512,7 +538,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
     const data = await resp.json();
     const parsed = JSON.parse(data.choices?.[0]?.message?.content || "{}");
     const verdict = {
-      goal_achieved: Boolean(parsed.goal_achieved),
+      goal_achieved: parsed.goal_achieved === true,
       confidence: Number.isFinite(Number(parsed.confidence)) ? Number(parsed.confidence) : 0,
       summary: clean(parsed.summary || ""),
       missing_or_wrong: Array.isArray(parsed.missing_or_wrong)
@@ -762,18 +788,28 @@ async function highlightTargetForVideo(page, loc, decision) {
   }
 }
 
-async function executeDecision(page, decision) {
+export async function executeDecision(page, decision, instruction = "", sourceSteps = []) {
   if (!decision || decision.action === "skip" || decision.idx === null || decision.idx === undefined) {
     throw new Error(`Agent deferred/skipped step: ${decision?.reason || "target not visible"}`);
   }
+  if (!Number.isInteger(decision.idx) || decision.idx < 0) throw new Error("Invalid target index");
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 8000 });
+  await assertActive(loc);
+  const requestedOption = requestedChoice(instruction);
+  if (requestedOption && decision.action === "click") {
+    const actual = await loc.evaluate(el => el.innerText || el.getAttribute("aria-label") || el.labels?.[0]?.innerText);
+    if (actual && fold(actual) !== fold(requestedOption) && await loc.evaluate(el => !!el.closest(".modal, [role=dialog], .o_dialog") && el.matches("button, label, [role=radio]"))) {
+      throw new Error("Dialog option does not match the requested value");
+    }
+  }
   await highlightTargetForVideo(page, loc, decision);
+  await assertActive(loc);
 
   if (decision.action === "click") {
-    await loc.click();
+    await loc.click({ timeout: 4000 });
   } else if (decision.action === "fill") {
-    await loc.click();
+    await loc.click({ timeout: 4000 });
     const tagName = await loc.evaluate((el) => (el.tagName || "").toUpperCase()).catch(() => "");
     let fillTarget = loc;
     if (!["INPUT", "TEXTAREA", "SELECT"].includes(tagName)) {
@@ -818,10 +854,12 @@ async function executeDecision(page, decision) {
       }
     }
     const typedValue = String(decision.value ?? "");
-    await fillTarget.fill(typedValue);
+    await assertActive(fillTarget);
     const isAutocomplete = await fillTarget
       .evaluate((el) => Boolean(el.classList?.contains("o-autocomplete--input") || el.closest?.(".o-autocomplete")))
       .catch(() => false);
+    const wantsNew = isAutocomplete && creationIntent(instruction, typedValue, sourceSteps);
+    await fillTarget.fill(typedValue, { timeout: 4000 });
     if (isAutocomplete) {
       // Odoo 19 AutoComplete debounces input search by 250ms; wait past debounce before reading suggestions
       await page.waitForTimeout(450);
@@ -837,32 +875,32 @@ async function executeDecision(page, decision) {
       const createOptionSelector =
         ".o-autocomplete--dropdown-menu li.o_m2o_dropdown_option_create a:not(.o_loading), .o-autocomplete--dropdown-menu .o_m2o_dropdown_option_create a:not(.o_loading)";
       const needle = clean(typedValue).toLowerCase();
-      const needleRe = needle ? new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
-
-      // Always prefer existing record suggestions (matched first, then first existing record)
-      // and fall back to "Create ..." only when no existing record matches.
-      const matchedRecord = needleRe ? page.locator(existingRecordSelector).filter({ hasText: needleRe }).first() : null;
-      const firstRecord = page.locator(existingRecordSelector).first();
-      const createOption = page.locator(createOptionSelector).first();
-
-      let clickedOption = false;
-      if (matchedRecord && (await matchedRecord.waitFor({ state: "visible", timeout: 1200 }).then(() => true).catch(() => false))) {
-        clickedOption = await matchedRecord.click().then(() => true).catch(() => false);
-      } else if (await firstRecord.waitFor({ state: "visible", timeout: 800 }).then(() => true).catch(() => false)) {
-        clickedOption = await firstRecord.click().then(() => true).catch(() => false);
-      } else if (await createOption.waitFor({ state: "visible", timeout: 800 }).then(() => true).catch(() => false)) {
-        clickedOption = await createOption.click().then(() => true).catch(() => false);
+      const escaped = needle.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
+      // A substring or the first suggestion can silently select a different partner.
+      const exact = new RegExp("^\\s*(?:\\[[^\\]]+\\]\\s*)?" + escaped + "\\s*$", "i");
+      const menu = fillTarget.locator("xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' o-autocomplete ')][1]");
+      const owner = await menu.count() ? menu : fillTarget.locator("..");
+      await owner.locator(existingRecordSelector + ", " + createOptionSelector)
+        .filter({ visible: true }).first().waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
+      const records = owner.locator(existingRecordSelector).filter({ hasText: exact, visible: true });
+      const create = owner.locator(createOptionSelector).filter({
+        visible: true, hasText: new RegExp('["“‘]' + escaped + '["”’]\\s*$', "i"),
+      });
+      const option = wantsNew ? create : records;
+      if (!needle || await option.count() !== 1) {
+        await fillTarget.press("Escape").catch(() => {});
+        throw new Error("No unambiguous exact match or requested quick-create option");
       }
-      if (!clickedOption) {
-        await fillTarget.press("Tab").catch(() => {});
-      }
+      await assertActive(option);
+      await option.click({ timeout: 3500 });
+      await option.waitFor({ state: "hidden", timeout: 2500 });
     } else {
       await fillTarget.press("Tab").catch(() => {});
     }
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
     if (!isChecked) {
-      await loc.click();
+      await loc.click({ timeout: 4000 });
     }
   } else if (decision.action === "select") {
     await loc.selectOption({ label: String(decision.value ?? "") }).catch(async () => {
@@ -1022,7 +1060,7 @@ async function main() {
       let skipReason = "";
 
       try {
-        await executeDecision(page, decision);
+        await executeDecision(page, decision, step.instruction);
       } catch (firstErr) {
         console.warn(
           `[recorder-agent] Step ${step.index} attempt 1 failed (${firstErr?.message || firstErr}); consulting Odoo ${ODOO_VERSION} docs RAG and retrying...`
@@ -1059,7 +1097,7 @@ async function main() {
           totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
           decision = decisionResult.decision;
           targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
-          await executeDecision(page, decision);
+          await executeDecision(page, decision, step.instruction);
         } catch (secondErr) {
           stepSkipped = true;
           skipReason = String(secondErr?.message || secondErr).slice(0, 240);
@@ -1169,7 +1207,7 @@ async function main() {
             totalPromptTokens += subRes.usage.prompt_tokens || 0;
             totalCompletionTokens += subRes.usage.completion_tokens || 0;
             compoundDecision = subRes.decision;
-            await executeDecision(page, compoundDecision);
+            await executeDecision(page, compoundDecision, step.instruction);
             const subTarget = subDom.items.find((it) => it.idx === compoundDecision.idx) || null;
             console.log(
               `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} OK: ${compoundDecision.action} idx=${compoundDecision.idx} (${subTarget?.field || subTarget?.xmlid || subTarget?.text || ""})`
@@ -1215,13 +1253,7 @@ async function main() {
       });
     }
 
-      // Save the form if the Save button is visible so Odoo persists the created record
-      const saveBtn = page.locator("button.o_form_button_save").first();
-      if (await saveBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await saveBtn.click();
-        await page.waitForTimeout(1200);
-      }
-
+      const recorderIssue = skippedSteps.length ? "source_incomplete" : await finishEdits(page);
       await page.screenshot({ path: path.join(OUT_DIR, "final.png") });
 
       // Extract the REAL captured draft from window.aiRecorder!
@@ -1236,7 +1268,9 @@ async function main() {
           ? capturedState.steps.map((s, i) => `${i + 1}. ${clean(s.instruction)}`)
           : [],
       });
-      recorderVisualVerdict = recJudge.verdict;
+      recorderVisualVerdict = checkedVerdict(recJudge.verdict, [
+        recorderIssue, ...skippedSteps.map(s => "Skipped source step " + s.index + ": " + s.instruction),
+      ].filter(Boolean));
       totalPromptTokens += recJudge.usage.prompt_tokens || 0;
       totalCompletionTokens += recJudge.usage.completion_tokens || 0;
     }
@@ -1281,24 +1315,36 @@ async function main() {
           let lastBadge = "";
           let stuckOnBadge = 0;
           let dryRunReachedEnd = false;
+          const verifiedBadges = new Set();
 
           for (let dTurn = 1; dTurn <= maxDryTurns; dTurn += 1) {
             const dryBubble = page.locator(".ai-owl-dry-run-bubble").first();
             if (!(await dryBubble.isVisible({ timeout: 2500 }).catch(() => false))) {
               console.log("[recorder-agent] Dry-Run bubble closed — Dry-Run finished!");
-              dryRunReachedEnd = dryRunReport.verified_steps > 0 || dryRunReport.skipped_steps.length > 0;
+              dryRunReachedEnd = verifiedBadges.size + dryRunReport.skipped_steps.length === dryRunReport.total_steps;
               break;
             }
             const badge = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText().catch(() => ""));
             const instr = clean(await page.locator(".ai-owl-dry-run-instruction").first().innerText().catch(() => ""));
 
+            const badgeNumber = Number(badge.match(/(\d+)\s*\//)?.[1]);
+            const markAdvanced = async () => {
+              const next = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText({ timeout: 500 }).catch(() => ""));
+              if (badgeNumber > 0 && badgeNumber <= dryRunReport.total_steps && next !== badge &&
+                  (next || !await dryBubble.isVisible())) {
+                verifiedBadges.add(badgeNumber);
+                dryRunReport.verified_steps = verifiedBadges.size;
+                return true;
+              }
+              return false;
+            };
+
             // If Odoo already satisfies this step (e.g. default radio option), click Continue
             const satisfiedBtn = page.locator(".ai-owl-dry-run-satisfied-btn").first();
-            if (await satisfiedBtn.isVisible({ timeout: 500 }).catch(() => false)) {
+            if (stuckOnBadge < 2 && await satisfiedBtn.isVisible({ timeout: 500 }).catch(() => false)) {
               await satisfiedBtn.click();
-              dryRunReport.already_satisfied_steps += 1;
-              dryRunReport.verified_steps += 1;
               await page.waitForTimeout(800);
+              if (await markAdvanced()) dryRunReport.already_satisfied_steps += 1;
               continue;
             }
 
@@ -1396,19 +1442,18 @@ async function main() {
             totalPromptTokens += dryRes.usage.prompt_tokens || 0;
             totalCompletionTokens += dryRes.usage.completion_tokens || 0;
 
-            await executeDecision(page, dryRes.decision).catch((err) => {
+            const performed = await executeDecision(page, dryRes.decision, instr, exercise.steps).then(() => true).catch((err) => {
               console.warn(`[recorder-agent] Dry-Run action error on ${badge}: ${err?.message || err}`);
             });
-            const nextBadge = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText().catch(() => ""));
-            if (nextBadge !== badge) {
-              dryRunReport.verified_steps += 1;
-            }
+            if (performed) await markAdvanced();
           }
           dryRunReport.status = !dryRunReachedEnd
             ? "incomplete"
             : dryRunReport.skipped_steps.length > 0
               ? "completed_with_skips"
               : "passed";
+          const replayIssue = dryRunReachedEnd && !dryRunReport.skipped_steps.length && !skippedSteps.length
+            ? await finishEdits(page) : "replay_incomplete";
           await page.screenshot({ path: path.join(OUT_DIR, "dry-run-final.png") });
           // Visual Goal Judge on final Dry-Run screen (clean DB verification)
           const dryJudge = await verifyGoalWithVision({
@@ -1419,7 +1464,10 @@ async function main() {
               ? capturedState.steps.map((s, i) => `${i + 1}. ${clean(s.instruction)}`)
               : [],
           });
-          dryRunVisualVerdict = dryJudge.verdict;
+          dryRunVisualVerdict = checkedVerdict(dryJudge.verdict, [
+            replayIssue, ...skippedSteps.map(s => "Skipped source step " + s.index + ": " + s.instruction),
+            ...dryRunReport.skipped_steps.map(s => "Skipped replay step " + s.badge),
+          ].filter(Boolean));
           totalPromptTokens += dryJudge.usage.prompt_tokens || 0;
           totalCompletionTokens += dryJudge.usage.completion_tokens || 0;
         } else {
@@ -1456,12 +1504,15 @@ async function main() {
 
     const dryRunFailed =
       dryRunReport.enabled &&
-      dryRunReport.total_steps > 0 &&
       dryRunReport.status !== "passed" &&
       dryRunReport.status !== "completed_with_skips";
+    const missingVerdict = USE_VISION && OPENAI_API_KEY && (
+      mergedVisualVerification.recorder?.goal_achieved !== true ||
+      (RUN_DRY_RUN && mergedVisualVerification.dry_run?.goal_achieved !== true)
+    );
     const overallStatus = dryRunFailed
       ? "failed"
-      : visualGoalFailed
+      : visualGoalFailed || missingVerdict
         ? "goal_not_achieved"
         : skippedSteps.length > 0 || dryRunReport.skipped_steps.length > 0
           ? "completed_with_skips"
@@ -1529,7 +1580,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((err) => {
   console.error("[recorder-agent] FAILED:", err);
   process.exit(1);
 });
