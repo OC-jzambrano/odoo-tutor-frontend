@@ -145,6 +145,8 @@ async function extractInteractiveDom(page) {
       ".o-dropdown--menu button",
       ".o-dropdown--menu .o-dropdown-item",
       ".o_control_panel button",
+      ".o_breadcrumb .breadcrumb-item a",
+      ".o_breadcrumb button",
       ".o_form_statusbar button",
       ".o_notebook_headers .nav-link",
       ".o_form_view input:not([type='hidden'])",
@@ -152,10 +154,13 @@ async function extractInteractiveDom(page) {
       ".o_form_view select",
       ".o_form_view .o_radio_item label",
       ".o_form_view .o_field_widget button",
+      ".o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost)",
+      ".o_kanban_renderer .o_kanban_quick_create input:not([type='hidden'])",
+      ".o_kanban_renderer .o_kanban_quick_create button",
       ".o_list_view input:not([type='hidden'])",
       ".o_list_view textarea",
       ".o_list_view select",
-      ".o_list_view tbody tr.o_data_row:first-child td.o_data_cell",
+      ".o_list_view tbody tr.o_data_row td.o_data_cell",
       ".o_list_view .o_field_x2many_list_row_add a",
       ".o_list_view .o_data_row button",
       ".o_dialog input:not([type='hidden'])",
@@ -167,11 +172,25 @@ async function extractInteractiveDom(page) {
     const rawNodes = Array.from(document.querySelectorAll(selector));
     const seen = new Set();
     const items = [];
+    let kanbanCardsSeen = 0;
+    let firstDataRow = null;
 
     for (const el of rawNodes) {
       if (seen.has(el) || !isVisible(el)) continue;
       // Ignore Tutor sidebar elements so agent only interacts with Odoo UI
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
+      // Cap Kanban cards to first 15 visible cards and list cells to first visible data row.
+      if (el.classList?.contains("o_kanban_record")) {
+        if (kanbanCardsSeen >= 15) continue;
+        kanbanCardsSeen += 1;
+      }
+      if (el.classList?.contains("o_data_cell")) {
+        const row = el.closest("tr.o_data_row");
+        if (row) {
+          if (!firstDataRow) firstDataRow = row;
+          if (row !== firstDataRow) continue;
+        }
+      }
       seen.add(el);
 
       const fieldWrap = el.closest("[name].o_field_widget, [data-odoo-field], td.o_data_cell[name]");
@@ -251,7 +270,7 @@ async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "",
     "Given the current step instruction, hint, optional official Odoo documentation excerpts for this version, and the list of visible interactive DOM elements (indexed by `idx`),",
     "pick the single best element and action to execute this step.",
     "Reply ONLY with valid JSON matching:",
-    '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "reason": "<short reason>"}',
+    '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "continue": <boolean>, "reason": "<short reason>"}',
     "Rules:",
     "- Use official Odoo documentation context when a button, menu, tab, or field label differs from older Odoo versions.",
     "- For 'Click Products in the top menu', pick an element in area='top_menu'.",
@@ -259,6 +278,7 @@ async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "",
     "- For 'Enter <val> in <field>', use action='fill' with value='<val>' on the matching input/textarea.",
     "- For 'Enable <toggle>', use action='check' on the matching checkbox input.",
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
+    "- Set \"continue\": true ONLY when the current single instruction clearly requires another UI action right after this one (e.g., clicking a Kanban card then filling a field inside it); otherwise set \"continue\": false.",
   ].join("\n");
 
   const userPayload = {
@@ -422,7 +442,11 @@ async function executeDecision(page, decision) {
     let fillTarget = loc;
     if (!["INPUT", "TEXTAREA", "SELECT"].includes(tagName)) {
       const innerInput = loc.locator("input:not([type='hidden']), textarea").first();
-      if (await innerInput.isVisible({ timeout: 2000 }).catch(() => false)) {
+      const editorReady = await innerInput
+        .waitFor({ state: "visible", timeout: 2000 })
+        .then(() => true)
+        .catch(() => false);
+      if (editorReady) {
         fillTarget = innerInput;
       }
     }
@@ -588,6 +612,7 @@ async function main() {
         }
       }
 
+      let submenuHandled = false;
       // Scalable navbar dropdown completion: only when clicking a top navbar menu
       // opened a dropdown, and the next step does NOT already target one of the
       // visible submenu items inside that open dropdown.
@@ -640,6 +665,7 @@ async function main() {
               totalPromptTokens += subRes.usage.prompt_tokens || 0;
               totalCompletionTokens += subRes.usage.completion_tokens || 0;
               await executeDecision(page, subRes.decision);
+              submenuHandled = true;
               const subTarget = subDom.items.find((it) => it.idx === subRes.decision.idx) || null;
               console.log(
                 `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
@@ -649,6 +675,45 @@ async function main() {
                 `[recorder-agent] Step ${step.index} submenu sub-turn warning: ${subErr?.message || subErr}`
               );
             }
+          }
+        }
+      }
+
+      // Compound instruction follow-up (up to 2 sub-turns when model sets continue=true)
+      if (!stepSkipped && !submenuHandled && decision?.continue === true && OPENAI_API_KEY) {
+        let compoundDecision = decision;
+        for (let subTurn = 1; subTurn <= 2 && compoundDecision?.continue === true; subTurn += 1) {
+          try {
+            const subDom = await extractInteractiveDom(page);
+            const subRes = await decideWithOpenAI({
+              step,
+              exercise,
+              domSnapshot: subDom,
+              docsContext: exerciseDocsContext,
+              retryContext: `Compound step sub-turn ${subTurn}/2: you already executed "${compoundDecision.action} idx=${compoundDecision.idx}" (${compoundDecision.reason || ""}). Execute the next UI action needed to complete "${step.instruction}", and set "continue": false once done.`,
+            });
+            totalPromptTokens += subRes.usage.prompt_tokens || 0;
+            totalCompletionTokens += subRes.usage.completion_tokens || 0;
+            compoundDecision = subRes.decision;
+            await executeDecision(page, compoundDecision);
+            const subTarget = subDom.items.find((it) => it.idx === compoundDecision.idx) || null;
+            console.log(
+              `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} OK: ${compoundDecision.action} idx=${compoundDecision.idx} (${subTarget?.field || subTarget?.xmlid || subTarget?.text || ""})`
+            );
+          } catch (compErr) {
+            stepSkipped = true;
+            skipReason = `compound_subturn_${subTurn}_failed: ${String(compErr?.message || compErr).slice(0, 200)}`;
+            console.warn(
+              `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} failed (${skipReason})`
+            );
+            skippedSteps.push({
+              index: step.index,
+              instruction: step.instruction,
+              reason: skipReason,
+              rag_tried: usedRetryRag || ragStats.enabled,
+              screenshot: `step-${String(step.index).padStart(2, "0")}.png`,
+            });
+            break;
           }
         }
       }
