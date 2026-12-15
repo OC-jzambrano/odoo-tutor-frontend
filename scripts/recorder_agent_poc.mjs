@@ -655,23 +655,26 @@ async function executeDecision(page, decision) {
         .waitFor({ state: "hidden", timeout: 2500 })
         .catch(() => {});
 
-      const selectableSelector =
-        ".o-autocomplete--dropdown-menu li.ui-menu-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a:not(.o_loading), .o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a:not(.o_loading)";
+      const existingRecordSelector =
+        ".o-autocomplete--dropdown-menu li.ui-menu-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing):not(.o_m2o_dropdown_option_create):not(.o_m2o_dropdown_option_create_edit) a:not(.o_loading), .o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing):not(.o_m2o_dropdown_option_create):not(.o_m2o_dropdown_option_create_edit) a:not(.o_loading)";
+      const createOptionSelector =
+        ".o-autocomplete--dropdown-menu li.o_m2o_dropdown_option_create a:not(.o_loading), .o-autocomplete--dropdown-menu .o_m2o_dropdown_option_create a:not(.o_loading)";
       const needle = clean(typedValue).toLowerCase();
-      // Prefer a fresh option whose text contains the newly typed value (e.g. exact record or Create "Product Z")
-      const matchedOption = needle
-        ? page
-            .locator(selectableSelector)
-            .filter({ hasText: new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") })
-            .first()
-        : null;
-      const fallbackOption = page.locator(selectableSelector).first();
+      const needleRe = needle ? new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+
+      // Always prefer existing record suggestions (matched first, then first existing record)
+      // and fall back to "Create ..." only when no existing record matches.
+      const matchedRecord = needleRe ? page.locator(existingRecordSelector).filter({ hasText: needleRe }).first() : null;
+      const firstRecord = page.locator(existingRecordSelector).first();
+      const createOption = page.locator(createOptionSelector).first();
 
       let clickedOption = false;
-      if (matchedOption && (await matchedOption.waitFor({ state: "visible", timeout: 1500 }).then(() => true).catch(() => false))) {
-        clickedOption = await matchedOption.click().then(() => true).catch(() => false);
-      } else if (await fallbackOption.waitFor({ state: "visible", timeout: 1000 }).then(() => true).catch(() => false)) {
-        clickedOption = await fallbackOption.click().then(() => true).catch(() => false);
+      if (matchedRecord && (await matchedRecord.waitFor({ state: "visible", timeout: 1200 }).then(() => true).catch(() => false))) {
+        clickedOption = await matchedRecord.click().then(() => true).catch(() => false);
+      } else if (await firstRecord.waitFor({ state: "visible", timeout: 800 }).then(() => true).catch(() => false)) {
+        clickedOption = await firstRecord.click().then(() => true).catch(() => false);
+      } else if (await createOption.waitFor({ state: "visible", timeout: 800 }).then(() => true).catch(() => false)) {
+        clickedOption = await createOption.click().then(() => true).catch(() => false);
       }
       if (!clickedOption) {
         await fillTarget.press("Tab").catch(() => {});
