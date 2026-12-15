@@ -183,6 +183,11 @@ async function extractInteractiveDom(page) {
       ".o_dialog textarea",
       ".o_dialog select",
       ".o_dialog button",
+      ".o-mail-Chatter button",
+      ".o-mail-Chatter a",
+      ".o-mail-Activity button",
+      ".o-mail-ActivityListPopover button",
+      ".o-mail-ActivityButton",
     ].join(", ");
 
     const rawNodes = Array.from(document.querySelectorAll(selector));
