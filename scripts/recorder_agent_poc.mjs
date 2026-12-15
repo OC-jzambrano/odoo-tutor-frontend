@@ -193,14 +193,15 @@ async function extractInteractiveDom(page) {
 
     for (const el of rawNodes) {
       if (seen.has(el) || !isVisible(el)) continue;
-      // Ignore Tutor sidebar elements and search-panel toggles so agent only interacts with meaningful Odoo UI
+      // Ignore Tutor sidebar elements, search-panel/search-icon buttons, and table select-all checkboxes
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
       if (el.closest(".o_searchview_dropdown_toggler")) continue;
-      if (
-        /toggle search panel/i.test(
-          `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`
-        )
-      ) {
+      if (el.closest("thead .o_list_record_selector")) continue;
+      const ariaTitle = `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""}`.trim();
+      if (/toggle search panel/i.test(`${ariaTitle} ${el.textContent || ""}`)) {
+        continue;
+      }
+      if ((el.tagName || "").toUpperCase() === "BUTTON" && /^search\.{0,3}$/i.test(ariaTitle)) {
         continue;
       }
       // Cap Kanban cards to first 15 visible cards and list cells to first visible data row.
@@ -593,13 +594,24 @@ async function executeDecision(page, decision) {
     const tagName = await loc.evaluate((el) => (el.tagName || "").toUpperCase()).catch(() => "");
     let fillTarget = loc;
     if (!["INPUT", "TEXTAREA", "SELECT"].includes(tagName)) {
-      const innerInput = loc.locator("input:not([type='hidden']), textarea").first();
+      const innerInput = loc
+        .locator("input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea")
+        .first();
       const editorReady = await innerInput
         .waitFor({ state: "visible", timeout: 2000 })
         .then(() => true)
         .catch(() => false);
       if (editorReady) {
         fillTarget = innerInput;
+      } else {
+        const dialogInput = page
+          .locator(
+            ".o_dialog input:not([type='hidden']):not([type='checkbox']):not([type='radio']), .o_dialog textarea"
+          )
+          .first();
+        if (await dialogInput.isVisible({ timeout: 1000 }).catch(() => false)) {
+          fillTarget = dialogInput;
+        }
       }
     }
     await fillTarget.fill(String(decision.value ?? ""));
