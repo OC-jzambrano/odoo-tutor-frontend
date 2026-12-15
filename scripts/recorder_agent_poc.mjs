@@ -183,6 +183,11 @@ async function extractInteractiveDom(page) {
       ".o_dialog textarea",
       ".o_dialog select",
       ".o_dialog button",
+      ".o-mail-Chatter button",
+      ".o-mail-Chatter a",
+      ".o-mail-Activity button",
+      ".o-mail-ActivityListPopover button",
+      ".o-mail-ActivityButton",
     ].join(", ");
 
     const rawNodes = Array.from(document.querySelectorAll(selector));
@@ -193,14 +198,16 @@ async function extractInteractiveDom(page) {
 
     for (const el of rawNodes) {
       if (seen.has(el) || !isVisible(el)) continue;
-      // Ignore Tutor sidebar elements and search-panel toggles so agent only interacts with meaningful Odoo UI
+      // Ignore Tutor sidebar elements, search-panel sidebar/toggles, search-icon buttons, and table select-all checkboxes
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
+      if (el.closest(".o_search_panel")) continue;
       if (el.closest(".o_searchview_dropdown_toggler")) continue;
-      if (
-        /toggle search panel/i.test(
-          `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`
-        )
-      ) {
+      if (el.closest("thead .o_list_record_selector")) continue;
+      const ariaTitle = `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""}`.trim();
+      if (/toggle search panel/i.test(`${ariaTitle} ${el.textContent || ""}`)) {
+        continue;
+      }
+      if ((el.tagName || "").toUpperCase() === "BUTTON" && /^search\.{0,3}$/i.test(ariaTitle)) {
         continue;
       }
       // Cap Kanban cards to first 15 visible cards and list cells to first visible data row.
@@ -593,17 +600,88 @@ async function executeDecision(page, decision) {
     const tagName = await loc.evaluate((el) => (el.tagName || "").toUpperCase()).catch(() => "");
     let fillTarget = loc;
     if (!["INPUT", "TEXTAREA", "SELECT"].includes(tagName)) {
-      const innerInput = loc.locator("input:not([type='hidden']), textarea").first();
+      const innerInput = loc
+        .locator("input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea")
+        .first();
       const editorReady = await innerInput
         .waitFor({ state: "visible", timeout: 2000 })
         .then(() => true)
         .catch(() => false);
       if (editorReady) {
         fillTarget = innerInput;
+      } else {
+        // Resolve <label for="id"> or sibling input within the same field wrapper before dialog fallback
+        const resolvedId = await loc
+          .evaluate((el) => {
+            const forId = el.getAttribute?.("for");
+            if (forId) return forId;
+            const wrapper = el.closest?.(".o_field_widget, .o_wrap_field, .o_cell");
+            const fieldInput = wrapper?.querySelector?.(
+              "input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea"
+            );
+            return fieldInput?.id || null;
+          })
+          .catch(() => null);
+        if (resolvedId) {
+          const byId = page.locator(`[id="${resolvedId.replace(/"/g, '\\"')}"]`).first();
+          if (await byId.isVisible({ timeout: 1000 }).catch(() => false)) {
+            fillTarget = byId;
+          }
+        } else {
+          const inDialog = await loc.evaluate((el) => Boolean(el.closest?.(".o_dialog"))).catch(() => false);
+          if (inDialog) {
+            const dialogInputs = page.locator(
+              ".o_dialog input:not([type='hidden']):not([type='checkbox']):not([type='radio']), .o_dialog textarea"
+            );
+            if ((await dialogInputs.count().catch(() => 0)) === 1) {
+              fillTarget = dialogInputs.first();
+            }
+          }
+        }
       }
     }
-    await fillTarget.fill(String(decision.value ?? ""));
-    await fillTarget.press("Tab").catch(() => {});
+    const typedValue = String(decision.value ?? "");
+    await fillTarget.fill(typedValue);
+    const isAutocomplete = await fillTarget
+      .evaluate((el) => Boolean(el.classList?.contains("o-autocomplete--input") || el.closest?.(".o-autocomplete")))
+      .catch(() => false);
+    if (isAutocomplete) {
+      // Odoo 19 AutoComplete debounces input search by 250ms; wait past debounce before reading suggestions
+      await page.waitForTimeout(450);
+      // Wait for any in-flight loading placeholder to finish
+      await page
+        .locator(".o-autocomplete--dropdown-menu a.o_loading, .o-autocomplete--dropdown-menu .o_loading")
+        .first()
+        .waitFor({ state: "hidden", timeout: 2500 })
+        .catch(() => {});
+
+      const existingRecordSelector =
+        ".o-autocomplete--dropdown-menu li.ui-menu-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing):not(.o_m2o_dropdown_option_create):not(.o_m2o_dropdown_option_create_edit) a:not(.o_loading), .o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing):not(.o_m2o_dropdown_option_create):not(.o_m2o_dropdown_option_create_edit) a:not(.o_loading)";
+      const createOptionSelector =
+        ".o-autocomplete--dropdown-menu li.o_m2o_dropdown_option_create a:not(.o_loading), .o-autocomplete--dropdown-menu .o_m2o_dropdown_option_create a:not(.o_loading)";
+      const needle = clean(typedValue).toLowerCase();
+      const needleRe = needle ? new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null;
+
+      // Always prefer existing record suggestions (matched first, then first existing record)
+      // and fall back to "Create ..." only when no existing record matches.
+      const matchedRecord = needleRe ? page.locator(existingRecordSelector).filter({ hasText: needleRe }).first() : null;
+      const firstRecord = page.locator(existingRecordSelector).first();
+      const createOption = page.locator(createOptionSelector).first();
+
+      let clickedOption = false;
+      if (matchedRecord && (await matchedRecord.waitFor({ state: "visible", timeout: 1200 }).then(() => true).catch(() => false))) {
+        clickedOption = await matchedRecord.click().then(() => true).catch(() => false);
+      } else if (await firstRecord.waitFor({ state: "visible", timeout: 800 }).then(() => true).catch(() => false)) {
+        clickedOption = await firstRecord.click().then(() => true).catch(() => false);
+      } else if (await createOption.waitFor({ state: "visible", timeout: 800 }).then(() => true).catch(() => false)) {
+        clickedOption = await createOption.click().then(() => true).catch(() => false);
+      }
+      if (!clickedOption) {
+        await fillTarget.press("Tab").catch(() => {});
+      }
+    } else {
+      await fillTarget.press("Tab").catch(() => {});
+    }
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
     if (!isChecked) {
