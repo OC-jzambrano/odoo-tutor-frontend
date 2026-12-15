@@ -152,6 +152,16 @@ async function extractInteractiveDom(page) {
       ".o_form_view select",
       ".o_form_view .o_radio_item label",
       ".o_form_view .o_field_widget button",
+      ".o_list_view input:not([type='hidden'])",
+      ".o_list_view textarea",
+      ".o_list_view select",
+      ".o_list_view tbody tr.o_data_row:first-child td.o_data_cell",
+      ".o_list_view .o_field_x2many_list_row_add a",
+      ".o_list_view .o_data_row button",
+      ".o_dialog input:not([type='hidden'])",
+      ".o_dialog textarea",
+      ".o_dialog select",
+      ".o_dialog button",
     ].join(", ");
 
     const rawNodes = Array.from(document.querySelectorAll(selector));
@@ -164,7 +174,7 @@ async function extractInteractiveDom(page) {
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
       seen.add(el);
 
-      const fieldWrap = el.closest("[name].o_field_widget, [data-odoo-field]");
+      const fieldWrap = el.closest("[name].o_field_widget, [data-odoo-field], td.o_data_cell[name]");
       const fieldName =
         fieldWrap?.getAttribute("data-odoo-field") ||
         fieldWrap?.getAttribute("name") ||
@@ -181,6 +191,12 @@ async function extractInteractiveDom(page) {
           `label[for^="${CSS.escape(fieldName)}"], .o_wrap_label label[for="${CSS.escape(fieldName)}"]`
         );
         if (lbl) labelText = cleanText(lbl.textContent);
+      }
+      if (!labelText && fieldName && el.closest(".o_list_view")) {
+        const th = el
+          .closest(".o_list_view")
+          ?.querySelector(`thead th[data-name="${CSS.escape(fieldName)}"]`);
+        if (th) labelText = cleanText(th.textContent);
       }
       if (!labelText && el.closest(".o_wrap_field, .o_cell")) {
         const cell = el.closest(".o_cell");
@@ -402,8 +418,16 @@ async function executeDecision(page, decision) {
     await loc.click();
   } else if (decision.action === "fill") {
     await loc.click();
-    await loc.fill(String(decision.value ?? ""));
-    await loc.press("Tab").catch(() => {});
+    const tagName = await loc.evaluate((el) => (el.tagName || "").toUpperCase()).catch(() => "");
+    let fillTarget = loc;
+    if (!["INPUT", "TEXTAREA", "SELECT"].includes(tagName)) {
+      const innerInput = loc.locator("input:not([type='hidden']), textarea").first();
+      if (await innerInput.isVisible({ timeout: 2000 }).catch(() => false)) {
+        fillTarget = innerInput;
+      }
+    }
+    await fillTarget.fill(String(decision.value ?? ""));
+    await fillTarget.press("Tab").catch(() => {});
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
     if (!isChecked) {
