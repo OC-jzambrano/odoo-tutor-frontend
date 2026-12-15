@@ -612,6 +612,7 @@ async function main() {
         }
       }
 
+      let submenuHandled = false;
       // Scalable navbar dropdown completion: only when clicking a top navbar menu
       // opened a dropdown, and the next step does NOT already target one of the
       // visible submenu items inside that open dropdown.
@@ -664,6 +665,7 @@ async function main() {
               totalPromptTokens += subRes.usage.prompt_tokens || 0;
               totalCompletionTokens += subRes.usage.completion_tokens || 0;
               await executeDecision(page, subRes.decision);
+              submenuHandled = true;
               const subTarget = subDom.items.find((it) => it.idx === subRes.decision.idx) || null;
               console.log(
                 `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
@@ -678,7 +680,7 @@ async function main() {
       }
 
       // Compound instruction follow-up (up to 2 sub-turns when model sets continue=true)
-      if (!stepSkipped && decision?.continue === true && OPENAI_API_KEY) {
+      if (!stepSkipped && !submenuHandled && decision?.continue === true && OPENAI_API_KEY) {
         let compoundDecision = decision;
         for (let subTurn = 1; subTurn <= 2 && compoundDecision?.continue === true; subTurn += 1) {
           try {
@@ -699,9 +701,18 @@ async function main() {
               `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} OK: ${compoundDecision.action} idx=${compoundDecision.idx} (${subTarget?.field || subTarget?.xmlid || subTarget?.text || ""})`
             );
           } catch (compErr) {
+            stepSkipped = true;
+            skipReason = `compound_subturn_${subTurn}_failed: ${String(compErr?.message || compErr).slice(0, 200)}`;
             console.warn(
-              `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} warning: ${compErr?.message || compErr}`
+              `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} failed (${skipReason})`
             );
+            skippedSteps.push({
+              index: step.index,
+              instruction: step.instruction,
+              reason: skipReason,
+              rag_tried: usedRetryRag || ragStats.enabled,
+              screenshot: `step-${String(step.index).padStart(2, "0")}.png`,
+            });
             break;
           }
         }
