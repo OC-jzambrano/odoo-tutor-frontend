@@ -580,6 +580,11 @@ async function main() {
           steps: Array.isArray(capturedState.steps) ? capturedState.steps : [],
         }
       );
+      // Reload so ai_sidebar mounts and runs _restoreRecorderSession() from sessionStorage,
+      // hydrating state.recorderSteps and enabling the "Test exercise" (Dry-Run) button.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean(window.aiRecorder?.getSessionState), { timeout: 20000 });
+      await page.waitForTimeout(1500);
       console.log(
         `[recorder-agent] Loaded ${(capturedState.steps || []).length} recorded steps into clean Odoo ${ODOO_VERSION} DB for Dry-Run`
       );
