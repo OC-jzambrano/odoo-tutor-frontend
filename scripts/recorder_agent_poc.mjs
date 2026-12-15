@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { pathToFileURL } from "node:url";
-import { activeDialog, assertActive, finishEdits, checkedVerdict, creationIntent, requestedChoice } from "./lib/recorder_guards.mjs";
+import { activeDialog, assertActive, finishEdits, checkedVerdict, creationIntent, requestedChoice, satisfiedAdvance } from "./lib/recorder_guards.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
@@ -1328,15 +1328,18 @@ async function main() {
             const instr = clean(await page.locator(".ai-owl-dry-run-instruction").first().innerText().catch(() => ""));
 
             const badgeNumber = Number(badge.match(/(\d+)\s*\//)?.[1]);
-            const markAdvanced = async () => {
+            const markAdvanced = async (satisfied = false) => {
               const next = clean(await page.locator(".ai-owl-dry-run-badge").first().innerText({ timeout: 500 }).catch(() => ""));
-              if (badgeNumber > 0 && badgeNumber <= dryRunReport.total_steps && next !== badge &&
-                  (next || !await dryBubble.isVisible())) {
-                verifiedBadges.add(badgeNumber);
-                dryRunReport.verified_steps = verifiedBadges.size;
-                return true;
-              }
-              return false;
+              const nextNumber = !next && !await dryBubble.isVisible()
+                ? dryRunReport.total_steps + 1 : Number(next.match(/(\d+)\s*\//)?.[1]);
+              if (!(badgeNumber > 0 && badgeNumber <= dryRunReport.total_steps)) return 0;
+              const delta = satisfied
+                ? satisfiedAdvance(badgeNumber, nextNumber, capturedState.steps)
+                : Number(nextNumber === badgeNumber + 1);
+              const before = verifiedBadges.size;
+              for (let i = 0; i < delta; i++) verifiedBadges.add(badgeNumber + i);
+              dryRunReport.verified_steps = verifiedBadges.size;
+              return verifiedBadges.size - before;
             };
 
             // If Odoo already satisfies this step (e.g. default radio option), click Continue
@@ -1344,7 +1347,7 @@ async function main() {
             if (stuckOnBadge < 2 && await satisfiedBtn.isVisible({ timeout: 500 }).catch(() => false)) {
               await satisfiedBtn.click();
               await page.waitForTimeout(800);
-              if (await markAdvanced()) dryRunReport.already_satisfied_steps += 1;
+              dryRunReport.already_satisfied_steps += await markAdvanced(true);
               continue;
             }
 

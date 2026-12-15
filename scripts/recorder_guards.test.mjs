@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { executeDecision, extractInteractiveDom } from "./recorder_agent_poc.mjs";
-import { checkedVerdict, finishEdits, creationIntent } from "./lib/recorder_guards.mjs";
+import { checkedVerdict, finishEdits, creationIntent, satisfiedAdvance } from "./lib/recorder_guards.mjs";
 
 let browser, page;
 before(async () => {
@@ -74,4 +74,12 @@ test("replay restores source creation intent only for an exact name", () => {
   assert.equal(creationIntent("Set Product", "Product", steps), false);
   assert.equal(creationIntent("Set Product", "Product Z", []), false);
   assert.throws(() => creationIntent(steps[0].instruction, "Product A"), /differs/);
+});
+
+test("a satisfied toggle only covers a two-step jump over Settings Save", () => {
+  const steps = [{}, { target: { model: "res.config.settings", target_key: "execute" } }];
+  assert.equal(satisfiedAdvance(1, 3, steps), 2);
+  assert.equal(satisfiedAdvance(1, 2, steps), 1);
+  assert.equal(satisfiedAdvance(1, 4, steps), 0);
+  assert.equal(satisfiedAdvance(1, 3, [{}, { instruction: "Save" }]), 0);
 });

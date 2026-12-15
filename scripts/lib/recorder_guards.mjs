@@ -90,3 +90,13 @@ export function creationIntent(instruction, value, sourceSteps = []) {
 export function requestedChoice(instruction) {
   return instruction.match(/^select\s+(.+?)\s+(?:in|as|for)\s+(?:the\s+)?[^.]+(?:field|type)\.?$/i)?.[1];
 }
+
+// Mirror recording_draft.isSettingsSaveStep without relying on translated UI text.
+export function satisfiedAdvance(current, next, steps) {
+  if (next === current + 1) return 1;
+  const following = steps[current]; // badges are one-based
+  const key = String(following?.target?.target_key ?? "").trim().toLowerCase();
+  const settingsSave = following?.target?.model === "res.config.settings" &&
+    (key === "execute" || key.includes("save") || /\bsave\b/i.test(following.instruction));
+  return next === current + 2 && settingsSave ? 2 : 0;
+}
