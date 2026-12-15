@@ -371,7 +371,11 @@ async function decideWithOpenAI({
     "Reply ONLY with valid JSON matching:",
     '{"action": "click" | "fill" | "check" | "select" | "skip", "idx": <integer or null>, "value": <string or null>, "continue": <boolean>, "reason": "<short reason>"}',
     "Rules:",
-    "- The attached screenshot has Set-of-Mark numeric badges (0, 1, 2, ...) overlaid on every interactive element matching `idx` in `elements`. ALWAYS read the exact badge number directly on the target button/field/row in the screenshot and return that `idx`.",
+    ...(screenshotBase64
+      ? [
+          "- The attached screenshot has Set-of-Mark numeric badges (0, 1, 2, ...) overlaid on every interactive element matching `idx` in `elements`. ALWAYS read the exact badge number directly on the target button/field/row in the screenshot and return that `idx`.",
+        ]
+      : []),
     "- If an Odoo modal or dialog popup is open on screen (e.g., Schedule Activity, Create modal, Warning dialog), interact with elements INSIDE that modal first.",
     "- Stick STRICTLY to the tested source exercise instruction. NEVER make exploratory or speculative clicks on unrelated tabs (e.g. 'Notes', 'Other Info', 'Contacts'), 'Actions' gear menus, or 'Search...' bars unless the current step instruction explicitly mentions them.",
     "- If the exact target requested by the current step is genuinely not visible on screen (and is not a missing named demo record), reply with action='skip' and idx=null instead of clicking an unrelated element while the Recorder is active.",
