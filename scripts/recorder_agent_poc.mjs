@@ -467,9 +467,31 @@ async function highlightTargetForVideo(page, loc, decision) {
     };
     const actionTag = actionLabelMap[decision.action] || String(decision.action || "ACTION").toUpperCase();
     const valueSnippet = decision.value ? `: "${clean(decision.value).slice(0, 32)}"` : "";
-    const badgeText = `${actionTag}${valueSnippet}`;
 
-    await loc.evaluate((el, label) => {
+    await loc.evaluate((el, { tag, snippet }) => {
+      const sensitiveFieldRe =
+        /(?:^|[._-])(password|passwd|pwd|secret|token|api[_-]?key|credential|private[_-]?key|access[_-]?key|auth[_-]?key|otp|pin)(?:$|[._-])/i;
+      const sensitiveAutocomplete = new Set(["current-password", "new-password", "one-time-code"]);
+      const isSensitiveNode = (node) => {
+        if (!node) return false;
+        const inputType = (node.getAttribute?.("type") || node.type || "").toLowerCase();
+        if (inputType === "password") return true;
+        const ac = (node.getAttribute?.("autocomplete") || "").toLowerCase().trim();
+        if (sensitiveAutocomplete.has(ac)) return true;
+        const names = [
+          node.getAttribute?.("name"),
+          node.dataset?.name,
+          node.id,
+          node.closest?.(".o_field_widget[name]")?.getAttribute?.("name"),
+          node.closest?.(".o_field_widget[data-name]")?.dataset?.name,
+          node.closest?.("[data-odoo-field]")?.getAttribute?.("data-odoo-field"),
+        ];
+        return names.some((n) => n && sensitiveFieldRe.test(String(n)));
+      };
+      const nestedControls = el.querySelectorAll ? Array.from(el.querySelectorAll("input, textarea, select")) : [];
+      const isSensitive = isSensitiveNode(el) || nestedControls.some((c) => isSensitiveNode(c));
+      const label = isSensitive ? tag : `${tag}${snippet}`;
+
       try {
         el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
       } catch {}
@@ -547,7 +569,7 @@ async function highlightTargetForVideo(page, loc, decision) {
         dot.remove();
         badge.remove();
       }, 950);
-    }, badgeText);
+    }, { tag: actionTag, snippet: valueSnippet });
     await page.waitForTimeout(350);
   } catch {
     // Non-fatal visual helper
