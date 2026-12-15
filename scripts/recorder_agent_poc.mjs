@@ -640,24 +640,40 @@ async function executeDecision(page, decision) {
         }
       }
     }
-    await fillTarget.fill(String(decision.value ?? ""));
+    const typedValue = String(decision.value ?? "");
+    await fillTarget.fill(typedValue);
     const isAutocomplete = await fillTarget
       .evaluate((el) => Boolean(el.classList?.contains("o-autocomplete--input") || el.closest?.(".o-autocomplete")))
       .catch(() => false);
     if (isAutocomplete) {
-      // Wait for Odoo Many2one autocomplete dropdown and select the matching or "Create ..." option
-      const dropdownOption = page
-        .locator(
-          ".o-autocomplete--dropdown-menu li.ui-menu-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a, .o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a"
-        )
-        .first();
-      const hasOption = await dropdownOption
-        .waitFor({ state: "visible", timeout: 2000 })
-        .then(() => true)
-        .catch(() => false);
-      if (hasOption) {
-        await dropdownOption.click().catch(() => {});
-      } else {
+      // Odoo 19 AutoComplete debounces input search by 250ms; wait past debounce before reading suggestions
+      await page.waitForTimeout(450);
+      // Wait for any in-flight loading placeholder to finish
+      await page
+        .locator(".o-autocomplete--dropdown-menu a.o_loading, .o-autocomplete--dropdown-menu .o_loading")
+        .first()
+        .waitFor({ state: "hidden", timeout: 2500 })
+        .catch(() => {});
+
+      const selectableSelector =
+        ".o-autocomplete--dropdown-menu li.ui-menu-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a:not(.o_loading), .o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item:not(.o_m2o_dropdown_option_search_more):not(.o_m2o_start_typing) a:not(.o_loading)";
+      const needle = clean(typedValue).toLowerCase();
+      // Prefer a fresh option whose text contains the newly typed value (e.g. exact record or Create "Product Z")
+      const matchedOption = needle
+        ? page
+            .locator(selectableSelector)
+            .filter({ hasText: new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") })
+            .first()
+        : null;
+      const fallbackOption = page.locator(selectableSelector).first();
+
+      let clickedOption = false;
+      if (matchedOption && (await matchedOption.waitFor({ state: "visible", timeout: 1500 }).then(() => true).catch(() => false))) {
+        clickedOption = await matchedOption.click().then(() => true).catch(() => false);
+      } else if (await fallbackOption.waitFor({ state: "visible", timeout: 1000 }).then(() => true).catch(() => false)) {
+        clickedOption = await fallbackOption.click().then(() => true).catch(() => false);
+      }
+      if (!clickedOption) {
         await fillTarget.press("Tab").catch(() => {});
       }
     } else {
