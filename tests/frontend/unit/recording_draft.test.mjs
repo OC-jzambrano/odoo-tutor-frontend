@@ -821,6 +821,25 @@ describe("recording_draft helpers", () => {
             )
         ).toBe('Set "Product Type" to "Goods"');
 
+        // Long (>64 chars) or multiline values fall back to "Update <Label>" instead of truncating
+        const longInput = {
+            tagName: "TEXTAREA",
+            value: "Annual maintenance agreement covering preventive checks, emergency support, and spare parts.",
+            getAttribute: () => null,
+            closest: () => null,
+        };
+        expect(
+            buildStepInstruction(
+                {
+                    type: "field_changed",
+                    label: "Description",
+                    field: "description",
+                    meta: { model: "sale.order" },
+                },
+                { el: longInput }
+            )
+        ).toBe("Update Description");
+
         // Sensitive input NEVER leaks its typed value into the instruction
         const pwdInput = {
             tagName: "INPUT",

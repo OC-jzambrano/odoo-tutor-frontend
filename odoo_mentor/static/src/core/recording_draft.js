@@ -568,11 +568,14 @@ function resolveSafeFieldValuePreview(el, normalized = null) {
         raw = String(normalized.meta.value_preview);
     }
 
-    const cleaned = trimText(raw, 48);
-    if (!cleaned) return "";
-    // Avoid noisy single-character/whitespace-only artifacts or raw booleans
-    if (cleaned === "true" || cleaned === "false") return "";
-    return cleaned;
+    const rawText = String(raw || "").trim();
+    if (!rawText || /[\r\n]/.test(rawText)) return "";
+    const normalizedText = rawText.replace(/\s+/g, " ");
+    // Do not embed truncated values as exact instructions; fall back to "Update <Label>"
+    if (normalizedText.length > 64) return "";
+    // Avoid noisy raw booleans
+    if (normalizedText === "true" || normalizedText === "false") return "";
+    return normalizedText;
 }
 
 export function buildStepInstruction(normalized, { el = null } = {}) {
