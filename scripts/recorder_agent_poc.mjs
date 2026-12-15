@@ -294,8 +294,10 @@ async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "",
     "Given the current step instruction, hint, optional official Odoo documentation excerpts for this version, and the list of visible interactive DOM elements (indexed by `idx`),",
     "pick the single best element and action to execute this step.",
     "Reply ONLY with valid JSON matching:",
-    '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "continue": <boolean>, "reason": "<short reason>"}',
+    '{"action": "click" | "fill" | "check" | "select" | "skip", "idx": <integer or null>, "value": <string or null>, "continue": <boolean>, "reason": "<short reason>"}',
     "Rules:",
+    "- Stick STRICTLY to the tested source exercise instruction. NEVER make exploratory or speculative clicks on unrelated tabs (e.g. 'Notes', 'Other Info', 'Contacts'), 'Actions' gear menus, or 'Search...' bars unless the current step instruction explicitly mentions them.",
+    "- If the exact target requested by the current step is genuinely not visible on screen (and is not a missing named demo record), reply with action='skip' and idx=null instead of clicking an unrelated element while the Recorder is active.",
     "- Use official Odoo documentation context when a button, menu, tab, or field label differs from older Odoo versions.",
     "- For 'Click Products in the top menu', pick an element in area='top_menu'.",
     "- For 'Click Products in the submenu', pick an element in area='dropdown'.",
@@ -577,6 +579,9 @@ async function highlightTargetForVideo(page, loc, decision) {
 }
 
 async function executeDecision(page, decision) {
+  if (!decision || decision.action === "skip" || decision.idx === null || decision.idx === undefined) {
+    throw new Error(`Agent deferred/skipped step: ${decision?.reason || "target not visible"}`);
+  }
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 8000 });
   await highlightTargetForVideo(page, loc, decision);
@@ -860,8 +865,15 @@ async function main() {
                 `[recorder-agent] Step ${step.index} submenu sub-turn OK: ${subRes.decision.action} idx=${subRes.decision.idx} (${subTarget?.xmlid || subTarget?.text || ""})`
               );
             } catch (subErr) {
+              stepSkipped = true;
+              skipReason = `submenu sub-turn failed: ${String(subErr?.message || subErr).slice(0, 200)}`;
+              skippedSteps.push({
+                index: step.index,
+                instruction: step.instruction,
+                reason: skipReason,
+              });
               console.warn(
-                `[recorder-agent] Step ${step.index} submenu sub-turn warning: ${subErr?.message || subErr}`
+                `[recorder-agent] Step ${step.index} SKIPPED (${skipReason})`
               );
             }
           }
