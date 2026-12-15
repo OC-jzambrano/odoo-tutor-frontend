@@ -18,7 +18,23 @@ const EXERCISE_FILE =
   process.env.EXERCISE_FILE ||
   "scripts/poc_exercises/ex-inventory-create-storable-product.json";
 const OUT_DIR = process.env.OUT_DIR || "test-results/recorder-agent";
-const RUN_DRY_RUN = String(process.env.RUN_DRY_RUN || "true").toLowerCase() !== "false";
+const VALID_PHASES = new Set(["all", "record_only", "dry_run_only"]);
+const PHASE = (process.env.PHASE || "all").trim().toLowerCase();
+if (!VALID_PHASES.has(PHASE)) {
+  throw new Error(`Invalid PHASE="${PHASE}". Expected one of: all, record_only, dry_run_only`);
+}
+const VIDEO_FILENAME =
+  PHASE === "record_only"
+    ? "record-recording.webm"
+    : PHASE === "dry_run_only"
+      ? "dry-run-recording.webm"
+      : "run-recording.webm";
+const RUN_DRY_RUN =
+  PHASE === "record_only"
+    ? false
+    : PHASE === "dry_run_only"
+      ? true
+      : String(process.env.RUN_DRY_RUN || "true").toLowerCase() !== "false";
 
 // Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
 const INPUT_COST_PER_M = 0.4;
@@ -177,8 +193,16 @@ async function extractInteractiveDom(page) {
 
     for (const el of rawNodes) {
       if (seen.has(el) || !isVisible(el)) continue;
-      // Ignore Tutor sidebar elements so agent only interacts with Odoo UI
+      // Ignore Tutor sidebar elements and search-panel toggles so agent only interacts with meaningful Odoo UI
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
+      if (el.closest(".o_searchview_dropdown_toggler")) continue;
+      if (
+        /toggle search panel/i.test(
+          `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`
+        )
+      ) {
+        continue;
+      }
       // Cap Kanban cards to first 15 visible cards and list cells to first visible data row.
       if (el.classList?.contains("o_kanban_record")) {
         if (kanbanCardsSeen >= 15) continue;
@@ -279,6 +303,7 @@ async function decideWithOpenAI({ step, exercise, domSnapshot, docsContext = "",
     "- For 'Enable <toggle>', use action='check' on the matching checkbox input.",
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
     "- Set \"continue\": true ONLY when the current single instruction clearly requires another UI action right after this one (e.g., clicking a Kanban card then filling a field inside it); otherwise set \"continue\": false.",
+    "- If an instruction asks to open or select a specific named record (e.g., 'Industrial Sensor X100', 'Company', 'Vendor X') that is NOT visible in the current Odoo demo database, do NOT type endlessly into Search; pick ANY visible equivalent demo record (product, customer, vendor, or task) instead.",
   ].join("\n");
 
   const userPayload = {
@@ -521,28 +546,70 @@ async function main() {
     await loginToOdoo(page);
     await openTargetApp(page, exercise);
 
-    // Wait for odoo_mentor's aiRecorder service to mount on window
-    await page.waitForFunction(() => Boolean(window.aiRecorder?.startRecording), { timeout: 20000 });
-    await page.evaluate(
-      ({ exerciseId, title, moduleName, rootXmlid }) => {
-        window.aiRecorder.startRecording({
-          exerciseId,
-          title,
-          module: moduleName,
-          moduleRootXmlid: rootXmlid,
-        });
-      },
-      {
-        exerciseId: exercise.exercise_id,
-        title: exercise.goal,
-        moduleName: exercise.required_module || "",
-        rootXmlid: exercise.app_menu_xmlid || null,
-      }
-    );
-    console.log("[recorder-agent] Recorder started via window.aiRecorder.startRecording()");
+    let capturedState = null;
+    let skippedSteps = [];
+    let priorReport = null;
 
-    const skippedSteps = [];
-    for (let stepIdx = 0; stepIdx < exercise.steps.length; stepIdx += 1) {
+    if (PHASE === "dry_run_only") {
+      const draftPath = path.join(OUT_DIR, "captured-draft.json");
+      const reportPath = path.join(OUT_DIR, "report.json");
+      if (!fs.existsSync(draftPath)) {
+        throw new Error(`PHASE=dry_run_only requires existing ${draftPath}`);
+      }
+      capturedState = JSON.parse(fs.readFileSync(draftPath, "utf8"));
+      if (fs.existsSync(reportPath)) {
+        priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+        skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
+      }
+      await page.waitForFunction(() => Boolean(window.aiRecorder?.loadDraftSession), { timeout: 20000 });
+      await page.evaluate(
+        ({ sessionId, title, moduleName, rootXmlid, steps }) => {
+          window.aiRecorder.loadDraftSession({
+            sessionId,
+            title,
+            module: moduleName,
+            moduleRootXmlid: rootXmlid,
+            steps,
+          });
+        },
+        {
+          sessionId: capturedState.sessionId || null,
+          title: capturedState.title || exercise.goal,
+          moduleName: capturedState.module || exercise.required_module || "",
+          rootXmlid: capturedState.moduleRootXmlid || exercise.app_menu_xmlid || null,
+          steps: Array.isArray(capturedState.steps) ? capturedState.steps : [],
+        }
+      );
+      // Reload so ai_sidebar mounts and runs _restoreRecorderSession() from sessionStorage,
+      // hydrating state.recorderSteps and enabling the "Test exercise" (Dry-Run) button.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean(window.aiRecorder?.getSessionState), { timeout: 20000 });
+      await page.waitForTimeout(1500);
+      console.log(
+        `[recorder-agent] Loaded ${(capturedState.steps || []).length} recorded steps into clean Odoo ${ODOO_VERSION} DB for Dry-Run`
+      );
+    } else {
+      // Wait for odoo_mentor's aiRecorder service to mount on window
+      await page.waitForFunction(() => Boolean(window.aiRecorder?.startRecording), { timeout: 20000 });
+      await page.evaluate(
+        ({ exerciseId, title, moduleName, rootXmlid }) => {
+          window.aiRecorder.startRecording({
+            exerciseId,
+            title,
+            module: moduleName,
+            moduleRootXmlid: rootXmlid,
+          });
+        },
+        {
+          exerciseId: exercise.exercise_id,
+          title: exercise.goal,
+          moduleName: exercise.required_module || "",
+          rootXmlid: exercise.app_menu_xmlid || null,
+        }
+      );
+      console.log("[recorder-agent] Recorder started via window.aiRecorder.startRecording()");
+
+      for (let stepIdx = 0; stepIdx < exercise.steps.length; stepIdx += 1) {
       const step = exercise.steps[stepIdx];
       const nextStep = exercise.steps[stepIdx + 1] || null;
       const stepStart = Date.now();
@@ -741,22 +808,23 @@ async function main() {
       });
     }
 
-    // Save the form if the Save button is visible so Odoo persists the created record
-    const saveBtn = page.locator("button.o_form_button_save").first();
-    if (await saveBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await saveBtn.click();
-      await page.waitForTimeout(1200);
+      // Save the form if the Save button is visible so Odoo persists the created record
+      const saveBtn = page.locator("button.o_form_button_save").first();
+      if (await saveBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await saveBtn.click();
+        await page.waitForTimeout(1200);
+      }
+
+      await page.screenshot({ path: path.join(OUT_DIR, "final.png") });
+
+      // Extract the REAL captured draft from window.aiRecorder!
+      capturedState = await page.evaluate(() => window.aiRecorder.getSessionState());
     }
-
-    await page.screenshot({ path: path.join(OUT_DIR, "final.png") });
-
-    // Extract the REAL captured draft from window.aiRecorder!
-    const capturedState = await page.evaluate(() => window.aiRecorder.getSessionState());
 
     // Post-Recorder Dry-Run verification: replay the captured draft through odoo_mentor's real Dry-Run mode
     const dryRunReport = {
       enabled: RUN_DRY_RUN,
-      status: "skipped",
+      status: PHASE === "record_only" ? "deferred" : "skipped",
       total_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
       verified_steps: 0,
       already_satisfied_steps: 0,
@@ -885,11 +953,15 @@ async function main() {
       }
     }
 
-    const totalElapsedSec = Number(((Date.now() - startedAt) / 1000).toFixed(2));
+    const mergedPromptTokens = (priorReport?.tokens?.prompt || 0) + totalPromptTokens;
+    const mergedCompletionTokens = (priorReport?.tokens?.completion || 0) + totalCompletionTokens;
+    const totalElapsedSec = Number(
+      ((priorReport?.elapsed_seconds || 0) + (Date.now() - startedAt) / 1000).toFixed(2)
+    );
     const estimatedUsd = Number(
       (
-        (totalPromptTokens / 1_000_000) * INPUT_COST_PER_M +
-        (totalCompletionTokens / 1_000_000) * OUTPUT_COST_PER_M
+        (mergedPromptTokens / 1_000_000) * INPUT_COST_PER_M +
+        (mergedCompletionTokens / 1_000_000) * OUTPUT_COST_PER_M
       ).toFixed(5)
     );
 
@@ -916,19 +988,29 @@ async function main() {
       skipped_steps: skippedSteps,
       dry_run: dryRunReport,
       tokens: {
-        prompt: totalPromptTokens,
-        completion: totalCompletionTokens,
+        prompt: mergedPromptTokens,
+        completion: mergedCompletionTokens,
       },
       estimated_usd: estimatedUsd,
-      rag: ragStats,
-      video: "run-recording.webm",
-      executed_steps: stepResults,
+      rag: priorReport?.rag
+        ? {
+            ...priorReport.rag,
+            retry_queries: (priorReport.rag.retry_queries || 0) + (ragStats.retry_queries || 0),
+          }
+        : ragStats,
+      video: VIDEO_FILENAME,
+      executed_steps:
+        PHASE === "dry_run_only" && Array.isArray(priorReport?.executed_steps)
+          ? priorReport.executed_steps
+          : stepResults,
     };
 
-    fs.writeFileSync(
-      path.join(OUT_DIR, "captured-draft.json"),
-      JSON.stringify(capturedState, null, 2)
-    );
+    if (PHASE !== "dry_run_only") {
+      fs.writeFileSync(
+        path.join(OUT_DIR, "captured-draft.json"),
+        JSON.stringify(capturedState, null, 2)
+      );
+    }
     fs.writeFileSync(path.join(OUT_DIR, "report.json"), JSON.stringify(report, null, 2));
 
     console.log(
@@ -943,8 +1025,9 @@ async function main() {
       try {
         const rawVideoPath = await pageVideo.path();
         if (rawVideoPath && fs.existsSync(rawVideoPath)) {
-          fs.renameSync(rawVideoPath, path.join(OUT_DIR, "run-recording.webm"));
-          console.log(`[recorder-agent] Saved video recording: ${path.join(OUT_DIR, "run-recording.webm")}`);
+          const finalVideoPath = path.join(OUT_DIR, VIDEO_FILENAME);
+          fs.renameSync(rawVideoPath, finalVideoPath);
+          console.log(`[recorder-agent] Saved video recording: ${finalVideoPath}`);
         }
       } catch (videoErr) {
         console.warn(`[recorder-agent] Could not finalize video path: ${videoErr?.message || videoErr}`);
