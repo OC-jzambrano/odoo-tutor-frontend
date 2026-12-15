@@ -455,9 +455,131 @@ function decideHeuristic({ step, domSnapshot }) {
   throw new Error(`Heuristic could not match step: "${instr}" (available=${items.length})`);
 }
 
+async function highlightTargetForVideo(page, loc, decision) {
+  try {
+    const actionLabelMap = {
+      click: "CLICK",
+      fill: "TYPE",
+      fill_autocomplete: "SELECT",
+      check: "CHECK",
+      select: "CHOOSE",
+      press: "KEY",
+    };
+    const actionTag = actionLabelMap[decision.action] || String(decision.action || "ACTION").toUpperCase();
+    const valueSnippet = decision.value ? `: "${clean(decision.value).slice(0, 32)}"` : "";
+
+    await loc.evaluate((el, { tag, snippet }) => {
+      const sensitiveFieldRe =
+        /(?:^|[._-])(password|passwd|pwd|secret|token|api[_-]?key|credential|private[_-]?key|access[_-]?key|auth[_-]?key|otp|pin)(?:$|[._-])/i;
+      const sensitiveAutocomplete = new Set(["current-password", "new-password", "one-time-code"]);
+      const isSensitiveNode = (node) => {
+        if (!node) return false;
+        const inputType = (node.getAttribute?.("type") || node.type || "").toLowerCase();
+        if (inputType === "password") return true;
+        const ac = (node.getAttribute?.("autocomplete") || "").toLowerCase().trim();
+        if (sensitiveAutocomplete.has(ac)) return true;
+        const names = [
+          node.getAttribute?.("name"),
+          node.dataset?.name,
+          node.id,
+          node.closest?.(".o_field_widget[name]")?.getAttribute?.("name"),
+          node.closest?.(".o_field_widget[data-name]")?.dataset?.name,
+          node.closest?.("[data-odoo-field]")?.getAttribute?.("data-odoo-field"),
+        ];
+        return names.some((n) => n && sensitiveFieldRe.test(String(n)));
+      };
+      const nestedControls = el.querySelectorAll ? Array.from(el.querySelectorAll("input, textarea, select")) : [];
+      const isSensitive = isSensitiveNode(el) || nestedControls.some((c) => isSensitiveNode(c));
+      const label = isSensitive ? tag : `${tag}${snippet}`;
+
+      try {
+        el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      } catch {}
+      const rect = el.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) return;
+
+      // Remove any previous highlight overlay
+      document.querySelectorAll("[data-ai-demo-cursor='1']").forEach((n) => n.remove());
+
+      const box = document.createElement("div");
+      box.setAttribute("data-ai-demo-cursor", "1");
+      box.setAttribute("data-ai-tutor-ignore-event", "true");
+      Object.assign(box.style, {
+        position: "fixed",
+        left: `${Math.max(0, rect.left - 4)}px`,
+        top: `${Math.max(0, rect.top - 4)}px`,
+        width: `${Math.max(16, rect.width + 8)}px`,
+        height: `${Math.max(16, rect.height + 8)}px`,
+        border: "4px solid #ff2d20",
+        borderRadius: "6px",
+        boxShadow: "0 0 0 4px rgba(255, 45, 32, 0.28)",
+        background: "rgba(255, 45, 32, 0.08)",
+        pointerEvents: "none",
+        zIndex: "2147483645",
+      });
+
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dot = document.createElement("div");
+      dot.setAttribute("data-ai-demo-cursor", "1");
+      dot.setAttribute("data-ai-tutor-ignore-event", "true");
+      Object.assign(dot.style, {
+        position: "fixed",
+        left: `${cx - 14}px`,
+        top: `${cy - 14}px`,
+        width: "28px",
+        height: "28px",
+        borderRadius: "50%",
+        border: "4px solid #ff2d20",
+        background: "rgba(255, 45, 32, 0.35)",
+        boxShadow: "0 0 12px rgba(255, 45, 32, 0.85)",
+        pointerEvents: "none",
+        zIndex: "2147483646",
+      });
+
+      const badge = document.createElement("div");
+      badge.setAttribute("data-ai-demo-cursor", "1");
+      badge.setAttribute("data-ai-tutor-ignore-event", "true");
+      badge.textContent = label;
+      const badgeTop = rect.top > 38 ? rect.top - 32 : rect.bottom + 8;
+      Object.assign(badge.style, {
+        position: "fixed",
+        left: `${Math.min(window.innerWidth - 260, Math.max(8, rect.left))}px`,
+        top: `${Math.min(window.innerHeight - 32, Math.max(8, badgeTop))}px`,
+        padding: "3px 9px",
+        borderRadius: "999px",
+        background: "#ff2d20",
+        color: "#ffffff",
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontSize: "12px",
+        fontWeight: "700",
+        letterSpacing: "0.02em",
+        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.35)",
+        whiteSpace: "nowrap",
+        pointerEvents: "none",
+        zIndex: "2147483647",
+      });
+
+      document.body.appendChild(box);
+      document.body.appendChild(dot);
+      document.body.appendChild(badge);
+
+      window.setTimeout(() => {
+        box.remove();
+        dot.remove();
+        badge.remove();
+      }, 950);
+    }, { tag: actionTag, snippet: valueSnippet });
+    await page.waitForTimeout(350);
+  } catch {
+    // Non-fatal visual helper
+  }
+}
+
 async function executeDecision(page, decision) {
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 8000 });
+  await highlightTargetForVideo(page, loc, decision);
 
   if (decision.action === "click") {
     await loc.click();
