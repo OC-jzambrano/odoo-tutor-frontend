@@ -604,13 +604,33 @@ async function executeDecision(page, decision) {
       if (editorReady) {
         fillTarget = innerInput;
       } else {
-        const dialogInput = page
-          .locator(
-            ".o_dialog input:not([type='hidden']):not([type='checkbox']):not([type='radio']), .o_dialog textarea"
-          )
-          .first();
-        if (await dialogInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-          fillTarget = dialogInput;
+        // Resolve <label for="id"> or sibling input within the same field wrapper before dialog fallback
+        const resolvedId = await loc
+          .evaluate((el) => {
+            const forId = el.getAttribute?.("for");
+            if (forId) return forId;
+            const wrapper = el.closest?.(".o_field_widget, .o_wrap_field, .o_cell");
+            const fieldInput = wrapper?.querySelector?.(
+              "input:not([type='hidden']):not([type='checkbox']):not([type='radio']), textarea"
+            );
+            return fieldInput?.id || null;
+          })
+          .catch(() => null);
+        if (resolvedId) {
+          const byId = page.locator(`[id="${resolvedId.replace(/"/g, '\\"')}"]`).first();
+          if (await byId.isVisible({ timeout: 1000 }).catch(() => false)) {
+            fillTarget = byId;
+          }
+        } else {
+          const inDialog = await loc.evaluate((el) => Boolean(el.closest?.(".o_dialog"))).catch(() => false);
+          if (inDialog) {
+            const dialogInputs = page.locator(
+              ".o_dialog input:not([type='hidden']):not([type='checkbox']):not([type='radio']), .o_dialog textarea"
+            );
+            if ((await dialogInputs.count().catch(() => 0)) === 1) {
+              fillTarget = dialogInputs.first();
+            }
+          }
         }
       }
     }
