@@ -779,6 +779,106 @@ describe("recording_draft helpers", () => {
         expect(
             buildPickedStepInstruction({ target_key: "button.o_form_button_save", text: "" })
         ).toBe("Click Save");
+
+        // Specific field_changed instruction includes non-sensitive value preview
+        const qtyInput = {
+            tagName: "INPUT",
+            type: "text",
+            value: "10",
+            getAttribute: (attr) => (attr === "type" ? "text" : null),
+            closest: () => null,
+        };
+        expect(
+            buildStepInstruction(
+                {
+                    type: "field_changed",
+                    label: "Min",
+                    field: "product_min_qty",
+                    meta: { model: "stock.warehouse.orderpoint" },
+                },
+                { el: qtyInput }
+            )
+        ).toBe('Set "Min" to "10"');
+
+        // Select field includes selected option text
+        const selectEl = {
+            tagName: "SELECT",
+            value: "consu",
+            selectedIndex: 0,
+            selectedOptions: [{ textContent: "Goods" }],
+            getAttribute: () => null,
+            closest: () => null,
+        };
+        expect(
+            buildStepInstruction(
+                {
+                    type: "field_changed",
+                    label: "Product Type",
+                    field: "type",
+                    meta: { model: "product.template" },
+                },
+                { el: selectEl }
+            )
+        ).toBe('Set "Product Type" to "Goods"');
+
+        // Long (>64 chars) or multiline values fall back to "Update <Label>" instead of truncating
+        const longInput = {
+            tagName: "TEXTAREA",
+            value: "Annual maintenance agreement covering preventive checks, emergency support, and spare parts.",
+            getAttribute: () => null,
+            closest: () => null,
+        };
+        expect(
+            buildStepInstruction(
+                {
+                    type: "field_changed",
+                    label: "Description",
+                    field: "description",
+                    meta: { model: "sale.order" },
+                },
+                { el: longInput }
+            )
+        ).toBe("Update Description");
+
+        // Sensitive input NEVER leaks its typed value into the instruction
+        const pwdInput = {
+            tagName: "INPUT",
+            type: "password",
+            value: "SuperSecret123!",
+            getAttribute: (attr) => (attr === "type" ? "password" : null),
+            closest: () => null,
+        };
+        expect(
+            buildStepInstruction(
+                {
+                    type: "field_changed",
+                    label: "Password",
+                    field: "password",
+                    meta: { model: "res.users" },
+                },
+                { el: pwdInput }
+            )
+        ).toBe("Update Password");
+
+        // Smart button (e.g. "No Meeting") gets explicit smart button context
+        const statBtn = {
+            tagName: "BUTTON",
+            innerText: "No Meeting",
+            textContent: "No Meeting",
+            getAttribute: () => null,
+            closest: (sel) => (sel.includes(".oe_stat_button") ? {} : null),
+        };
+        expect(
+            buildStepInstruction(
+                {
+                    type: "button_clicked",
+                    label: "No Meeting",
+                    field: null,
+                    meta: { model: "crm.lead", target_name: "action_schedule_meeting" },
+                },
+                { el: statBtn }
+            )
+        ).toBe('Click "No Meeting" smart button');
     });
 
     it("builds a single batched polish payload without raw input values and merges polished instructions safely (Stage 2)", () => {

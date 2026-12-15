@@ -546,6 +546,38 @@ export function resolveStepHumanLabel(normalized, { el = null } = {}) {
     return "";
 }
 
+function resolveSafeFieldValuePreview(el, normalized = null) {
+    if (isSensitiveInputElement(el, normalized)) return "";
+
+    let raw = "";
+    if (el) {
+        const tag = (el.tagName || "").toUpperCase();
+        const inputType = (el.getAttribute?.("type") || el.type || "").toLowerCase();
+        if (tag === "SELECT") {
+            const selected = el.selectedOptions?.[0] || el.options?.[el.selectedIndex];
+            raw = selected?.textContent || selected?.label || el.value || "";
+        } else if (
+            (tag === "INPUT" || tag === "TEXTAREA") &&
+            !["checkbox", "radio", "password", "hidden", "file"].includes(inputType)
+        ) {
+            raw = el.value ?? "";
+        }
+    }
+
+    if (!raw && normalized?.meta?.value_preview !== undefined && normalized?.meta?.value_preview !== null) {
+        raw = String(normalized.meta.value_preview);
+    }
+
+    const rawText = String(raw || "").trim();
+    if (!rawText || /[\r\n]/.test(rawText)) return "";
+    const normalizedText = rawText.replace(/\s+/g, " ");
+    // Do not embed truncated values as exact instructions; fall back to "Update <Label>"
+    if (normalizedText.length > 64) return "";
+    // Avoid noisy raw booleans
+    if (normalizedText === "true" || normalizedText === "false") return "";
+    return normalizedText;
+}
+
 export function buildStepInstruction(normalized, { el = null } = {}) {
     const label = resolveStepHumanLabel(normalized, { el });
     const type = normalized?.type || "click";
@@ -563,6 +595,10 @@ export function buildStepInstruction(normalized, { el = null } = {}) {
         return label ? `${verb} ${label}` : `${verb} option`;
     }
     if (type === "field_changed") {
+        const valuePreview = resolveSafeFieldValuePreview(el, normalized);
+        if (label && valuePreview) {
+            return `Set "${label}" to "${valuePreview}"`;
+        }
         return label ? `Update ${label}` : "Update field";
     }
     if (type === "menu_clicked") {
@@ -577,6 +613,9 @@ export function buildStepInstruction(normalized, { el = null } = {}) {
     }
     if (type === "link_clicked" && normalized?.meta?.m2o_action === "select") {
         return label ? `Select ${label}` : "Select option";
+    }
+    if (label && el?.closest?.(".oe_stat_button")) {
+        return `Click "${label}" smart button`;
     }
     return label ? `Click ${label}` : "Click element";
 }
