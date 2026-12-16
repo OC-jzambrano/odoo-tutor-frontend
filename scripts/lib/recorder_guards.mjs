@@ -29,7 +29,7 @@ export async function assertActive(locator) {
 export async function dismissBlockingAlertDialog(page, instruction = "") {
   const instr = String(instruction || "");
   // If the current step explicitly mentions a warning/dialog/alert/dismiss action, let the step handle it.
-  if (/\b(warning|alert|dialog|popup|modal|ok|close|discard|confirm|error|message)\b/i.test(instr)) {
+  if (/\b(warning|alert|dialog|popup|modal|ok|close|dismiss|got it|understand|accept|discard|confirm|error|message)\b/i.test(instr)) {
     return null;
   }
   const root = await page.evaluateHandle(activeDialog);
