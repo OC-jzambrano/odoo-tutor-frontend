@@ -954,6 +954,14 @@ async function main() {
   let recorderVisualVerdict = null;
   let dryRunVisualVerdict = null;
 
+  if (PHASE === "dry_run_only") {
+    const reportPath = path.join(OUT_DIR, "report.json");
+    if (fs.existsSync(reportPath)) {
+      priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+      skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
+    }
+  }
+
   try {
     console.log(`[recorder-agent] Mode=${mode} Exercise=${exercise.exercise_id} Odoo=${ODOO_BASE_URL} Version=${ODOO_VERSION}`);
     let exerciseDocsContext = "";
@@ -977,15 +985,10 @@ async function main() {
 
     if (PHASE === "dry_run_only") {
       const draftPath = path.join(OUT_DIR, "captured-draft.json");
-      const reportPath = path.join(OUT_DIR, "report.json");
       if (!fs.existsSync(draftPath)) {
         throw new Error(`PHASE=dry_run_only requires existing ${draftPath}`);
       }
       capturedState = JSON.parse(fs.readFileSync(draftPath, "utf8"));
-      if (fs.existsSync(reportPath)) {
-        priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-        skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
-      }
       await page.waitForFunction(() => Boolean(window.aiRecorder?.loadDraftSession), { timeout: 20000 });
       await page.evaluate(
         ({ sessionId, title, moduleName, rootXmlid, steps }) => {
@@ -1612,6 +1615,11 @@ async function main() {
           ...(Array.isArray(priorReport?.dismissed_dialogs) ? priorReport.dismissed_dialogs : []),
           ...dismissedDialogs,
         ],
+        visual_verification: {
+          enabled: USE_VISION,
+          recorder: recorderVisualVerdict || priorReport?.visual_verification?.recorder || null,
+          dry_run: dryRunVisualVerdict || priorReport?.visual_verification?.dry_run || null,
+        },
         tokens: {
           prompt: mergedPromptTokens,
           completion: mergedCompletionTokens,
