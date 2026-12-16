@@ -26,6 +26,57 @@ export async function assertActive(locator) {
   }
 }
 
+export async function dismissBlockingAlertDialog(page, instruction = "") {
+  const instr = String(instruction || "");
+  // If the current step explicitly mentions a warning/dialog/alert/dismiss action, let the step handle it.
+  if (/\b(warning|alert|dialog|popup|modal|ok|close|discard|confirm|error|message)\b/i.test(instr)) {
+    return null;
+  }
+  const root = await page.evaluateHandle(activeDialog);
+  try {
+    const info = await root.evaluate((el) => {
+      if (el === document.body) return null;
+      const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+      const isVisible = (node) => {
+        if (!node) return false;
+        const rect = node.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        const style = getComputedStyle(node);
+        return style.visibility !== "hidden" && style.display !== "none" && style.opacity !== "0";
+      };
+      const isErrorDialog = el.classList.contains("o_error_dialog") || Boolean(el.querySelector(".o_error_dialog"));
+      const formInputs = [...el.querySelectorAll("input:not([type='hidden']), textarea, select")].filter(isVisible);
+      // Never auto-dismiss interactive form dialogs (e.g., Create Vendor, Schedule Activity) unless it's an error dialog.
+      if (!isErrorDialog && formInputs.length > 0) return null;
+
+      const buttons = [...el.querySelectorAll("button, [role=button]")].filter(isVisible);
+      const dismissRe = /^(ok|close|got it|dismiss|understand|accept)$/i;
+      const dismissBtn =
+        buttons.find((b) => dismissRe.test(cleanText(b.textContent || b.getAttribute("aria-label")))) ||
+        buttons.find((b) => b.classList.contains("btn-close"));
+      if (!dismissBtn) return null;
+
+      // Only auto-dismiss if the dialog is an error dialog or purely informational (no non-dismiss action buttons).
+      const otherActionBtns = buttons.filter(
+        (b) => b !== dismissBtn && !b.classList.contains("btn-close") && !dismissRe.test(cleanText(b.textContent))
+      );
+      if (!isErrorDialog && otherActionBtns.length > 0) return null;
+
+      const title = cleanText(el.querySelector(".modal-title, h4, header")?.textContent) || "Dialog";
+      const body = cleanText(el.querySelector(".modal-body")?.textContent).slice(0, 300);
+      const buttonLabel = cleanText(dismissBtn.textContent || dismissBtn.getAttribute("aria-label") || "Close");
+      dismissBtn.click();
+      return { title, body, button: buttonLabel, is_error_dialog: isErrorDialog };
+    });
+    if (info) {
+      await page.waitForTimeout(500);
+    }
+    return info;
+  } finally {
+    await root.dispose();
+  }
+}
+
 export async function finishEdits(page) {
   const root = await page.evaluateHandle(activeDialog);
   try {

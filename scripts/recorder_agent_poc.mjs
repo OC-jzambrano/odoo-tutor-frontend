@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { pathToFileURL } from "node:url";
-import { activeDialog, assertActive, finishEdits, checkedVerdict, creationIntent, requestedChoice, satisfiedAdvance } from "./lib/recorder_guards.mjs";
+import { activeDialog, assertActive, dismissBlockingAlertDialog, finishEdits, checkedVerdict, creationIntent, requestedChoice, satisfiedAdvance } from "./lib/recorder_guards.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
@@ -311,6 +311,7 @@ function collectControls(scope) {
       url: window.location.href,
       title: document.title,
       dialog: inDialog ? cleanText(scope.querySelector(".modal-title, h4, header")?.textContent) || "Dialog" : null,
+      dialog_body: inDialog ? cleanText(scope.querySelector(".modal-body")?.textContent).slice(0, 300) || null : null,
       items,
     };
 }
@@ -413,6 +414,7 @@ async function decideWithOpenAI({
     ...(docsContext ? { official_odoo_docs: docsContext } : {}),
     ...(retryContext ? { previous_attempt_feedback: retryContext } : {}),
     active_dialog: domSnapshot.dialog,
+    ...(domSnapshot.dialog_body ? { active_dialog_body: domSnapshot.dialog_body } : {}),
     elements: domSnapshot.items,
   };
   const userPrompt = JSON.stringify(userPayload);
@@ -945,6 +947,21 @@ async function main() {
     retry_queries: 0,
   };
 
+  let capturedState = null;
+  let skippedSteps = [];
+  let dismissedDialogs = [];
+  let priorReport = null;
+  let recorderVisualVerdict = null;
+  let dryRunVisualVerdict = null;
+
+  if (PHASE === "dry_run_only") {
+    const reportPath = path.join(OUT_DIR, "report.json");
+    if (fs.existsSync(reportPath)) {
+      priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+      skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
+    }
+  }
+
   try {
     console.log(`[recorder-agent] Mode=${mode} Exercise=${exercise.exercise_id} Odoo=${ODOO_BASE_URL} Version=${ODOO_VERSION}`);
     let exerciseDocsContext = "";
@@ -966,23 +983,12 @@ async function main() {
     await loginToOdoo(page);
     await openTargetApp(page, exercise);
 
-    let capturedState = null;
-    let skippedSteps = [];
-    let priorReport = null;
-    let recorderVisualVerdict = null;
-    let dryRunVisualVerdict = null;
-
     if (PHASE === "dry_run_only") {
       const draftPath = path.join(OUT_DIR, "captured-draft.json");
-      const reportPath = path.join(OUT_DIR, "report.json");
       if (!fs.existsSync(draftPath)) {
         throw new Error(`PHASE=dry_run_only requires existing ${draftPath}`);
       }
       capturedState = JSON.parse(fs.readFileSync(draftPath, "utf8"));
-      if (fs.existsSync(reportPath)) {
-        priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-        skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
-      }
       await page.waitForFunction(() => Boolean(window.aiRecorder?.loadDraftSession), { timeout: 20000 });
       await page.evaluate(
         ({ sessionId, title, moduleName, rootXmlid, steps }) => {
@@ -1035,6 +1041,13 @@ async function main() {
       const step = exercise.steps[stepIdx];
       const nextStep = exercise.steps[stepIdx + 1] || null;
       const stepStart = Date.now();
+      const dismissed = await dismissBlockingAlertDialog(page, step.instruction);
+      if (dismissed) {
+        dismissedDialogs.push({ phase: "recorder", step_index: step.index, ...dismissed });
+        console.warn(
+          `[recorder-agent] Auto-dismissed blocking dialog before step ${step.index}: "${dismissed.title}" via "${dismissed.button}"`
+        );
+      }
       let domSnapshot = await extractInteractiveDom(page);
       let screenshotBase64 = OPENAI_API_KEY
         ? await captureViewportJpegBase64(page, 70, { setOfMark: true })
@@ -1376,6 +1389,13 @@ async function main() {
               }
             }
 
+            const dryDismissed = await dismissBlockingAlertDialog(page, instr);
+            if (dryDismissed) {
+              dismissedDialogs.push({ phase: "dry_run", badge, ...dryDismissed });
+              console.warn(
+                `[recorder-agent] Auto-dismissed blocking dialog during Dry-Run ${badge}: "${dryDismissed.title}" via "${dryDismissed.button}"`
+              );
+            }
             const dryDom = await extractInteractiveDom(page);
             let dryDocs = exerciseDocsContext;
             if (stuckOnBadge === 1 && ragStats.enabled) {
@@ -1531,6 +1551,10 @@ async function main() {
       input_steps: exercise.steps.length,
       captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
       skipped_steps: skippedSteps,
+      dismissed_dialogs: [
+        ...(Array.isArray(priorReport?.dismissed_dialogs) ? priorReport.dismissed_dialogs : []),
+        ...dismissedDialogs,
+      ],
       dry_run: dryRunReport,
       visual_verification: mergedVisualVerification,
       tokens: {
@@ -1564,6 +1588,59 @@ async function main() {
     );
   } catch (err) {
     await page.screenshot({ path: path.join(OUT_DIR, "error.png"), fullPage: true }).catch(() => {});
+    try {
+      const mergedPromptTokens = (priorReport?.tokens?.prompt || 0) + totalPromptTokens;
+      const mergedCompletionTokens = (priorReport?.tokens?.completion || 0) + totalCompletionTokens;
+      const totalElapsedSec = Number(
+        ((priorReport?.elapsed_seconds || 0) + (Date.now() - startedAt) / 1000).toFixed(2)
+      );
+      const estimatedUsd = Number(
+        (
+          (mergedPromptTokens / 1_000_000) * INPUT_COST_PER_M +
+          (mergedCompletionTokens / 1_000_000) * OUTPUT_COST_PER_M
+        ).toFixed(5)
+      );
+      const failureReport = {
+        exercise_id: exercise.exercise_id,
+        odoo_version: ODOO_VERSION,
+        goal: exercise.goal,
+        status: "failed",
+        error: String(err?.message || err).slice(0, 500),
+        mode,
+        elapsed_seconds: totalElapsedSec,
+        input_steps: Array.isArray(exercise.steps) ? exercise.steps.length : 0,
+        captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
+        skipped_steps: skippedSteps,
+        dismissed_dialogs: [
+          ...(Array.isArray(priorReport?.dismissed_dialogs) ? priorReport.dismissed_dialogs : []),
+          ...dismissedDialogs,
+        ],
+        visual_verification: {
+          enabled: USE_VISION,
+          recorder: recorderVisualVerdict || priorReport?.visual_verification?.recorder || null,
+          dry_run: dryRunVisualVerdict || priorReport?.visual_verification?.dry_run || null,
+        },
+        tokens: {
+          prompt: mergedPromptTokens,
+          completion: mergedCompletionTokens,
+        },
+        estimated_usd: estimatedUsd,
+        rag: priorReport?.rag
+          ? {
+              ...priorReport.rag,
+              retry_queries: (priorReport.rag.retry_queries || 0) + (ragStats.retry_queries || 0),
+            }
+          : ragStats,
+        video: VIDEO_FILENAME,
+        executed_steps:
+          PHASE === "dry_run_only" && Array.isArray(priorReport?.executed_steps)
+            ? priorReport.executed_steps
+            : stepResults,
+      };
+      fs.writeFileSync(path.join(OUT_DIR, "report.json"), JSON.stringify(failureReport, null, 2));
+    } catch (reportErr) {
+      console.warn(`[recorder-agent] Could not write failure report.json: ${reportErr?.message || reportErr}`);
+    }
     throw err;
   } finally {
     await context.close().catch(() => {});

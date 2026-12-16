@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { executeDecision, extractInteractiveDom } from "./recorder_agent_poc.mjs";
-import { checkedVerdict, finishEdits, creationIntent, satisfiedAdvance } from "./lib/recorder_guards.mjs";
+import { checkedVerdict, dismissBlockingAlertDialog, finishEdits, creationIntent, satisfiedAdvance } from "./lib/recorder_guards.mjs";
 
 let browser, page;
 before(async () => {
@@ -82,4 +82,39 @@ test("a satisfied toggle only covers a two-step jump over Settings Save", () => 
   assert.equal(satisfiedAdvance(1, 2, steps), 1);
   assert.equal(satisfiedAdvance(1, 4, steps), 0);
   assert.equal(satisfiedAdvance(1, 3, [{}, { instruction: "Save" }]), 0);
+});
+
+test("dismissBlockingAlertDialog dismisses unexpected warning modals without touching form dialogs", async () => {
+  await page.setContent(`
+    <div class="o_form_view"><button>Add a line</button></div>
+    <div class="modal d-block o_technical_modal" style="position:relative;z-index:30">
+      <div class="modal-header"><h4 class="modal-title">Warning for Vendor</h4></div>
+      <div class="modal-body">This vendor has a purchase warning.</div>
+      <div class="modal-footer"><button onclick="this.closest('.modal').remove()">Ok</button></div>
+    </div>
+  `);
+  const domBefore = await extractInteractiveDom(page);
+  assert.equal(domBefore.dialog, "Warning for Vendor");
+  assert.equal(domBefore.dialog_body, "This vendor has a purchase warning.");
+
+  // Should NOT dismiss when instruction explicitly mentions the warning/dialog
+  assert.equal(await dismissBlockingAlertDialog(page, "Verify the warning message and click Ok"), null);
+  assert.equal(await page.locator(".modal").count(), 1);
+
+  // Should auto-dismiss when next step targets main form
+  const dismissed = await dismissBlockingAlertDialog(page, "Click Add a product in order lines");
+  assert.equal(dismissed?.title, "Warning for Vendor");
+  assert.equal(dismissed?.button, "Ok");
+  assert.equal(await page.locator(".modal").count(), 0);
+
+  // Should NOT dismiss interactive form dialogs with inputs
+  await page.setContent(`
+    <div class="modal d-block" style="position:relative;z-index:30">
+      <div class="modal-header"><h4 class="modal-title">Create Vendor</h4></div>
+      <div class="modal-body"><input type="text" name="name" /></div>
+      <div class="modal-footer"><button>Ok</button></div>
+    </div>
+  `);
+  assert.equal(await dismissBlockingAlertDialog(page, "Click Add a product"), null);
+  assert.equal(await page.locator(".modal").count(), 1);
 });
