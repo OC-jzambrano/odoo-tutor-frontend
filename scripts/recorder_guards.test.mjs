@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
-import { executeDecision, extractInteractiveDom } from "./recorder_agent_poc.mjs";
+import { estimateUsageUsd, executeDecision, extractInteractiveDom } from "./recorder_agent_poc.mjs";
 import { checkedVerdict, dismissBlockingAlertDialog, finishEdits, creationIntent, satisfiedAdvance } from "./lib/recorder_guards.mjs";
 
 let browser, page;
@@ -117,4 +117,33 @@ test("dismissBlockingAlertDialog dismisses unexpected warning modals without tou
   `);
   assert.equal(await dismissBlockingAlertDialog(page, "Click Add a product"), null);
   assert.equal(await page.locator(".modal").count(), 1);
+
+  // Should NOT dismiss when instruction explicitly says "Click Dismiss"
+  await page.setContent(`
+    <div class="modal d-block" style="position:relative;z-index:30">
+      <div class="modal-header"><h4 class="modal-title">Notice</h4></div>
+      <div class="modal-body">Informational notice.</div>
+      <div class="modal-footer"><button onclick="this.closest('.modal').remove()">Dismiss</button></div>
+    </div>
+  `);
+  assert.equal(await dismissBlockingAlertDialog(page, "Click Dismiss"), null);
+  assert.equal(await page.locator(".modal").count(), 1);
+});
+
+test("estimateUsageUsd calculates per-model costs with cached token discounts", () => {
+  const lunaUsd = estimateUsageUsd("gpt-6-luna", {
+    prompt_tokens: 1_000_000,
+    prompt_tokens_details: { cached_tokens: 500_000 },
+    completion_tokens: 1_000_000,
+  });
+  // 0.5M * $0.10 + 0.5M * $0.01 + 1M * $0.50 = $0.05 + $0.005 + $0.50 = $0.555
+  assert.ok(Math.abs(lunaUsd - 0.555) < 1e-9);
+
+  const astraUsd = estimateUsageUsd("gpt-6.3-astra", {
+    prompt_tokens: 100_000,
+    prompt_tokens_details: { cached_tokens: 0 },
+    completion_tokens: 10_000,
+  });
+  // 0.1M * $8.00 + 0.01M * $40.00 = $0.80 + $0.40 = $1.20
+  assert.ok(Math.abs(astraUsd - 1.2) < 1e-9);
 });

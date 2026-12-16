@@ -11,7 +11,12 @@ const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
 const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
 const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
-const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
+const AGENT_MODEL = (process.env.AGENT_MODEL || "gpt-6-luna").trim();
+const FALLBACK_AGENT_MODEL = (process.env.FALLBACK_AGENT_MODEL || AGENT_MODEL).trim();
+const JUDGE_MODEL = (process.env.JUDGE_MODEL || AGENT_MODEL).trim();
+const AGENT_REASONING_EFFORT = (process.env.AGENT_REASONING_EFFORT || "low").trim();
+const FALLBACK_REASONING_EFFORT = (process.env.FALLBACK_REASONING_EFFORT || "medium").trim();
+const JUDGE_REASONING_EFFORT = (process.env.JUDGE_REASONING_EFFORT || "low").trim();
 const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
 const BACKEND_API_KEY = (process.env.BACKEND_API_KEY || "").trim();
 const EXERCISE_ID = (process.env.EXERCISE_ID || "").trim();
@@ -39,9 +44,82 @@ const RUN_DRY_RUN =
       : String(process.env.RUN_DRY_RUN || "true").toLowerCase() !== "false";
 const USE_VISION = String(process.env.USE_VISION || "true").toLowerCase() !== "false";
 
-// Approximate USD per 1M tokens for cost reporting (gpt-4.1-mini defaults).
-const INPUT_COST_PER_M = 0.4;
-const OUTPUT_COST_PER_M = 1.6;
+// Approximate USD per 1M tokens for cost reporting.
+const MODEL_PRICING = {
+  "gpt-6-luna": { input: 0.1, cached: 0.01, output: 0.5 },
+  "gpt-6.3-astra": { input: 8.0, cached: 0.4, output: 40.0 },
+  "gpt-4.1-mini": { input: 0.4, cached: 0.1, output: 1.6 },
+  "gpt-4.1": { input: 2.0, cached: 0.5, output: 8.0 },
+  "gpt-4.1-nano": { input: 0.1, cached: 0.025, output: 0.4 },
+};
+const DEFAULT_MODEL_PRICING = MODEL_PRICING["gpt-6-luna"];
+
+export function estimateUsageUsd(model, usage = {}) {
+  const pricing = MODEL_PRICING[model] || DEFAULT_MODEL_PRICING;
+  const promptTokens = Number(usage?.prompt_tokens || 0);
+  const cachedTokens = Math.min(promptTokens, Number(usage?.prompt_tokens_details?.cached_tokens || 0));
+  const uncachedPromptTokens = Math.max(0, promptTokens - cachedTokens);
+  const completionTokens = Number(usage?.completion_tokens || 0);
+  return (
+    (uncachedPromptTokens / 1_000_000) * pricing.input +
+    (cachedTokens / 1_000_000) * pricing.cached +
+    (completionTokens / 1_000_000) * pricing.output
+  );
+}
+
+function isReasoningModel(model) {
+  return /^(gpt-6|gpt-5|o1|o3|o4)/i.test(String(model || ""));
+}
+
+async function callOpenAIChat({ model, messages, reasoningEffort = "", timeoutMs = 60_000 }) {
+  const buildBody = (includeEffort) => {
+    const body = {
+      model,
+      response_format: { type: "json_object" },
+      messages,
+    };
+    if (String(model).startsWith("gpt-4")) {
+      body.temperature = 0;
+    } else if (includeEffort && isReasoningModel(model) && reasoningEffort) {
+      body.reasoning_effort = reasoningEffort;
+    }
+    return body;
+  };
+
+  let resp = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${OPENAI_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(buildBody(true)),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (!resp.ok && resp.status === 400 && isReasoningModel(model) && reasoningEffort) {
+    const errText = await resp.text();
+    if (/reasoning_effort/i.test(errText)) {
+      resp = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${OPENAI_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(buildBody(false)),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } else {
+      throw new Error(`OpenAI API error (${resp.status}): ${errText.slice(0, 300)}`);
+    }
+  }
+
+  if (!resp.ok) {
+    const body = await resp.text();
+    throw new Error(`OpenAI API error (${resp.status}): ${body.slice(0, 300)}`);
+  }
+
+  return resp.json();
+}
 
 async function fetchOdooDocsContext({ query, odooVersion, contextModel, maxResults = 3, maxTotalChars = 1800 }) {
   if (!BACKEND_URL || !BACKEND_API_KEY || !clean(query)) {
@@ -379,6 +457,8 @@ async function decideWithOpenAI({
   retryContext = "",
   screenshotBase64 = null,
   visionDetail = "low",
+  model = AGENT_MODEL,
+  reasoningEffort = AGENT_REASONING_EFFORT,
 }) {
   const systemPrompt = [
     `You are an Odoo UI automation agent driving a real Odoo ${ODOO_VERSION} browser with a Recorder active.`,
@@ -431,33 +511,14 @@ async function decideWithOpenAI({
       ]
     : userPrompt;
 
-  const requestBody = {
-    model: AGENT_MODEL,
-    response_format: { type: "json_object" },
+  const data = await callOpenAIChat({
+    model,
+    reasoningEffort,
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userContent },
     ],
-  };
-  if (AGENT_MODEL.startsWith("gpt-4")) {
-    requestBody.temperature = 0;
-  }
-
-  const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(requestBody),
   });
-
-  if (!resp.ok) {
-    const body = await resp.text();
-    throw new Error(`OpenAI API error (${resp.status}): ${body.slice(0, 300)}`);
-  }
-
-  const data = await resp.json();
   const content = data.choices?.[0]?.message?.content || "{}";
   const decision = JSON.parse(content);
   // Odoo renders choices such as Call as buttons rather than a select.
@@ -467,11 +528,11 @@ async function decideWithOpenAI({
       ["button", "label"].includes(item.tag) && fold(item.text) === fold(choice));
     if (matches.length === 1) {
       return { decision: { action: "click", idx: matches[0].idx, continue: false,
-        reason: "Exact dialog choice" }, usage: data.usage || {} };
+        reason: "Exact dialog choice" }, usage: data.usage || {}, model };
     }
   }
   const usage = data.usage || { prompt_tokens: 0, completion_tokens: 0 };
-  return { decision, usage };
+  return { decision, usage, model };
 }
 
 async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = [] }) {
@@ -501,9 +562,10 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
       executed_or_recorded_steps: stepSummary.slice(0, 40),
     };
 
-    const requestBody = {
-      model: AGENT_MODEL,
-      response_format: { type: "json_object" },
+    const data = await callOpenAIChat({
+      model: JUDGE_MODEL,
+      reasoningEffort: JUDGE_REASONING_EFFORT,
+      timeoutMs: 60_000,
       messages: [
         { role: "system", content: systemPrompt },
         {
@@ -520,24 +582,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
           ],
         },
       ],
-    };
-    if (AGENT_MODEL.startsWith("gpt-4")) {
-      requestBody.temperature = 0;
-    }
-
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(requestBody),
-      signal: AbortSignal.timeout(30_000),
     });
-    if (!resp.ok) {
-      throw new Error(`OpenAI visual judge error (${resp.status})`);
-    }
-    const data = await resp.json();
     const parsed = JSON.parse(data.choices?.[0]?.message?.content || "{}");
     const verdict = {
       goal_achieved: parsed.goal_achieved === true,
@@ -548,9 +593,9 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
         : [],
     };
     console.log(
-      `[recorder-agent] Visual Judge (${phaseLabel}): goal_achieved=${verdict.goal_achieved} (conf=${verdict.confidence}) — ${verdict.summary}`
+      `[recorder-agent] Visual Judge (${phaseLabel}, ${JUDGE_MODEL}): goal_achieved=${verdict.goal_achieved} (conf=${verdict.confidence}) — ${verdict.summary}`
     );
-    return { verdict, usage: data.usage || { prompt_tokens: 0, completion_tokens: 0 } };
+    return { verdict, usage: data.usage || { prompt_tokens: 0, completion_tokens: 0 }, model: JUDGE_MODEL };
   } catch (err) {
     console.warn(`[recorder-agent] Visual Judge (${phaseLabel}) warning: ${err?.message || err}`);
     return {
@@ -925,10 +970,49 @@ async function main() {
       })
     : JSON.parse(fs.readFileSync(EXERCISE_FILE, "utf8"));
   const startedAt = Date.now();
-  const mode = OPENAI_API_KEY ? `openai:${AGENT_MODEL}` : "heuristic-fallback";
+  const mode = OPENAI_API_KEY
+    ? `openai:${AGENT_MODEL}(fallback:${FALLBACK_AGENT_MODEL},judge:${JUDGE_MODEL})`
+    : "heuristic-fallback";
 
   let totalPromptTokens = 0;
   let totalCompletionTokens = 0;
+  let totalUsd = 0;
+  const usageByModel = {};
+  const recordUsage = (modelName, usage) => {
+    const prompt = Number(usage?.prompt_tokens || 0);
+    const cachedPrompt = Math.min(prompt, Number(usage?.prompt_tokens_details?.cached_tokens || 0));
+    const completion = Number(usage?.completion_tokens || 0);
+    if (!prompt && !completion) return;
+    const usd = estimateUsageUsd(modelName, usage);
+    totalPromptTokens += prompt;
+    totalCompletionTokens += completion;
+    totalUsd += usd;
+    const key = modelName || AGENT_MODEL;
+    if (!usageByModel[key]) {
+      usageByModel[key] = { calls: 0, prompt: 0, cached_prompt: 0, completion: 0, usd: 0 };
+    }
+    usageByModel[key].calls += 1;
+    usageByModel[key].prompt += prompt;
+    usageByModel[key].cached_prompt += cachedPrompt;
+    usageByModel[key].completion += completion;
+    usageByModel[key].usd = Number((usageByModel[key].usd + usd).toFixed(6));
+  };
+  const mergeUsageByModel = (priorMap = {}) => {
+    const merged = {};
+    for (const src of [priorMap || {}, usageByModel]) {
+      for (const [m, stats] of Object.entries(src)) {
+        if (!merged[m]) {
+          merged[m] = { calls: 0, prompt: 0, cached_prompt: 0, completion: 0, usd: 0 };
+        }
+        merged[m].calls += Number(stats?.calls || 0);
+        merged[m].prompt += Number(stats?.prompt || 0);
+        merged[m].cached_prompt += Number(stats?.cached_prompt || 0);
+        merged[m].completion += Number(stats?.completion || 0);
+        merged[m].usd = Number((merged[m].usd + Number(stats?.usd || 0)).toFixed(6));
+      }
+    }
+    return merged;
+  };
   const stepResults = [];
 
   const browser = await chromium.launch({ headless: true });
@@ -954,15 +1038,14 @@ async function main() {
   let recorderVisualVerdict = null;
   let dryRunVisualVerdict = null;
 
-  if (PHASE === "dry_run_only") {
-    const reportPath = path.join(OUT_DIR, "report.json");
-    if (fs.existsSync(reportPath)) {
-      priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-      skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
-    }
-  }
-
   try {
+    if (PHASE === "dry_run_only") {
+      const reportPath = path.join(OUT_DIR, "report.json");
+      if (fs.existsSync(reportPath)) {
+        priorReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+        skippedSteps = Array.isArray(priorReport.skipped_steps) ? priorReport.skipped_steps : [];
+      }
+    }
     console.log(`[recorder-agent] Mode=${mode} Exercise=${exercise.exercise_id} Odoo=${ODOO_BASE_URL} Version=${ODOO_VERSION}`);
     let exerciseDocsContext = "";
     if (ragStats.enabled) {
@@ -1063,20 +1146,21 @@ async function main() {
           })
         : decideHeuristic({ step, domSnapshot });
 
-      totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
-      totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
+      recordUsage(decisionResult.model || AGENT_MODEL, decisionResult.usage);
 
       let { decision } = decisionResult;
       let targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
       let usedRetryRag = false;
+      let usedFallbackModel = false;
       let stepSkipped = false;
       let skipReason = "";
 
       try {
         await executeDecision(page, decision, step.instruction);
       } catch (firstErr) {
+        const retryModel = FALLBACK_AGENT_MODEL || AGENT_MODEL;
         console.warn(
-          `[recorder-agent] Step ${step.index} attempt 1 failed (${firstErr?.message || firstErr}); consulting Odoo ${ODOO_VERSION} docs RAG and retrying...`
+          `[recorder-agent] Step ${step.index} attempt 1 failed (${firstErr?.message || firstErr}); consulting Odoo ${ODOO_VERSION} docs RAG and retrying with ${retryModel}...`
         );
         try {
           if (!OPENAI_API_KEY) throw firstErr;
@@ -1097,6 +1181,7 @@ async function main() {
           }
           domSnapshot = await extractInteractiveDom(page);
           screenshotBase64 = await captureViewportJpegBase64(page, 75, { setOfMark: true });
+          usedFallbackModel = retryModel !== AGENT_MODEL;
           decisionResult = await decideWithOpenAI({
             step,
             exercise,
@@ -1105,9 +1190,10 @@ async function main() {
             retryContext: `Previous attempt (${decision.action} idx=${decision.idx}) failed with: ${firstErr?.message || firstErr}. Re-inspect the live screenshot, DOM, and official Odoo ${ODOO_VERSION} docs to pick the right element.`,
             screenshotBase64,
             visionDetail: "high",
+            model: retryModel,
+            reasoningEffort: FALLBACK_REASONING_EFFORT,
           });
-          totalPromptTokens += decisionResult.usage.prompt_tokens || 0;
-          totalCompletionTokens += decisionResult.usage.completion_tokens || 0;
+          recordUsage(decisionResult.model || retryModel, decisionResult.usage);
           decision = decisionResult.decision;
           targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
           await executeDecision(page, decision, step.instruction);
@@ -1177,8 +1263,7 @@ async function main() {
                 docsContext: exerciseDocsContext,
                 retryContext: `A top navbar menu dropdown is open with items: ${dropdownTexts.join(", ")}. Choose the submenu item to navigate to the target view (next step will be: "${nextStep?.instruction || "none"}").`,
               });
-              totalPromptTokens += subRes.usage.prompt_tokens || 0;
-              totalCompletionTokens += subRes.usage.completion_tokens || 0;
+              recordUsage(subRes.model || AGENT_MODEL, subRes.usage);
               await executeDecision(page, subRes.decision);
               submenuHandled = true;
               const subTarget = subDom.items.find((it) => it.idx === subRes.decision.idx) || null;
@@ -1217,8 +1302,7 @@ async function main() {
               screenshotBase64: subShot,
               visionDetail: "high",
             });
-            totalPromptTokens += subRes.usage.prompt_tokens || 0;
-            totalCompletionTokens += subRes.usage.completion_tokens || 0;
+            recordUsage(subRes.model || AGENT_MODEL, subRes.usage);
             compoundDecision = subRes.decision;
             await executeDecision(page, compoundDecision, step.instruction);
             const subTarget = subDom.items.find((it) => it.idx === compoundDecision.idx) || null;
@@ -1261,6 +1345,7 @@ async function main() {
         elapsed_ms: elapsedMs,
         screenshot: shotName,
         used_retry_rag: usedRetryRag,
+        used_fallback_model: usedFallbackModel,
         skipped: stepSkipped,
         ...(skipReason ? { skip_reason: skipReason } : {}),
       });
@@ -1284,8 +1369,7 @@ async function main() {
       recorderVisualVerdict = checkedVerdict(recJudge.verdict, [
         recorderIssue, ...skippedSteps.map(s => "Skipped source step " + s.index + ": " + s.instruction),
       ].filter(Boolean));
-      totalPromptTokens += recJudge.usage.prompt_tokens || 0;
-      totalCompletionTokens += recJudge.usage.completion_tokens || 0;
+      recordUsage(recJudge.model || JUDGE_MODEL, recJudge.usage);
     }
 
     // Post-Recorder Dry-Run verification: replay the captured draft through odoo_mentor's real Dry-Run mode
@@ -1452,6 +1536,8 @@ async function main() {
             const dryShot = OPENAI_API_KEY
               ? await captureViewportJpegBase64(page, 70, { setOfMark: true })
               : null;
+            const dryModel = stuckOnBadge >= 1 && FALLBACK_AGENT_MODEL ? FALLBACK_AGENT_MODEL : AGENT_MODEL;
+            const dryEffort = stuckOnBadge >= 1 && FALLBACK_AGENT_MODEL ? FALLBACK_REASONING_EFFORT : AGENT_REASONING_EFFORT;
             const dryRes = OPENAI_API_KEY
               ? await decideWithOpenAI({
                   step: dryStep,
@@ -1460,10 +1546,11 @@ async function main() {
                   docsContext: dryDocs,
                   screenshotBase64: dryShot,
                   visionDetail: "high",
+                  model: dryModel,
+                  reasoningEffort: dryEffort,
                 })
               : decideHeuristic({ step: dryStep, domSnapshot: dryDom });
-            totalPromptTokens += dryRes.usage.prompt_tokens || 0;
-            totalCompletionTokens += dryRes.usage.completion_tokens || 0;
+            recordUsage(dryRes.model || dryModel, dryRes.usage);
 
             const performed = await executeDecision(page, dryRes.decision, instr, exercise.steps).then(() => true).catch((err) => {
               console.warn(`[recorder-agent] Dry-Run action error on ${badge}: ${err?.message || err}`);
@@ -1491,8 +1578,7 @@ async function main() {
             replayIssue, ...skippedSteps.map(s => "Skipped source step " + s.index + ": " + s.instruction),
             ...dryRunReport.skipped_steps.map(s => "Skipped replay step " + s.badge),
           ].filter(Boolean));
-          totalPromptTokens += dryJudge.usage.prompt_tokens || 0;
-          totalCompletionTokens += dryJudge.usage.completion_tokens || 0;
+          recordUsage(dryJudge.model || JUDGE_MODEL, dryJudge.usage);
         } else {
           dryRunReport.status = "button_not_found";
         }
@@ -1507,12 +1593,8 @@ async function main() {
     const totalElapsedSec = Number(
       ((priorReport?.elapsed_seconds || 0) + (Date.now() - startedAt) / 1000).toFixed(2)
     );
-    const estimatedUsd = Number(
-      (
-        (mergedPromptTokens / 1_000_000) * INPUT_COST_PER_M +
-        (mergedCompletionTokens / 1_000_000) * OUTPUT_COST_PER_M
-      ).toFixed(5)
-    );
+    const mergedUsageByModel = mergeUsageByModel(priorReport?.tokens_by_model);
+    const estimatedUsd = Number(((priorReport?.estimated_usd || 0) + totalUsd).toFixed(5));
 
     const mergedVisualVerification = {
       enabled: USE_VISION,
@@ -1561,6 +1643,7 @@ async function main() {
         prompt: mergedPromptTokens,
         completion: mergedCompletionTokens,
       },
+      tokens_by_model: mergedUsageByModel,
       estimated_usd: estimatedUsd,
       rag: priorReport?.rag
         ? {
@@ -1589,17 +1672,17 @@ async function main() {
   } catch (err) {
     await page.screenshot({ path: path.join(OUT_DIR, "error.png"), fullPage: true }).catch(() => {});
     try {
+      if (!capturedState) {
+        const liveState = await page.evaluate(() => window.aiRecorder?.getSessionState?.() || null).catch(() => null);
+        if (liveState) capturedState = liveState;
+      }
       const mergedPromptTokens = (priorReport?.tokens?.prompt || 0) + totalPromptTokens;
       const mergedCompletionTokens = (priorReport?.tokens?.completion || 0) + totalCompletionTokens;
       const totalElapsedSec = Number(
         ((priorReport?.elapsed_seconds || 0) + (Date.now() - startedAt) / 1000).toFixed(2)
       );
-      const estimatedUsd = Number(
-        (
-          (mergedPromptTokens / 1_000_000) * INPUT_COST_PER_M +
-          (mergedCompletionTokens / 1_000_000) * OUTPUT_COST_PER_M
-        ).toFixed(5)
-      );
+      const mergedUsageByModel = mergeUsageByModel(priorReport?.tokens_by_model);
+      const estimatedUsd = Number(((priorReport?.estimated_usd || 0) + totalUsd).toFixed(5));
       const failureReport = {
         exercise_id: exercise.exercise_id,
         odoo_version: ODOO_VERSION,
@@ -1609,7 +1692,9 @@ async function main() {
         mode,
         elapsed_seconds: totalElapsedSec,
         input_steps: Array.isArray(exercise.steps) ? exercise.steps.length : 0,
-        captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
+        captured_recorder_steps: Array.isArray(capturedState?.steps)
+          ? capturedState.steps.length
+          : (priorReport?.captured_recorder_steps ?? null),
         skipped_steps: skippedSteps,
         dismissed_dialogs: [
           ...(Array.isArray(priorReport?.dismissed_dialogs) ? priorReport.dismissed_dialogs : []),
@@ -1624,6 +1709,7 @@ async function main() {
           prompt: mergedPromptTokens,
           completion: mergedCompletionTokens,
         },
+        tokens_by_model: mergedUsageByModel,
         estimated_usd: estimatedUsd,
         rag: priorReport?.rag
           ? {
