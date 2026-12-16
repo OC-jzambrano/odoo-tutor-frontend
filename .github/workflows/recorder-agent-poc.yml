@@ -55,12 +55,12 @@ on:
       fallback_agent_model:
         description: "Fallback OpenAI model for step retries and stuck Dry-Run turns"
         required: false
-        default: "gpt-6.3-astra"
+        default: "gpt-6-luna"
         type: string
       judge_model:
         description: "OpenAI model for final Visual Goal Judge"
         required: false
-        default: "gpt-6.3-astra"
+        default: "gpt-6-luna"
         type: string
 
 permissions:
