@@ -48,9 +48,19 @@ on:
         default: "scripts/poc_exercises/ex-inventory-create-storable-product.json"
         type: string
       agent_model:
-        description: "OpenAI model when OPENAI_API_KEY secret is configured"
+        description: "Primary OpenAI model when OPENAI_API_KEY secret is configured"
         required: false
-        default: "gpt-4.1-mini"
+        default: "gpt-6-luna"
+        type: string
+      fallback_agent_model:
+        description: "Fallback OpenAI model for step retries and stuck Dry-Run turns"
+        required: false
+        default: "gpt-6.3-astra"
+        type: string
+      judge_model:
+        description: "OpenAI model for final Visual Goal Judge"
+        required: false
+        default: "gpt-6.3-astra"
         type: string
 
 permissions:
@@ -174,6 +184,8 @@ jobs:
           SOURCE_ODOO_VERSION: ${{ inputs.source_odoo_version }}
           EXERCISE_FILE: ${{ inputs.exercise_file }}
           AGENT_MODEL: ${{ inputs.agent_model }}
+          FALLBACK_AGENT_MODEL: ${{ inputs.fallback_agent_model }}
+          JUDGE_MODEL: ${{ inputs.judge_model }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
           BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
@@ -188,6 +200,8 @@ jobs:
           ODOO_PASSWORD: admin
           CHAT_PROMPT: ${{ inputs.chat_prompt }}
           AGENT_MODEL: ${{ inputs.agent_model }}
+          FALLBACK_AGENT_MODEL: ${{ inputs.fallback_agent_model }}
+          JUDGE_MODEL: ${{ inputs.judge_model }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OUT_DIR: test-results/recorder-agent
         run: node scripts/tutor_e2e_demo.mjs
