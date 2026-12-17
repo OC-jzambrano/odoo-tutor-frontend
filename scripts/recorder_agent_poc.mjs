@@ -1,10 +1,10 @@
 /* eslint-disable */
 import { pathToFileURL } from "node:url";
-import { activeDialog, assertActive, dismissBlockingAlertDialog, finishEdits, checkedVerdict, creationIntent, requestedChoice, satisfiedAdvance } from "./lib/recorder_guards.mjs";
+import { activeDialog, assertActive, dismissBlockingAlertDialog, finishEdits, checkedVerdict, creationIntent, requestedChoice, satisfiedAdvance, optionalStepAdvance } from "./lib/recorder_guards.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
-import { fetchExerciseViaMcp } from "./lib/mcp_exercise_loader.mjs";
+import { applyOptionalFlagsToDraftSteps, fetchExerciseViaMcp } from "./lib/mcp_exercise_loader.mjs";
 
 const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
 const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
@@ -1079,6 +1079,7 @@ async function main() {
   };
 
   let capturedState = null;
+  const optionalCapturedStepIds = new Set();
   let skippedSteps = [];
   let dismissedDialogs = [];
   let priorReport = null;
@@ -1171,6 +1172,17 @@ async function main() {
       const step = exercise.steps[stepIdx];
       const nextStep = exercise.steps[stepIdx + 1] || null;
       const stepStart = Date.now();
+      const beforeStepIds = new Set(
+        step.is_optional
+          ? await page
+              .evaluate(() =>
+                (window.aiRecorder?.getSessionState?.()?.steps || [])
+                  .map((s) => s?.id)
+                  .filter(Boolean)
+              )
+              .catch(() => [])
+          : []
+      );
       const dismissed = await dismissBlockingAlertDialog(page, step.instruction);
       if (dismissed) {
         dismissedDialogs.push({ phase: "recorder", step_index: step.index, ...dismissed });
@@ -1383,17 +1395,33 @@ async function main() {
         }
       }
 
+      if (step.is_optional) {
+        const afterStepIds = await page
+          .evaluate(() =>
+            (window.aiRecorder?.getSessionState?.()?.steps || [])
+              .map((s) => s?.id)
+              .filter(Boolean)
+          )
+          .catch(() => []);
+        for (const capturedId of afterStepIds) {
+          if (!beforeStepIds.has(capturedId)) {
+            optionalCapturedStepIds.add(capturedId);
+          }
+        }
+      }
+
       const shotName = `step-${String(step.index).padStart(2, "0")}.png`;
       await page.screenshot({ path: path.join(OUT_DIR, shotName) });
 
       const elapsedMs = Date.now() - stepStart;
       console.log(
-        `[recorder-agent] Step ${step.index}/${exercise.steps.length} ${stepSkipped ? "SKIPPED" : "OK"} (${elapsedMs}ms): ` +
+        `[recorder-agent] Step ${step.index}/${exercise.steps.length}${step.is_optional ? " [optional]" : ""} ${stepSkipped ? "SKIPPED" : "OK"} (${elapsedMs}ms): ` +
           `${decision.action} idx=${decision.idx} (${targetEl?.field || targetEl?.xmlid || targetEl?.text || ""})`
       );
       stepResults.push({
         index: step.index,
         instruction: step.instruction,
+        is_optional: Boolean(step.is_optional),
         action: decision.action,
         value: decision.value ?? null,
         reason: decision.reason || "",
@@ -1412,6 +1440,17 @@ async function main() {
 
       // Extract the REAL captured draft from window.aiRecorder!
       capturedState = await page.evaluate(() => window.aiRecorder.getSessionState());
+      if (capturedState && Array.isArray(capturedState.steps)) {
+        capturedState = {
+          ...capturedState,
+          steps: applyOptionalFlagsToDraftSteps(capturedState.steps, optionalCapturedStepIds),
+        };
+        if (optionalCapturedStepIds.size > 0) {
+          console.log(
+            `[recorder-agent] Copied is_optional=true onto ${optionalCapturedStepIds.size} captured step(s) from source exercise.`
+          );
+        }
+      }
 
       // Visual Goal Judge on final Recorder screen
       const recJudge = await verifyGoalWithVision({
@@ -1440,6 +1479,29 @@ async function main() {
     if (RUN_DRY_RUN && dryRunReport.total_steps > 0) {
       try {
         console.log(`[recorder-agent] Starting post-recorder Dry-Run verification (${dryRunReport.total_steps} steps)...`);
+        if (PHASE === "all" && optionalCapturedStepIds.size > 0 && Array.isArray(capturedState?.steps)) {
+          await page.evaluate(
+            ({ sessionId, title, moduleName, rootXmlid, steps }) => {
+              window.aiRecorder?.loadDraftSession?.({
+                sessionId,
+                title,
+                module: moduleName,
+                moduleRootXmlid: rootXmlid,
+                steps,
+              });
+            },
+            {
+              sessionId: capturedState.sessionId || null,
+              title: capturedState.title || exercise.goal,
+              moduleName: capturedState.module || exercise.required_module || "",
+              rootXmlid: capturedState.moduleRootXmlid || exercise.app_menu_xmlid || null,
+              steps: capturedState.steps,
+            }
+          );
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.waitForFunction(() => Boolean(window.aiRecorder?.getSessionState), { timeout: 20000 });
+          await page.waitForTimeout(1000);
+        }
         await page.evaluate(() => window.aiRecorder?.pauseRecording?.());
         await openTargetApp(page, exercise).catch((err) => {
           console.warn(`[recorder-agent] Dry-Run openTargetApp warning: ${err?.message || err}`);
@@ -1488,7 +1550,7 @@ async function main() {
               if (!(badgeNumber > 0 && badgeNumber <= dryRunReport.total_steps)) return 0;
               const delta = satisfied
                 ? satisfiedAdvance(badgeNumber, nextNumber, capturedState.steps)
-                : Number(nextNumber === badgeNumber + 1);
+                : optionalStepAdvance(badgeNumber, nextNumber, capturedState.steps);
               const before = verifiedBadges.size;
               for (let i = 0; i < delta; i++) verifiedBadges.add(badgeNumber + i);
               dryRunReport.verified_steps = verifiedBadges.size;
@@ -1687,7 +1749,11 @@ async function main() {
       mode,
       elapsed_seconds: totalElapsedSec,
       input_steps: exercise.steps.length,
+      optional_source_steps: exercise.steps.filter((s) => Boolean(s?.is_optional)).length,
       captured_recorder_steps: Array.isArray(capturedState?.steps) ? capturedState.steps.length : 0,
+      optional_captured_steps: Array.isArray(capturedState?.steps)
+        ? capturedState.steps.filter((s) => s?.is_optional === true).length
+        : 0,
       skipped_steps: skippedSteps,
       dismissed_dialogs: [
         ...(Array.isArray(priorReport?.dismissed_dialogs) ? priorReport.dismissed_dialogs : []),
@@ -1730,7 +1796,11 @@ async function main() {
     try {
       if (!capturedState) {
         const liveState = await page.evaluate(() => window.aiRecorder?.getSessionState?.() || null).catch(() => null);
-        if (liveState) capturedState = liveState;
+        if (liveState) {
+          capturedState = Array.isArray(liveState.steps)
+            ? { ...liveState, steps: applyOptionalFlagsToDraftSteps(liveState.steps, optionalCapturedStepIds) }
+            : liveState;
+        }
       }
       const mergedPromptTokens = (priorReport?.tokens?.prompt || 0) + totalPromptTokens;
       const mergedCompletionTokens = (priorReport?.tokens?.completion || 0) + totalCompletionTokens;

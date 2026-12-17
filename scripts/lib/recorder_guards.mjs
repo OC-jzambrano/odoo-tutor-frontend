@@ -151,3 +151,12 @@ export function satisfiedAdvance(current, next, steps) {
     (key === "execute" || key.includes("save") || /\bsave\b/i.test(following.instruction));
   return next === current + 2 && settingsSave ? 2 : 0;
 }
+
+// Mirror recording_draft's optional-step lookahead: when Dry-Run advances past one or
+// more consecutive optional steps to match the next step, count all traversed steps.
+export function optionalStepAdvance(current, next, steps = []) {
+  if (next === current + 1) return 1;
+  if (!(next > current + 1) || !Array.isArray(steps)) return 0;
+  const skipped = steps.slice(current - 1, next - 2);
+  return skipped.length > 0 && skipped.every((s) => s?.is_optional === true) ? next - current : 0;
+}

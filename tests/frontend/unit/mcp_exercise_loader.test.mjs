@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+    applyOptionalFlagsToDraftSteps,
     fetchExerciseViaMcp,
     normalizeMcpExerciseDoc,
     resolveModuleAppMeta,
@@ -28,7 +29,12 @@ describe("mcp_exercise_loader", () => {
                 goal: "Create a sales quotation",
                 steps: [
                     { step_number: 1, instruction: "Click New.", hint: "Top left button." },
-                    { step_number: 2, instruction: "Select a Customer.", hints: ["Pick any partner."] },
+                    {
+                        step_number: 2,
+                        instruction: "Select a Customer.",
+                        hints: ["Pick any partner."],
+                        is_optional: true,
+                    },
                 ],
             },
             { sourceOdooVersion: "19" }
@@ -42,10 +48,32 @@ describe("mcp_exercise_loader", () => {
             app_name: "Sales",
             goal: "Create a sales quotation",
             steps: [
-                { index: 1, instruction: "Click New.", hints: ["Top left button."] },
-                { index: 2, instruction: "Select a Customer.", hints: ["Pick any partner."] },
+                { index: 1, instruction: "Click New.", hints: ["Top left button."], is_optional: false },
+                { index: 2, instruction: "Select a Customer.", hints: ["Pick any partner."], is_optional: true },
             ],
         });
+    });
+
+    it("copies is_optional onto captured draft steps and recomputes optional_group runs", () => {
+        const captured = [
+            { id: "s1", instruction: "Open Sales", is_optional: false, optional_group: null },
+            { id: "s2", instruction: "Set Payment Terms", is_optional: false, optional_group: null },
+            { id: "s3", instruction: "Set Expiration", is_optional: false, optional_group: null },
+            { id: "s4", instruction: "Confirm", is_optional: false, optional_group: null },
+            { id: "s5", instruction: "Log Note", is_optional: true, optional_group: null },
+        ];
+
+        const updated = applyOptionalFlagsToDraftSteps(captured, new Set(["s2", "s3"]));
+
+        expect(updated.map((s) => ({ id: s.id, is_optional: s.is_optional, optional_group: s.optional_group }))).toEqual([
+            { id: "s1", is_optional: false, optional_group: null },
+            { id: "s2", is_optional: true, optional_group: "opt_group_1" },
+            { id: "s3", is_optional: true, optional_group: "opt_group_1" },
+            { id: "s4", is_optional: false, optional_group: null },
+            { id: "s5", is_optional: true, optional_group: null },
+        ]);
+        // Non-mutating
+        expect(captured[1].is_optional).toBe(false);
     });
 
     it("fetches an exercise via JSON-RPC 2.0 POST /mcp", async () => {
