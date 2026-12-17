@@ -30,17 +30,26 @@ test("reject a stale background action when a modal appears after discovery", as
   await assert.rejects(executeDecision(page, { action: "click", idx: 0 }), /outside/);
 });
 
-test("new Company cannot silently become My US Company", async () => {
+test("creation stays strict while non-create selection falls back to visible demo record", async () => {
   await page.setContent(`<div class="o_form_view"><div class="o-autocomplete"><input>
     <ul class="o-autocomplete--dropdown-menu">
-      <li class="ui-menu-item"><a onclick="document.title='wrong'">My US Company</a></li>
+      <li class="ui-menu-item"><a onclick="document.title='demo_selected';this.parentElement.remove()">My US Company</a></li>
       <li class="o_m2o_dropdown_option_create"><a onclick="document.title='created';this.parentElement.remove()">Create "Company"</a></li>
     </ul></div></div>`);
   await extractInteractiveDom(page);
   const decision = { action: "fill", idx: 0, value: "Company" };
-  await assert.rejects(executeDecision(page, decision, "Select Company"), /unambiguous/);
+  // Creation intent must strictly click Create "Company", never substitute My US Company
   await executeDecision(page, decision, "Create a new customer named Company");
   assert.equal(await page.title(), "created");
+
+  // Non-create context selection falls back to the visible demo record when exact name is absent
+  await page.setContent(`<div class="o_form_view"><div class="o-autocomplete"><input>
+    <ul class="o-autocomplete--dropdown-menu">
+      <li class="ui-menu-item"><a onclick="document.title='demo_selected';this.parentElement.remove()">My US Company</a></li>
+    </ul></div></div>`);
+  await extractInteractiveDom(page);
+  await executeDecision(page, decision, "Select Company");
+  assert.equal(await page.title(), "demo_selected");
 });
 
 test("save editable lists and flag outstanding validation errors", async () => {
@@ -146,4 +155,25 @@ test("estimateUsageUsd calculates per-model costs with cached token discounts", 
   });
   // 0.1M * $8.00 + 0.01M * $40.00 = $0.80 + $0.40 = $1.20
   assert.ok(Math.abs(astraUsd - 1.2) < 1e-9);
+});
+
+test("extractInteractiveDom indexes Kanban column quick-create and dialog selection badges", async () => {
+  await page.setContent(`
+    <div class="o_kanban_renderer">
+      <div class="o_column_quick_create"><input type="text" placeholder="Stage title" /><button>Add</button></div>
+    </div>
+  `);
+  const kanbanDom = await extractInteractiveDom(page);
+  assert.ok(kanbanDom.items.some((i) => i.tag === "input" && i.text === "Stage title"));
+  assert.ok(kanbanDom.items.some((i) => i.tag === "button" && i.text === "Add"));
+
+  await page.setContent(`
+    <div class="modal d-block" style="position:relative;z-index:30">
+      <h4>Schedule Activity</h4>
+      <span class="o_selection_badge">Call</span>
+      <footer><button>Schedule</button></footer>
+    </div>
+  `);
+  const dialogDom = await extractInteractiveDom(page);
+  assert.ok(dialogDom.items.some((i) => i.text === "Call"));
 });

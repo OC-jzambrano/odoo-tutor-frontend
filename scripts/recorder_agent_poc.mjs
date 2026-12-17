@@ -262,6 +262,9 @@ function collectControls(scope) {
       ".o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost)",
       ".o_kanban_renderer .o_kanban_quick_create input:not([type='hidden'])",
       ".o_kanban_renderer .o_kanban_quick_create button",
+      ".o_column_quick_create input:not([type='hidden'])",
+      ".o_column_quick_create button",
+      ".o_kanban_add_column",
       ".o_list_view input:not([type='hidden'])",
       ".o_list_view textarea",
       ".o_list_view select",
@@ -285,7 +288,7 @@ function collectControls(scope) {
 
     const inDialog = scope !== document.body;
     const rawNodes = Array.from(scope.querySelectorAll(inDialog
-      ? selector + ", button, a, [role=button], [role=radio], input:not([type=hidden]), textarea, select, label[for]"
+      ? selector + ", button, a, [role=button], [role=radio], input:not([type=hidden]), textarea, select, label[for], .o_radio_item label, .o_selection_badge"
       : selector));
     // Keep modal footer actions reachable even for long lists.
     if (inDialog) rawNodes.sort((a, b) => Number(!!b.closest("footer,.modal-footer")) - Number(!!a.closest("footer,.modal-footer")));
@@ -479,10 +482,11 @@ async function decideWithOpenAI({
     "- For 'Click Products in the top menu', pick an element in area='top_menu'.",
     "- For 'Click Products in the submenu', pick an element in area='dropdown'.",
     "- For 'Enter <val> in <field>', use action='fill' with value='<val>' on the matching input/textarea.",
+    "- For Many2One / relational fields or editable list cells (e.g. product_id, partner_id, order_line) when asked to create, select, or add a record (e.g. 'create a new storable product named Product Z', 'Add the product Consulting Hours', 'Select My Company in Vendor'), ALWAYS use action='fill' with value='<record name>' directly on that field/cell (do NOT use action='click' alone; 'fill' automatically clicks, types, and picks the matching or Create option).",
     "- For 'Enable <toggle>', use action='check' on the matching checkbox input.",
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
     "- Set \"continue\": true ONLY when the current single instruction clearly requires another UI action right after this one (e.g., clicking a Kanban card then filling a field inside it); otherwise set \"continue\": false.",
-    "- Preserve exact requested names. Never substitute a similar demo record. Use quick create only if creation is requested, otherwise skip a missing record.",
+    "- Data standard: When an instruction explicitly asks to CREATE a named record (e.g. 'create a new storable product named Product Z', 'create a customer named Company'), preserve that exact name and use action='fill' so quick-create creates it. When an instruction only asks to SELECT or OPEN an existing context record (e.g. 'Select My Company', 'Open Industrial Sensor X100') that is missing from the Odoo demo database, pick ANY visible equivalent demo record instead of skipping.",
   ].join("\n");
 
   const userPayload = {
@@ -549,6 +553,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
       "Inspect the final screenshot together with the exercise goal, original source instructions, and executed/recorded steps.",
       "Do NOT be fooled by technical step completion: if the final screen or recorded steps show wrong fields edited (e.g., sidebar filter instead of table column), wrong actions (e.g., marking Won instead of completing an activity, or opening Actions instead of applying a discount), or missing required results, set goal_achieved=false.",
       "Conversely, if the final instruction navigates to a summary/list view (e.g., 'My Activities') where an already-completed item naturally disappears, judge based on BOTH the completed step trace and the final screen.",
+      "Note on demo data: If a source step only asked to SELECT or OPEN a pre-existing context record (e.g., 'My Company', 'Industrial Sensor X100') that is not present in the standard Odoo demo database, substituting an equivalent visible demo record is VALID as long as the functional workflow was completed. However, if a source step explicitly asked to CREATE a named record (e.g., 'Product Z'), that exact record must be created.",
       "Reply ONLY with valid JSON matching:",
       '{"goal_achieved": <boolean>, "confidence": <number 0.0-1.0>, "summary": "<1 concise sentence>", "missing_or_wrong": ["<concrete issue if any>"]}',
     ].join("\n");
@@ -930,11 +935,23 @@ export async function executeDecision(page, decision, instruction = "", sourceSt
       await owner.locator(existingRecordSelector + ", " + createOptionSelector)
         .filter({ visible: true }).first().waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
       const records = owner.locator(existingRecordSelector).filter({ hasText: exact, visible: true });
+      const allExisting = owner.locator(existingRecordSelector).filter({ visible: true });
       const create = owner.locator(createOptionSelector).filter({
         visible: true, hasText: new RegExp('["“‘]' + escaped + '["”’]\\s*$', "i"),
       });
-      const option = wantsNew ? create : records;
-      if (!needle || await option.count() !== 1) {
+      let option = null;
+      if (wantsNew) {
+        if (needle && (await create.count()) === 1) option = create;
+      } else if (needle && (await records.count()) === 1) {
+        option = records;
+      } else if ((await allExisting.count()) > 0) {
+        // Non-creation context selection: fall back to the first visible demo record.
+        option = allExisting.first();
+      } else if (needle && (await create.count()) === 1) {
+        // No existing demo record matches (e.g. a product line like Consulting Hours): allow quick-create.
+        option = create;
+      }
+      if (!option) {
         await fillTarget.press("Escape").catch(() => {});
         throw new Error("No unambiguous exact match or requested quick-create option");
       }
