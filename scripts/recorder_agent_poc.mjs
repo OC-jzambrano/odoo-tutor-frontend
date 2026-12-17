@@ -855,7 +855,19 @@ export async function executeDecision(page, decision, instruction = "", sourceSt
   await assertActive(loc);
 
   if (decision.action === "click") {
-    await loc.click({ timeout: 4000 });
+    let clickTarget = loc;
+    const isKanbanCard = await loc
+      .evaluate((el) => Boolean(el.classList?.contains("o_kanban_record")))
+      .catch(() => false);
+    if (isKanbanCard) {
+      const cardTitle = loc
+        .locator(".o_kanban_record_title, .oe_kanban_details strong, .o_kanban_record_top strong, .fw-bold")
+        .first();
+      if (await cardTitle.isVisible({ timeout: 500 }).catch(() => false)) {
+        clickTarget = cardTitle;
+      }
+    }
+    await clickTarget.click({ timeout: 4000 });
   } else if (decision.action === "fill") {
     await loc.click({ timeout: 4000 });
     const tagName = await loc.evaluate((el) => (el.tagName || "").toUpperCase()).catch(() => "");
@@ -1339,6 +1351,15 @@ async function main() {
             });
             recordUsage(subRes.model || AGENT_MODEL, subRes.usage);
             compoundDecision = subRes.decision;
+            if (
+              compoundDecision?.action === "skip" &&
+              /\b(already|complet|open|done|no further|nothing left)\b/i.test(String(compoundDecision?.reason || ""))
+            ) {
+              console.log(
+                `[recorder-agent] Step ${step.index} compound sub-turn ${subTurn} no-op (${compoundDecision.reason}); main action already succeeded.`
+              );
+              break;
+            }
             await executeDecision(page, compoundDecision, step.instruction);
             const subTarget = subDom.items.find((it) => it.idx === compoundDecision.idx) || null;
             console.log(
