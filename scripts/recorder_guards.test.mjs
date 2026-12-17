@@ -213,3 +213,17 @@ test("executeDecision verifies non-autocomplete fill values stick", async () => 
   await extractInteractiveDom(page);
   await executeDecision(page, { action: "fill", idx: 0, value: "10" }, "Enter 10 in Min Quantity");
 });
+
+test("executeDecision clicks Kanban card title instead of card footer", async () => {
+  await page.setContent(`
+    <div class="o_kanban_renderer">
+      <div class="o_kanban_record" style="width:240px;height:120px" onclick="document.title='card_bg'">
+        <div class="o_kanban_record_title" onclick="event.stopPropagation();document.title='opened_title'">Chatter Validation Opportunity</div>
+        <footer class="pt-1" style="height:80px" onclick="event.stopPropagation();document.title='footer_only'">Sales</footer>
+      </div>
+    </div>
+  `);
+  await extractInteractiveDom(page);
+  await executeDecision(page, { action: "click", idx: 0 }, "Open Chatter Validation Opportunity");
+  assert.equal(await page.title(), "opened_title");
+});
