@@ -243,53 +243,27 @@ function collectControls(scope) {
     // Clear previous agent markers
     document.querySelectorAll("[data-agent-idx]").forEach((el) => el.removeAttribute("data-agent-idx"));
 
-    const selector = [
-      ".o_menu_sections button",
-      ".o_menu_sections a",
-      ".o-dropdown--menu a",
-      ".o-dropdown--menu button",
-      ".o-dropdown--menu .o-dropdown-item",
-      ".o_control_panel button",
-      ".o_breadcrumb .breadcrumb-item a",
-      ".o_breadcrumb button",
-      ".o_form_statusbar button",
-      ".o_notebook_headers .nav-link",
-      ".o_form_view input:not([type='hidden'])",
-      ".o_form_view textarea",
-      ".o_form_view select",
-      ".o_form_view .o_radio_item label",
-      ".o_form_view .o_field_widget button",
-      ".o_kanban_renderer .o_kanban_record:not(.o_kanban_ghost)",
-      ".o_kanban_renderer .o_kanban_quick_create input:not([type='hidden'])",
-      ".o_kanban_renderer .o_kanban_quick_create button",
-      ".o_column_quick_create input:not([type='hidden'])",
-      ".o_column_quick_create button",
+    const genericSelector = [
+      "button",
+      "a",
+      "input:not([type='hidden'])",
+      "textarea",
+      "select",
+      "[role='button']",
+      "[role='tab']",
+      "[role='menuitem']",
+      "[role='radio']",
+      "[role='checkbox']",
+      ".o_radio_item label",
+      ".o_selection_badge",
+      ".o_kanban_record:not(.o_kanban_ghost)",
       ".o_kanban_add_column",
-      ".o_list_view input:not([type='hidden'])",
-      ".o_list_view textarea",
-      ".o_list_view select",
       ".o_list_view tbody tr.o_data_row td.o_data_cell",
-      ".o_list_view .o_field_x2many_list_row_add a",
-      ".o_list_view .o_data_row button",
-      ".o_dialog input:not([type='hidden'])",
-      ".o_dialog textarea",
-      ".o_dialog select",
-      ".o_dialog button",
-      ".modal.d-block input:not([type='hidden'])",
-      ".modal.d-block textarea",
-      ".modal.d-block select",
-      ".modal.d-block button",
-      ".o-mail-Chatter button",
-      ".o-mail-Chatter a",
-      ".o-mail-Activity button",
-      ".o-mail-ActivityListPopover button",
-      ".o-mail-ActivityButton",
+      "label[for]",
     ].join(", ");
 
     const inDialog = scope !== document.body;
-    const rawNodes = Array.from(scope.querySelectorAll(inDialog
-      ? selector + ", button, a, [role=button], [role=radio], input:not([type=hidden]), textarea, select, label[for], .o_radio_item label, .o_selection_badge"
-      : selector));
+    const rawNodes = Array.from(scope.querySelectorAll(genericSelector));
     // Keep modal footer actions reachable even for long lists.
     if (inDialog) rawNodes.sort((a, b) => Number(!!b.closest("footer,.modal-footer")) - Number(!!a.closest("footer,.modal-footer")));
     const seen = new Set();
@@ -299,19 +273,41 @@ function collectControls(scope) {
 
     for (const el of rawNodes) {
       if (seen.has(el) || !isVisible(el) || el.closest(".o_inactive_modal, [inert]")) continue;
-      // Ignore Tutor sidebar elements, search-panel sidebar/toggles, search-icon buttons, and table select-all checkboxes
+      if (el.disabled || el.getAttribute("aria-disabled") === "true") continue;
+      // Ignore Tutor sidebar elements, search-panel sidebar/toggles, systray/user menu noise, and table select-all checkboxes
       if (el.closest(".ai-sidebar, .ai-floating-button, .ai-recorder-panel")) continue;
-      if (el.closest(".o_search_panel")) continue;
+      if (el.closest(".o_search_panel, .o_menu_systray, .o_user_menu")) continue;
       if (el.closest(".o_searchview_dropdown_toggler")) continue;
       if (el.closest("thead .o_list_record_selector")) continue;
+      const tagUpper = (el.tagName || "").toUpperCase();
+      // Only index <label for="..."> when its linked control is hidden (e.g. Odoo radio/toggle pills), avoiding duplicate badges.
+      if (tagUpper === "LABEL" && !el.closest(".o_radio_item")) {
+        const forId = el.getAttribute("for");
+        if (forId) {
+          const linked = document.getElementById(forId);
+          if (linked && isVisible(linked)) continue;
+        }
+      }
+      // Skip child links/buttons nested inside an already-indexed Kanban card to avoid badge clutter.
+      if (!el.classList?.contains("o_kanban_record") && el.closest(".o_kanban_record") && !el.closest(".o_kanban_quick_create")) {
+        if (tagUpper === "A" && !cleanText(el.textContent)) continue;
+      }
       const ariaTitle = `${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""}`.trim();
       if (/toggle search panel/i.test(`${ariaTitle} ${el.textContent || ""}`)) {
         continue;
       }
-      if ((el.tagName || "").toUpperCase() === "BUTTON" && /^search\.{0,3}$/i.test(ariaTitle)) {
+      if (tagUpper === "BUTTON" && /^search\.{0,3}$/i.test(ariaTitle)) {
         continue;
       }
-      // Cap Kanban cards to first 15 visible cards and list cells to first visible data row.
+      // Viewport hit-test: skip controls covered by overlays/dropdowns/modals.
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      if (cx >= 0 && cy >= 0 && cx < window.innerWidth && cy < window.innerHeight) {
+        const hit = document.elementFromPoint(cx, cy);
+        if (hit && !el.contains(hit) && !hit.contains(el)) continue;
+      }
+      // Cap Kanban cards to first 15 visible cards and list cells to first visible data row (or active editing row).
       if (el.classList?.contains("o_kanban_record")) {
         if (kanbanCardsSeen >= 15) continue;
         kanbanCardsSeen += 1;
@@ -385,7 +381,7 @@ function collectControls(scope) {
           : {}),
       };
       items.push(entry);
-      if (items.length >= 90) break;
+      if (items.length >= 120) break;
     }
 
     return {
@@ -959,6 +955,28 @@ export async function executeDecision(page, decision, instruction = "", sourceSt
       await option.click({ timeout: 3500 });
       await option.waitFor({ state: "hidden", timeout: 2500 });
     } else {
+      // Verify non-autocomplete fill value actually stuck before tabbing away.
+      if (clean(typedValue)) {
+        const valueMatches = (actual) => {
+          if (actual === null || actual === undefined) return true;
+          const a = clean(actual);
+          const t = clean(typedValue);
+          if (a === t) return true;
+          const na = Number(a.replace(/,/g, ""));
+          const nt = Number(t.replace(/,/g, ""));
+          return Number.isFinite(na) && Number.isFinite(nt) && na === nt;
+        };
+        let actualVal = await fillTarget.inputValue().catch(() => null);
+        if (!valueMatches(actualVal)) {
+          await fillTarget.click({ timeout: 2000 }).catch(() => {});
+          await fillTarget.press("Control+a").catch(() => {});
+          await fillTarget.type(typedValue, { delay: 20, timeout: 4000 }).catch(() => {});
+          actualVal = await fillTarget.inputValue().catch(() => null);
+          if (!valueMatches(actualVal)) {
+            throw new Error(`Fill value did not stick (expected "${typedValue}", got "${actualVal}")`);
+          }
+        }
+      }
       await fillTarget.press("Tab").catch(() => {});
     }
   } else if (decision.action === "check") {

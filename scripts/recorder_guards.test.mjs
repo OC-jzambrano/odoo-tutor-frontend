@@ -177,3 +177,39 @@ test("extractInteractiveDom indexes Kanban column quick-create and dialog select
   const dialogDom = await extractInteractiveDom(page);
   assert.ok(dialogDom.items.some((i) => i.text === "Call"));
 });
+
+test("extractInteractiveDom indexes arbitrary visible buttons and skips occluded controls", async () => {
+  await page.setContent(`
+    <div class="o_form_view">
+      <div class="o_tax_totals_footer"><button type="button">Discount</button></div>
+      <div style="position:relative;width:120px;height:40px">
+        <button id="covered" style="position:absolute;inset:0;z-index:1">Covered</button>
+        <div style="position:absolute;inset:0;z-index:5;background:#fff">Overlay</div>
+      </div>
+    </div>
+  `);
+  const dom = await extractInteractiveDom(page);
+  assert.ok(dom.items.some((i) => i.text === "Discount"));
+  assert.ok(!dom.items.some((i) => i.text === "Covered"));
+});
+
+test("executeDecision verifies non-autocomplete fill values stick", async () => {
+  await page.setContent(`
+    <div class="o_form_view">
+      <input id="qty" type="text" value="0.00" oninput="this.value='0.00'" />
+    </div>
+  `);
+  await extractInteractiveDom(page);
+  await assert.rejects(
+    executeDecision(page, { action: "fill", idx: 0, value: "10" }, "Enter 10 in Min Quantity"),
+    /did not stick/
+  );
+
+  await page.setContent(`
+    <div class="o_form_view">
+      <input id="qty2" type="text" value="0.00" onchange="this.value='10.00'" />
+    </div>
+  `);
+  await extractInteractiveDom(page);
+  await executeDecision(page, { action: "fill", idx: 0, value: "10" }, "Enter 10 in Min Quantity");
+});
