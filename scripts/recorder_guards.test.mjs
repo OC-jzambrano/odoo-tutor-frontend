@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { estimateUsageUsd, executeDecision, extractInteractiveDom } from "./recorder_agent_poc.mjs";
-import { checkedVerdict, dismissBlockingAlertDialog, finishEdits, creationIntent, satisfiedAdvance } from "./lib/recorder_guards.mjs";
+import { checkedVerdict, dismissBlockingAlertDialog, finishEdits, creationIntent, satisfiedAdvance, optionalStepAdvance } from "./lib/recorder_guards.mjs";
 
 let browser, page;
 before(async () => {
@@ -91,6 +91,20 @@ test("a satisfied toggle only covers a two-step jump over Settings Save", () => 
   assert.equal(satisfiedAdvance(1, 2, steps), 1);
   assert.equal(satisfiedAdvance(1, 4, steps), 0);
   assert.equal(satisfiedAdvance(1, 3, [{}, { instruction: "Save" }]), 0);
+});
+
+test("optionalStepAdvance credits multi-step jumps only across consecutive optional steps", () => {
+  const steps = [
+    { is_optional: false },
+    { is_optional: true },
+    { is_optional: true },
+    { is_optional: false },
+  ];
+  assert.equal(optionalStepAdvance(1, 2, steps), 1);
+  // Starting at optional step 2, matching required step 4 lands on badge 5 -> covers steps 2, 3, 4
+  assert.equal(optionalStepAdvance(2, 5, steps), 3);
+  // Jumping across required step 1 must not be credited
+  assert.equal(optionalStepAdvance(1, 3, steps), 0);
 });
 
 test("dismissBlockingAlertDialog dismisses unexpected warning modals without touching form dialogs", async () => {

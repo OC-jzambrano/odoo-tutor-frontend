@@ -62,6 +62,7 @@ export function normalizeMcpExerciseDoc(doc, { exerciseId, sourceOdooVersion = "
                 index: Number(step.step_order || step.step_number || step.index || i + 1),
                 instruction,
                 hints,
+                is_optional: Boolean(step.is_optional),
             };
         })
         .filter(Boolean);
@@ -79,6 +80,42 @@ export function normalizeMcpExerciseDoc(doc, { exerciseId, sourceOdooVersion = "
         goal: clean(doc.goal || doc.title || doc.description || resolvedId),
         steps,
     };
+}
+
+export function applyOptionalFlagsToDraftSteps(steps = [], optionalStepIds = new Set()) {
+    const list = Array.isArray(steps) ? steps : [];
+    const idSet = optionalStepIds instanceof Set ? optionalStepIds : new Set(optionalStepIds || []);
+    const result = list.map((step) => {
+        const isOptional = step?.is_optional === true || (Boolean(step?.id) && idSet.has(step.id));
+        return {
+            ...step,
+            is_optional: isOptional,
+            optional_group: null,
+        };
+    });
+
+    let groupCounter = 0;
+    let i = 0;
+    while (i < result.length) {
+        if (!result[i].is_optional) {
+            i += 1;
+            continue;
+        }
+        let j = i;
+        while (j + 1 < result.length && result[j + 1].is_optional) {
+            j += 1;
+        }
+        if (j > i) {
+            groupCounter += 1;
+            const groupId = `opt_group_${groupCounter}`;
+            for (let k = i; k <= j; k += 1) {
+                result[k].optional_group = groupId;
+            }
+        }
+        i = j + 1;
+    }
+
+    return result;
 }
 
 export async function fetchExerciseViaMcp({
