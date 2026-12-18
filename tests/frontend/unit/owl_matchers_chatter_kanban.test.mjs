@@ -13,7 +13,7 @@ function makeButtonEl({ className = "", text = "", attrs = {} } = {}) {
         dataset: {},
         getAttribute: (k) => attrs[k] ?? null,
         closest(sel) {
-            if (sel.includes("button")) return el;
+            if (sel.split(",").some((s) => s.trim() === "button")) return el;
             return null;
         },
         matches: (sel) => sel.split(",").some((s) => className.includes(s.trim().replace(/^\./, ""))),
