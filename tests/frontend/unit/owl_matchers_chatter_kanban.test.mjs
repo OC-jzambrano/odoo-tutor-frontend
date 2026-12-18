@@ -38,26 +38,26 @@ describe("OWL Chatter & Kanban matchers", () => {
     it("normalizes Chatter and Kanban OWL controls into canonical semantic keys", () => {
         const logNote = normalizeDomEvent({
             domEventType: "click",
-            target: makeButtonEl({ className: "btn o-mail-Chatter-logNote", text: "Log note" }),
+            originalEvent: { target: makeButtonEl({ className: "btn o-mail-Chatter-logNote", text: "Log note" }) },
         });
         expect(logNote.meta.target_name).toBe("chatter.log_note");
 
         const sendBtn = normalizeDomEvent({
             domEventType: "click",
-            target: makeButtonEl({ className: "btn o-mail-Composer-send", text: "Log" }),
+            originalEvent: { target: makeButtonEl({ className: "btn o-mail-Composer-send", text: "Log" }) },
         });
         expect(sendBtn.meta.target_name).toBe("chatter.composer_send");
 
         const composer = normalizeDomEvent({
             domEventType: "change",
-            target: makeTextareaEl({ className: "o-mail-Composer-input", value: "Internal note" }),
+            originalEvent: { target: makeTextareaEl({ className: "o-mail-Composer-input", value: "Internal note" }) },
         });
         expect(composer.field).toBe("chatter.composer_input");
         expect(composer.meta.target_name).toBe("chatter.composer_input");
 
         const quickAdd = normalizeDomEvent({
             domEventType: "click",
-            target: makeButtonEl({ className: "btn btn-primary o_kanban_add", text: "Add" }),
+            originalEvent: { target: makeButtonEl({ className: "btn btn-primary o_kanban_add", text: "Add" }) },
         });
         expect(quickAdd.meta.target_name).toBe("kanban.quick_create_add");
     });

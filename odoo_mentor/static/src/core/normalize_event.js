@@ -545,7 +545,7 @@ export function normalizeDomEvent({
     else if (kind === "link") type = "link_clicked";
     else type = "click";
 
-    if (type !== "tab_changed" && type !== "card_clicked" && !autocompleteOption && !isRadioOrCheckClick) {
+    if (type !== "tab_changed" && !autocompleteOption && !isRadioOrCheckClick) {
       target_name = resolveButtonName(el);
       // some clicks are effectively on fields (e.g. checkbox)
       if (!target_name && kind === "field") {
