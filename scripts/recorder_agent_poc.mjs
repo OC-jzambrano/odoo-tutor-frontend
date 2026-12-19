@@ -1583,7 +1583,14 @@ async function main() {
 
           for (let dTurn = 1; dTurn <= maxDryTurns; dTurn += 1) {
             const dryBubble = page.locator(".ai-owl-dry-run-bubble").first();
-            if (!(await dryBubble.isVisible({ timeout: 2500 }).catch(() => false))) {
+            const allAccountedFor =
+              verifiedBadges.size + dryRunReport.skipped_steps.length >= dryRunReport.total_steps;
+            const bubbleWaitMs = allAccountedFor ? 2000 : 12000;
+            const bubbleVisible = await dryBubble
+              .waitFor({ state: "visible", timeout: bubbleWaitMs })
+              .then(() => true)
+              .catch(() => false);
+            if (!bubbleVisible) {
               console.log("[recorder-agent] Dry-Run bubble closed — Dry-Run finished!");
               dryRunReachedEnd = verifiedBadges.size + dryRunReport.skipped_steps.length === dryRunReport.total_steps;
               break;
@@ -1719,9 +1726,24 @@ async function main() {
               : decideHeuristic({ step: dryStep, domSnapshot: dryDom });
             recordUsage(dryRes.model || dryModel, dryRes.usage);
 
+            const isSettingsSave =
+              recordedStep?.target?.model === "res.config.settings" &&
+              (String(recordedStep?.target?.target_key || "").toLowerCase() === "execute" ||
+                String(recordedStep?.target?.target_key || "").toLowerCase().includes("save") ||
+                /\bsave\b/i.test(instr));
+            const reloadPromise = isSettingsSave
+              ? page.waitForEvent("load", { timeout: 12000 }).catch(() => null)
+              : null;
             const performed = await executeDecision(page, dryRes.decision, instr, exercise.steps).then(() => true).catch((err) => {
               console.warn(`[recorder-agent] Dry-Run action error on ${badge}: ${err?.message || err}`);
             });
+            if (performed && isSettingsSave) {
+              // Saving res.config.settings triggers an async Odoo web client reload; wait for
+              // the reload 'load' event first so we don't read the stale pre-reload bubble.
+              await reloadPromise;
+              await page.waitForSelector(".o_web_client", { timeout: 20000 }).catch(() => {});
+              await dryBubble.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
+            }
             if (performed) await markAdvanced();
           }
           dryRunReport.status = !dryRunReachedEnd
