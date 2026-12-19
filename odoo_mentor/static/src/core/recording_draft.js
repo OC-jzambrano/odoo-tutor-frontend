@@ -1605,6 +1605,13 @@ function canonicalizeSemanticTargetKey(token) {
     if (t === "chatter.composer_input" || t.includes("o-mail-composer-input")) {
         return "chatter.composer_input";
     }
+    if (
+        t === "chatter.mention_item" ||
+        t.includes("o-mail-navigablelist-item") ||
+        t.includes("o-mail-composer-suggestion")
+    ) {
+        return "chatter.mention_item";
+    }
     if (t === "kanban.quick_create_add" || t.includes("o_kanban_add") || t.includes("o-kanban-add")) {
         return "kanban.quick_create_add";
     }

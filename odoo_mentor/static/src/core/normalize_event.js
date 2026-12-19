@@ -295,6 +295,12 @@ function resolveButtonName(el) {
   if (/\bo-mail-Chatter-sendMessage\b/.test(cls)) return "chatter.send_message";
   if (/\bo-mail-Chatter-activity\b/.test(cls)) return "chatter.activity";
   if (/\bo-mail-Composer-send\b/.test(cls)) return "chatter.composer_send";
+  if (
+    /\bo-mail-NavigableList-item\b|\bo-mail-Composer-suggestion\b/.test(cls) ||
+    btn.closest?.(".o-mail-NavigableList-item, .o-mail-Composer-suggestion")
+  ) {
+    return "chatter.mention_item";
+  }
 
   // Odoo object/action buttons
   const name = btn.getAttribute?.("name");
