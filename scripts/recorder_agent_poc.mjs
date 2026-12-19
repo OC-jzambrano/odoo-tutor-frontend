@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 import { applyOptionalFlagsToDraftSteps, fetchExerciseViaMcp } from "./lib/mcp_exercise_loader.mjs";
+import { fetchModuleUiDeltaFromGitHub } from "./lib/odoo_ui_delta.mjs";
 
 const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
 const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
@@ -43,6 +44,8 @@ const RUN_DRY_RUN =
       ? true
       : String(process.env.RUN_DRY_RUN || "true").toLowerCase() !== "false";
 const USE_VISION = String(process.env.USE_VISION || "true").toLowerCase() !== "false";
+const ENABLE_UI_DELTA = String(process.env.ENABLE_UI_DELTA || "true").toLowerCase() !== "false";
+const UI_DELTA_FILE = (process.env.UI_DELTA_FILE || "").trim();
 
 // Approximate USD per 1M tokens for cost reporting.
 const MODEL_PRICING = {
@@ -1111,6 +1114,40 @@ async function main() {
         `[recorder-agent] Odoo docs RAG (${initialDocs.collectionName || ODOO_VERSION}): ${initialDocs.hitCount} initial excerpt(s)`
       );
     }
+    const uiDeltaStats = { enabled: ENABLE_UI_DELTA, ok: false, addon: "", chars: 0 };
+    if (ENABLE_UI_DELTA) {
+      let uiDeltaContext = "";
+      if (UI_DELTA_FILE && fs.existsSync(UI_DELTA_FILE)) {
+        try {
+          const cached = JSON.parse(fs.readFileSync(UI_DELTA_FILE, "utf8"));
+          uiDeltaContext = String(cached?.formattedContext || "").trim();
+          uiDeltaStats.ok = Boolean(uiDeltaContext);
+          uiDeltaStats.addon = String(cached?.addon || exercise.required_module || "");
+        } catch (err) {
+          console.warn(`[recorder-agent] Failed to read UI_DELTA_FILE: ${err?.message || err}`);
+        }
+      } else {
+        const deltaRes = await fetchModuleUiDeltaFromGitHub({
+          moduleName: exercise.required_module || "",
+          sourceVersion: exercise.source_odoo_version || SOURCE_ODOO_VERSION,
+          targetVersion: ODOO_VERSION,
+          githubToken: process.env.GITHUB_TOKEN || "",
+          maxChars: 1400,
+        });
+        uiDeltaStats.ok = Boolean(deltaRes?.ok);
+        uiDeltaStats.addon = String(deltaRes?.addon || "");
+        uiDeltaContext = String(deltaRes?.formattedContext || "").trim();
+      }
+      if (uiDeltaContext) {
+        uiDeltaStats.chars = uiDeltaContext.length;
+        exerciseDocsContext = exerciseDocsContext
+          ? `${exerciseDocsContext}\n\n${uiDeltaContext}`
+          : uiDeltaContext;
+        console.log(
+          `[recorder-agent] Loaded XML UI Delta for ${uiDeltaStats.addon} (${uiDeltaStats.chars} chars)`
+        );
+      }
+    }
     await loginToOdoo(page);
     await openTargetApp(page, exercise);
 
@@ -1773,6 +1810,7 @@ async function main() {
             retry_queries: (priorReport.rag.retry_queries || 0) + (ragStats.retry_queries || 0),
           }
         : ragStats,
+      ui_delta: priorReport?.ui_delta?.chars ? priorReport.ui_delta : uiDeltaStats,
       video: VIDEO_FILENAME,
       executed_steps:
         PHASE === "dry_run_only" && Array.isArray(priorReport?.executed_steps)
