@@ -50,6 +50,16 @@ test("creation stays strict while non-create selection falls back to visible dem
   await extractInteractiveDom(page);
   await executeDecision(page, decision, "Select Company");
   assert.equal(await page.title(), "demo_selected");
+
+  // Non-create selection on a no_create Many2One clears an unmatched filter to pick a demo record
+  await page.setContent(`<div class="o_form_view"><div class="o-autocomplete">
+    <input oninput="document.getElementById('demo-item').style.display = this.value ? 'none' : 'list-item'">
+    <ul class="o-autocomplete--dropdown-menu">
+      <li id="demo-item" class="ui-menu-item"><a onclick="document.title='cleared_demo';this.parentElement.remove()">Acoustic Bloc Screens</a></li>
+    </ul></div></div>`);
+  await extractInteractiveDom(page);
+  await executeDecision(page, { action: "fill", idx: 0, value: "Industrial Sensor X100" }, "Select Industrial Sensor X100 from the dropdown.");
+  assert.equal(await page.title(), "cleared_demo");
 });
 
 test("save editable lists and flag outstanding validation errors", async () => {

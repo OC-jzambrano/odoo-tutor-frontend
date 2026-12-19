@@ -485,7 +485,7 @@ async function decideWithOpenAI({
     "- For 'Enable <toggle>', use action='check' on the matching checkbox input.",
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
     "- Set \"continue\": true ONLY when the current single instruction clearly requires another UI action right after this one (e.g., clicking a Kanban card then filling a field inside it); otherwise set \"continue\": false.",
-    "- Data standard: When an instruction explicitly asks to CREATE a named record (e.g. 'create a new storable product named Product Z', 'create a customer named Company'), preserve that exact name and use action='fill' so quick-create creates it. When an instruction only asks to SELECT, OPEN, or ACT ON a pre-existing context record (e.g. 'Select My Company', 'Open Industrial Sensor X100', 'Click Apply on the Industrial Sensor X100 line') that is missing from the clean Odoo demo database (and was not created earlier in this exercise), pick or act on the matching edited/visible demo row or card instead of skipping.",
+    "- Data standard: When an instruction explicitly asks to CREATE a named record (e.g. 'create a new storable product named Product Z', 'create a customer named Company'), preserve that exact name and use action='fill' so quick-create creates it. When an instruction only asks to SELECT, OPEN, or ACT ON a pre-existing context record (e.g. 'Select My Company', 'Open Industrial Sensor X100', 'Click Apply on the Industrial Sensor X100 line') that is missing from the clean Odoo demo database (and was not created earlier in this exercise), NEVER return action='skip' — pick or act on the matching edited/visible demo record, dropdown option, or row instead.",
   ].join("\n");
 
   const userPayload = {
@@ -961,6 +961,18 @@ export async function executeDecision(page, decision, instruction = "", sourceSt
       } else if (needle && (await create.count()) === 1) {
         // No existing demo record matches (e.g. a product line like Consulting Hours): allow quick-create.
         option = create;
+      }
+      if (!option && !wantsNew && needle) {
+        // Typed name filtered out all demo records and quick-create is unavailable (e.g. no_create):
+        // clear the filter so Odoo reloads real demo records and pick the first visible one.
+        await fillTarget.fill("");
+        await fillTarget.click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(450);
+        await owner.locator(existingRecordSelector).filter({ visible: true }).first()
+          .waitFor({ state: "visible", timeout: 2000 }).catch(() => {});
+        if ((await allExisting.count()) > 0) {
+          option = allExisting.first();
+        }
       }
       if (!option) {
         await fillTarget.press("Escape").catch(() => {});
