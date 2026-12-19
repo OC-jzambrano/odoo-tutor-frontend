@@ -60,6 +60,17 @@ describe("OWL Chatter & Kanban matchers", () => {
             originalEvent: { target: makeButtonEl({ className: "btn btn-primary o_kanban_add", text: "Add" }) },
         });
         expect(quickAdd.meta.target_name).toBe("kanban.quick_create_add");
+
+        const mentionItem = normalizeDomEvent({
+            domEventType: "click",
+            originalEvent: {
+                target: makeButtonEl({
+                    className: "o-mail-NavigableList-item d-flex",
+                    text: "Mitchell Admin (admin@example.com)",
+                }),
+            },
+        });
+        expect(mentionItem.meta.target_name).toBe("chatter.mention_item");
     });
 
     it("matches legacy CSS Chatter draft steps against canonical normalized events", () => {
@@ -90,6 +101,20 @@ describe("OWL Chatter & Kanban matchers", () => {
             dom: {},
         };
         expect(doesEventMatchDraftStep(legacyComposerStep, canonicalComposerEvent)).toBe(true);
+
+        const mentionStep = {
+            instruction: "Click Mitchell Admin",
+            target: { action: "click", model: null, field: null, target_key: "chatter.mention_item" },
+            target_hint: { kind: "button", label: "Mitchell Admin" },
+        };
+        const mentionEvent = {
+            type: "button_clicked",
+            field: null,
+            label: "Administrator",
+            meta: { target_name: "chatter.mention_item", model: "crm.lead" },
+            dom: {},
+        };
+        expect(doesEventMatchDraftStep(mentionStep, mentionEvent)).toBe(true);
     });
 
     it("resolves Chatter and Kanban semantic hints to visible DOM elements", () => {

@@ -257,6 +257,16 @@ export function resolveTargetElement(target, root = typeof document !== "undefin
     } else if (lowered === "chatter.composer_send" || lowered.includes("o-mail-composer-send")) {
       const sendBtn = findFirstVisible(root, ["button.o-mail-Composer-send"]);
       if (sendBtn) return sendBtn;
+    } else if (
+      lowered === "chatter.mention_item" ||
+      lowered.includes("o-mail-navigablelist-item") ||
+      lowered.includes("o-mail-composer-suggestion")
+    ) {
+      const mentionItem = findFirstVisible(root, [
+        ".o-mail-NavigableList-item",
+        ".o-mail-Composer-suggestion",
+      ]);
+      if (mentionItem) return mentionItem;
     } else if (lowered === "kanban.quick_create_add" || lowered.includes("o_kanban_add")) {
       const addBtn = findFirstVisible(root, ["button.o_kanban_add"]);
       if (addBtn) return addBtn;
