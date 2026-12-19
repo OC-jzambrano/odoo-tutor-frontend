@@ -1731,12 +1731,16 @@ async function main() {
               (String(recordedStep?.target?.target_key || "").toLowerCase() === "execute" ||
                 String(recordedStep?.target?.target_key || "").toLowerCase().includes("save") ||
                 /\bsave\b/i.test(instr));
+            const reloadPromise = isSettingsSave
+              ? page.waitForEvent("load", { timeout: 12000 }).catch(() => null)
+              : null;
             const performed = await executeDecision(page, dryRes.decision, instr, exercise.steps).then(() => true).catch((err) => {
               console.warn(`[recorder-agent] Dry-Run action error on ${badge}: ${err?.message || err}`);
             });
             if (performed && isSettingsSave) {
-              // Saving res.config.settings triggers a full Odoo web client reload; wait for
-              // the reloaded web client and Dry-Run bubble before reading the next badge.
+              // Saving res.config.settings triggers an async Odoo web client reload; wait for
+              // the reload 'load' event first so we don't read the stale pre-reload bubble.
+              await reloadPromise;
               await page.waitForSelector(".o_web_client", { timeout: 20000 }).catch(() => {});
               await dryBubble.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
             }
