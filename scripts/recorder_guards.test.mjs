@@ -93,7 +93,7 @@ test("a satisfied toggle only covers a two-step jump over Settings Save", () => 
   assert.equal(satisfiedAdvance(1, 3, [{}, { instruction: "Save" }]), 0);
 });
 
-test("optionalStepAdvance credits multi-step jumps only across consecutive optional steps", () => {
+test("optionalStepAdvance credits multi-step jumps across optional steps and Many2One change+click pairs", () => {
   const steps = [
     { is_optional: false },
     { is_optional: true },
@@ -105,6 +105,16 @@ test("optionalStepAdvance credits multi-step jumps only across consecutive optio
   assert.equal(optionalStepAdvance(2, 5, steps), 3);
   // Jumping across required step 1 must not be credited
   assert.equal(optionalStepAdvance(1, 3, steps), 0);
+
+  // Many2One fill fires change + click on the same field in one turn -> badge advances by 2
+  const m2oSteps = [
+    { is_optional: false, target: { action: "change", field: "product_id", target_key: "product_id" } },
+    { is_optional: false, target: { action: "click", field: "product_id", target_key: "product_id" } },
+    { is_optional: false, target: { action: "change", field: "quantity", target_key: "quantity" } },
+  ];
+  assert.equal(optionalStepAdvance(1, 3, m2oSteps), 2);
+  // Different fields must NOT be credited as a Many2One pair
+  assert.equal(optionalStepAdvance(2, 4, m2oSteps), 0);
 });
 
 test("dismissBlockingAlertDialog dismisses unexpected warning modals without touching form dialogs", async () => {

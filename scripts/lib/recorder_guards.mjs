@@ -152,11 +152,26 @@ export function satisfiedAdvance(current, next, steps) {
   return next === current + 2 && settingsSave ? 2 : 0;
 }
 
-// Mirror recording_draft's optional-step lookahead: when Dry-Run advances past one or
-// more consecutive optional steps to match the next step, count all traversed steps.
+// Mirror recording_draft's optional-step lookahead and Many2One change+click pairs:
+// when Dry-Run advances past one or more consecutive optional steps, OR when a single
+// Many2One autocomplete fill fires both `change` and `click` on the same field/target_key,
+// count all traversed steps.
 export function optionalStepAdvance(current, next, steps = []) {
   if (next === current + 1) return 1;
   if (!(next > current + 1) || !Array.isArray(steps)) return 0;
+  if (next === current + 2) {
+    const first = steps[current - 1]?.target;
+    const second = steps[current]?.target;
+    const key1 = String(first?.field || first?.target_key || "").trim().toLowerCase();
+    const key2 = String(second?.field || second?.target_key || "").trim().toLowerCase();
+    const a1 = String(first?.action || "").trim().toLowerCase();
+    const a2 = String(second?.action || "").trim().toLowerCase();
+    const isSameFieldPair =
+      Boolean(key1) &&
+      key1 === key2 &&
+      ((a1 === "change" && a2 === "click") || (a1 === "click" && a2 === "change"));
+    if (isSameFieldPair) return 2;
+  }
   const skipped = steps.slice(current - 1, next - 2);
   return skipped.length > 0 && skipped.every((s) => s?.is_optional === true) ? next - current : 0;
 }
