@@ -6745,7 +6745,7 @@ export class AiSidebar extends Component {
             }
 
             const allowExercisePromptWhileActive = this._isExerciseResumePromptText(cleaned);
-            const exerciseId = this._registerExercisePrompt(this._extractExerciseId(msg), {
+            let exerciseId = this._registerExercisePrompt(this._extractExerciseId(msg), {
                 allowWhileActive: allowExercisePromptWhileActive,
             });
             const isWelcomePrompt = this._isWelcomePromptPayload(msg);
@@ -6776,6 +6776,10 @@ export class AiSidebar extends Component {
                     preservePreview: true,
                     completedMessage: cleaned || "",
                 });
+                const nextMissionId = this._normalizeExerciseId(msg.next_exercise_id);
+                if (nextMissionId) {
+                    exerciseId = this._registerExercisePrompt(nextMissionId);
+                }
             }
 
             const normalized = normalizeAssistantTextForCompare(cleaned);
