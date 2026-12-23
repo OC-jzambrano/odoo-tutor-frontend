@@ -405,6 +405,7 @@ async function main() {
       .locator(
         '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:text-is("Sí"), #offcanvasAiSidebar button:text-is("Yes")'
       )
+      .locator("visible=true")
       .first();
 
     // Only send CHAT_PROMPT if onboarding didn't already start or offer the exercise
@@ -417,12 +418,9 @@ async function main() {
       console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
       await composer.fill(CHAT_PROMPT);
       await composer.press("Enter");
-      // Wait for either the Yes confirmation button or a real bot reply (not the initial welcome banner)
-      await Promise.race([
-        yesBtn.waitFor({ state: "visible", timeout: 25000 }).catch(() => {}),
-        waitForTutorUpdate(page, tutorState, 25000).catch(() => {}),
-      ]);
-      await page.waitForTimeout(1500);
+      // Wait directly for the Yes confirmation button (or fallback after 15s)
+      await yesBtn.waitFor({ state: "visible", timeout: 25000 }).catch(() => {});
+      await page.waitForTimeout(800);
       tutorState = await readTutorState(page);
       console.log(`[tutor-e2e] Bot reply: ${tutorState.activeText || "(none)"}`);
       if (
@@ -479,6 +477,7 @@ async function main() {
           .locator(
             '.ai-owl-exercise-choice-yes, #offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, button:has-text("Yes"), button:has-text("Sí")'
           )
+          .locator("visible=true")
           .first();
         if (await confirmYes.isVisible({ timeout: 2000 }).catch(() => false)) {
           console.log(`[tutor-e2e] Turn ${turn} -> accepting Tutor exercise confirmation (Yes)`);
@@ -522,6 +521,7 @@ async function main() {
             .locator(
               '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:has-text("Yes"), #offcanvasAiSidebar button:has-text("Sí"), #offcanvasAiSidebar button:has-text("Start")'
             )
+            .locator("visible=true")
             .first();
           if (await nextYesBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
             await nextYesBtn.click();
