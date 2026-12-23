@@ -1,0 +1,48 @@
+{
+  "exercise_id": "ex-project-tasks-02-filter-and-group",
+  "learning_path_id": "path-project-tasks-management",
+  "mission_order": 2,
+  "source_exercise_id": "project_management-ex-project-view-and-filter-all-tasks-by-01",
+  "source_odoo_version": "20",
+  "required_module": "project",
+  "app_menu_xmlid": "project.menu_main_pm",
+  "app_name": "Project",
+  "goal": "Open All Tasks in Project, filter by My Tasks, and group tasks by Project",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Open Tasks in the Project top menu.",
+      "hints": [
+        "Click Tasks in the top navigation bar."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click All Tasks in the Tasks menu.",
+      "hints": [
+        "Open the All Tasks view."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Open the Search dropdown menu in the top search bar.",
+      "hints": [
+        "Click the down-arrow toggle inside the Search bar to show Filters and Group By."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Select My Tasks under Filters.",
+      "hints": [
+        "Click 'My Tasks' in the Filters column of the search dropdown."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Select Project under Group By.",
+      "hints": [
+        "Click 'Project' in the Group By column of the search dropdown."
+      ]
+    }
+  ]
+}

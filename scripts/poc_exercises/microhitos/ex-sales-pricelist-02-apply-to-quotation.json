@@ -1,0 +1,62 @@
+{
+  "exercise_id": "ex-sales-pricelist-02-apply-to-quotation",
+  "learning_path_id": "path-sales-pricelist",
+  "mission_order": 2,
+  "source_exercise_id": "ex-sales-create-pricelist-and-apply-to-order",
+  "source_odoo_version": "20",
+  "required_module": "sale_management",
+  "app_menu_xmlid": "sale.sale_menu_root",
+  "app_name": "Sales",
+  "goal": "Create a new quotation with a customer and an Acoustic Bloc Screens product line and confirm the order",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Open Orders in the Sales top menu and click Quotations.",
+      "hints": [
+        "Navigate to Orders -> Quotations."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click New to create a new quotation.",
+      "hints": [
+        "Use the New button at the top-left of Quotations."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Select an existing customer in the Customer field.",
+      "hints": [
+        "Click Customer and pick any visible company from the dropdown."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Click Add a product in the Order Lines tab.",
+      "hints": [
+        "Click 'Add a product' inside the Order Lines table."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Type Acoustic in the Product field and select Acoustic Bloc Screens.",
+      "hints": [
+        "Pick Acoustic Bloc Screens (or any visible product) from the Product dropdown."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Set Quantity to 3 on the order line.",
+      "hints": [
+        "Edit the Quantity column and enter 3."
+      ]
+    },
+    {
+      "index": 7,
+      "instruction": "Click Confirm to confirm the sales order.",
+      "hints": [
+        "Click the Confirm button in the top-left header of the quotation form."
+      ]
+    }
+  ]
+}
