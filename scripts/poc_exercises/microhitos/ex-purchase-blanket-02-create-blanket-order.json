@@ -1,0 +1,62 @@
+{
+  "exercise_id": "ex-purchase-blanket-02-create-blanket-order",
+  "learning_path_id": "path-purchase-blanket-order",
+  "mission_order": 2,
+  "source_exercise_id": "ex-purchase-blanket-order",
+  "source_odoo_version": "20",
+  "required_module": "purchase",
+  "app_menu_xmlid": "purchase.menu_purchase_root",
+  "app_name": "Purchase",
+  "goal": "Create a new Request for Quotation for 100 units of Acoustic Bloc Screens and confirm the purchase order",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Open Orders in the Purchase top menu and click Requests for Quotation.",
+      "hints": [
+        "Navigate to Orders -> Requests for Quotation."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click New to create a new Request for Quotation.",
+      "hints": [
+        "Use the New button at the top-left of the list."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Select an existing vendor in the Vendor field.",
+      "hints": [
+        "Click Vendor and pick any visible vendor from the dropdown."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Click Add a product in the Products tab.",
+      "hints": [
+        "Click 'Add a product' inside the Products table."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Type Acoustic in the Product field and select Acoustic Bloc Screens.",
+      "hints": [
+        "Pick Acoustic Bloc Screens (or any visible product) from the Product dropdown."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Set Quantity to 100 on the product line.",
+      "hints": [
+        "Edit the Quantity column and enter 100."
+      ]
+    },
+    {
+      "index": 7,
+      "instruction": "Click Confirm Order to confirm the purchase order.",
+      "hints": [
+        "Click Confirm Order in the top-left header of the form."
+      ]
+    }
+  ]
+}

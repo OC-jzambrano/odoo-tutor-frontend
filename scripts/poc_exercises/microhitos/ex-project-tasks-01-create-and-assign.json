@@ -1,0 +1,55 @@
+{
+  "exercise_id": "ex-project-tasks-01-create-and-assign",
+  "learning_path_id": "path-project-tasks-management",
+  "mission_order": 1,
+  "source_exercise_id": "project_management-ex-project-view-and-filter-all-tasks-by-01",
+  "source_odoo_version": "20",
+  "required_module": "project",
+  "app_menu_xmlid": "project.menu_main_pm",
+  "app_name": "Project",
+  "goal": "Open All Tasks in Project and create a new task named Q1 Audit Task assigned to an existing project",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Open Tasks in the Project top menu.",
+      "hints": [
+        "Click Tasks in the top navigation bar."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click All Tasks in the Tasks menu.",
+      "hints": [
+        "Open the All Tasks view."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Click New to create a new task.",
+      "hints": [
+        "Use the New button at the top-left of All Tasks."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Enter Q1 Audit Task in the Task Title field.",
+      "hints": [
+        "Type 'Q1 Audit Task' in the main title input."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Select an existing project in the Project field.",
+      "hints": [
+        "Click Project and choose any visible project from the dropdown."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Save the task.",
+      "hints": [
+        "Click the cloud Save icon at the top-left of the form."
+      ]
+    }
+  ]
+}
