@@ -1385,6 +1385,10 @@ export class AiSidebar extends Component {
             this._flashCopyValueSpan(span, copied, segment.copyLabel);
         };
 
+        span.addEventListener("mousedown", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+        });
         span.addEventListener("click", doCopy);
         span.addEventListener("keydown", (ev) => {
             if (ev.key === "Enter" || ev.key === " ") doCopy(ev);

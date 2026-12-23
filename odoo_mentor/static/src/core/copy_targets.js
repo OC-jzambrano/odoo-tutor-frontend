@@ -33,9 +33,18 @@ export function buildCopySegments(text, targets) {
         continue;
       }
 
-      const before = seg.text.slice(0, idx);
+      let before = seg.text.slice(0, idx);
       const matched = seg.text.slice(idx, idx + needle.length);
-      const after = seg.text.slice(idx + needle.length);
+      let after = seg.text.slice(idx + needle.length);
+
+      // Strip redundant surrounding quotes around the copyable value chip
+      if (
+        (before.endsWith('"') && after.startsWith('"')) ||
+        (before.endsWith("'") && after.startsWith("'"))
+      ) {
+        before = before.slice(0, -1);
+        after = after.slice(1);
+      }
 
       if (before) nextSegments.push({ text: before, isCopy: false });
       nextSegments.push({
