@@ -127,28 +127,36 @@ async function openTutorSidebarAndBypassOnboarding(page) {
 }
 
 async function readTutorState(page) {
-  return page.evaluate(() => {
-    const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-    const received = Array.from(
-      document.querySelectorAll("#offcanvasAiSidebar .nlux-comp-chatItem--received")
-    )
-      .map((n) => cleanText(n.innerText || n.textContent))
-      .filter(Boolean);
-    const previewEl = document.querySelector(".ai-owl-preview");
-    const previewText = cleanText(
-      document.querySelector(".ai-owl-preview-text")?.innerText ||
-        document.querySelector(".ai-owl-preview-text")?.textContent ||
-        ""
-    );
-    const previewCompleted = Boolean(previewEl?.classList?.contains("is-completed"));
-    return {
-      received,
-      latestReceived: received[received.length - 1] || "",
-      previewText,
-      previewCompleted,
-      activeText: previewText || received[received.length - 1] || "",
-    };
-  });
+  try {
+    return await page.evaluate(() => {
+      const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+      const received = Array.from(
+        document.querySelectorAll("#offcanvasAiSidebar .nlux-comp-chatItem--received")
+      )
+        .map((n) => cleanText(n.innerText || n.textContent))
+        .filter(Boolean);
+      const previewEl = document.querySelector(".ai-owl-preview");
+      const previewText = cleanText(
+        document.querySelector(".ai-owl-preview-text")?.innerText ||
+          document.querySelector(".ai-owl-preview-text")?.textContent ||
+          ""
+      );
+      const previewCompleted = Boolean(previewEl?.classList?.contains("is-completed"));
+      return {
+        received,
+        latestReceived: received[received.length - 1] || "",
+        previewText,
+        previewCompleted,
+        activeText: previewText || received[received.length - 1] || "",
+      };
+    });
+  } catch (err) {
+    // Odoo Settings -> Save triggers a full page reload; tolerate transient navigation errors.
+    if (/execution context was destroyed|cannot find context|target closed/i.test(String(err?.message || err))) {
+      return { received: [], latestReceived: "", previewText: "", previewCompleted: false, activeText: "" };
+    }
+    throw err;
+  }
 }
 
 async function waitForTutorUpdate(page, prevState, timeoutMs = 20000) {
