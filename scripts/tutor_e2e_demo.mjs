@@ -375,6 +375,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
+    ignoreHTTPSErrors: true,
     recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } },
     ...(FORWARDED_HOST
       ? {
@@ -418,6 +419,14 @@ async function main() {
       await composer.press("Enter");
       tutorState = await waitForTutorUpdate(page, tutorState, 30000);
       console.log(`[tutor-e2e] Bot reply: ${tutorState.activeText || "(none)"}`);
+      if (
+        /trial\s+service\s+is\s+unavailable|service\s+unavailable|requires\s+an\s+https\s+origin|authentication\s+failed|rejected\s+the\s+request/i.test(
+          `${tutorState.activeText || ""} ${tutorState.lastBotMessage || ""}`
+        )
+      ) {
+        await page.screenshot({ path: path.join(OUT_DIR, "tutor-01-error.png") });
+        throw new Error(`Tutor backend unavailable: ${tutorState.activeText || tutorState.lastBotMessage}`);
+      }
     } else {
       console.log(`[tutor-e2e] Exercise already offered/started: ${tutorState.activeText || "(none)"}`);
     }
