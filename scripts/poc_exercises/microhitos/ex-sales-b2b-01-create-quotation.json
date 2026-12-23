@@ -7,7 +7,7 @@
   "required_module": "sale_management",
   "app_menu_xmlid": "sale.sale_menu_root",
   "app_name": "Sales",
-  "goal": "Create a B2B sales quotation with a customer and two service product lines with custom quantities and unit prices",
+  "goal": "Create a B2B sales quotation with a customer and two product lines with custom quantity and unit prices",
   "steps": [
     {
       "index": 1,
@@ -20,7 +20,7 @@
       "index": 2,
       "instruction": "Select an existing customer in the Customer field.",
       "hints": [
-        "Click the Customer field and pick any visible company from the dropdown."
+        "Click the Customer field and pick any visible company from the dropdown (for example, Azure Interior or Deco Addict)."
       ]
     },
     {
@@ -32,9 +32,9 @@
     },
     {
       "index": 4,
-      "instruction": "Select a product on the first order line.",
+      "instruction": "Type Acoustic in the Product field on the first order line and select Acoustic Bloc Screens.",
       "hints": [
-        "Pick any visible product from the Product dropdown on the new line."
+        "Click the Product input on the newly added line, type 'Acoustic', and pick Acoustic Bloc Screens (or any visible product) from the dropdown."
       ]
     },
     {
@@ -60,16 +60,16 @@
     },
     {
       "index": 8,
-      "instruction": "Select a product on the second order line.",
+      "instruction": "Type Cabinet in the Product field on the second order line and select Cabinet with Doors.",
       "hints": [
-        "Pick any visible product from the Product dropdown on the second line."
+        "Click the Product input on the second line, type 'Cabinet', and pick Cabinet with Doors (or any visible product) from the dropdown."
       ]
     },
     {
       "index": 9,
-      "instruction": "Set Unit Price to 50 on the second order line.",
+      "instruction": "Set Unit Price to 50 on the second order line and save the quotation.",
       "hints": [
-        "Edit the Unit Price column of the second order line and enter 50."
+        "Edit the Unit Price column of the second order line, enter 50, and click the cloud Save icon."
       ]
     }
   ]
