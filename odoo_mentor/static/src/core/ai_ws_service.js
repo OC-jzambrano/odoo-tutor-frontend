@@ -252,6 +252,7 @@ async function getWsConfig() {
     plansUrl: resolveTutorPlansUrl(config?.plans_url),
     userLang: normalizeTutorLang(config?.user_lang || config?.odoo_lang),
     odooLang: String(config?.odoo_lang || "").trim() || null,
+    sampleRecords: config?.sample_records && typeof config.sample_records === "object" ? config.sample_records : null,
   };
 }
 
@@ -734,6 +735,7 @@ export const aiWsService = {
           ...context,
           installed_modules,
           ...(lang ? { lang } : {}),
+          ...(wsConfig.sampleRecords ? { sample_records: wsConfig.sampleRecords } : {}),
         },
       };
 
