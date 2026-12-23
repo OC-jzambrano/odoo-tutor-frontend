@@ -181,6 +181,11 @@ export function resolveTargetElement(target, root = typeof document !== "undefin
   if (!target || !root) return null;
 
   if (target.kind === "field" && target.field) {
+    const loweredField = foldText(target.field);
+    if (loweredField === "chatter.composer_input" || loweredField.includes("o-mail-composer-input")) {
+      const composer = findFirstVisible(root, ["textarea.o-mail-Composer-input", ".o-mail-Composer-input"]);
+      if (composer) return composer;
+    }
     const f = escapeAttr(target.field);
     const wrapper = findFirstVisible(root, [
       `[data-odoo-field="${f}"]`,
@@ -224,6 +229,7 @@ export function resolveTargetElement(target, root = typeof document !== "undefin
     } else if (
       lowered === "list.create" ||
       lowered === "form.create" ||
+      lowered === "kanban.create" ||
       lowered === "create" ||
       lowered === "new" ||
       lowered === "nuevo" ||
@@ -239,6 +245,41 @@ export function resolveTargetElement(target, root = typeof document !== "undefin
     } else if (lowered === "form.discard" || lowered === "discard" || lowered === "descartar") {
       const discardBtn = findFirstVisible(root, ["button.o_form_button_cancel"]);
       if (discardBtn) return discardBtn;
+    } else if (lowered === "chatter.log_note" || lowered.includes("o-mail-chatter-lognote")) {
+      const logNoteBtn = findFirstVisible(root, ["button.o-mail-Chatter-logNote"]);
+      if (logNoteBtn) return logNoteBtn;
+    } else if (lowered === "chatter.send_message" || lowered.includes("o-mail-chatter-sendmessage")) {
+      const sendMsgBtn = findFirstVisible(root, ["button.o-mail-Chatter-sendMessage"]);
+      if (sendMsgBtn) return sendMsgBtn;
+    } else if (lowered === "chatter.activity" || lowered.includes("o-mail-chatter-activity")) {
+      const actBtn = findFirstVisible(root, ["button.o-mail-Chatter-activity"]);
+      if (actBtn) return actBtn;
+    } else if (lowered === "chatter.composer_send" || lowered.includes("o-mail-composer-send")) {
+      const sendBtn = findFirstVisible(root, ["button.o-mail-Composer-send"]);
+      if (sendBtn) return sendBtn;
+    } else if (
+      lowered === "chatter.mention_item" ||
+      lowered.includes("o-mail-navigablelist-item") ||
+      lowered.includes("o-mail-composer-suggestion")
+    ) {
+      const mentionItem = findFirstVisible(root, [
+        ".o-mail-NavigableList-item",
+        ".o-mail-Composer-suggestion",
+      ]);
+      if (mentionItem) return mentionItem;
+    } else if (lowered === "kanban.quick_create_add" || lowered.includes("o_kanban_add")) {
+      const addBtn = findFirstVisible(root, ["button.o_kanban_add"]);
+      if (addBtn) return addBtn;
+    } else if (lowered === "kanban.quick_create_edit" || lowered.includes("o_kanban_edit")) {
+      const editBtn = findFirstVisible(root, ["button.o_kanban_edit"]);
+      if (editBtn) return editBtn;
+    } else if (lowered === "kanban.add_column" || lowered.includes("o_column_quick_create")) {
+      const colBtn = findFirstVisible(root, [
+        ".o_column_quick_create button",
+        ".o_column_quick_create",
+        "button.o_kanban_add_column",
+      ]);
+      if (colBtn) return colBtn;
     } else if (btnName) {
       const n = escapeAttr(btnName);
       const btn = findFirstVisible(root, [

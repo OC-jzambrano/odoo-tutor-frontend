@@ -1587,6 +1587,43 @@ function normalizeMatchToken(value) {
     return trimText(value || "", 240).toLowerCase();
 }
 
+function canonicalizeSemanticTargetKey(token) {
+    const t = normalizeMatchToken(token);
+    if (!t) return "";
+    if (t === "chatter.log_note" || t.includes("o-mail-chatter-lognote")) {
+        return "chatter.log_note";
+    }
+    if (t === "chatter.send_message" || t.includes("o-mail-chatter-sendmessage")) {
+        return "chatter.send_message";
+    }
+    if (t === "chatter.activity" || t.includes("o-mail-chatter-activity")) {
+        return "chatter.activity";
+    }
+    if (t === "chatter.composer_send" || t.includes("o-mail-composer-send")) {
+        return "chatter.composer_send";
+    }
+    if (t === "chatter.composer_input" || t.includes("o-mail-composer-input")) {
+        return "chatter.composer_input";
+    }
+    if (
+        t === "chatter.mention_item" ||
+        t.includes("o-mail-navigablelist-item") ||
+        t.includes("o-mail-composer-suggestion")
+    ) {
+        return "chatter.mention_item";
+    }
+    if (t === "kanban.quick_create_add" || t.includes("o_kanban_add") || t.includes("o-kanban-add")) {
+        return "kanban.quick_create_add";
+    }
+    if (t === "kanban.quick_create_edit" || t.includes("o_kanban_edit") || t.includes("o-kanban-edit")) {
+        return "kanban.quick_create_edit";
+    }
+    if (t === "kanban.add_column" || t.includes("o_column_quick_create") || t.includes("o-column-quick-create")) {
+        return "kanban.add_column";
+    }
+    return t;
+}
+
 export function doesEventMatchDraftStep(step, normalized) {
     if (!step || !normalized) return false;
     const target = step.target || {};
@@ -1678,8 +1715,13 @@ export function doesEventMatchDraftStep(step, normalized) {
 
     if (expectedKey && eventCandidates.length) {
         const strippedExpected = expectedKey.replace(/^menu\./, "");
+        const canonicalExpected = canonicalizeSemanticTargetKey(expectedKey);
         for (const cand of eventCandidates) {
-            if (cand === expectedKey || cand.replace(/^menu\./, "") === strippedExpected) {
+            if (
+                cand === expectedKey ||
+                cand.replace(/^menu\./, "") === strippedExpected ||
+                (canonicalExpected && canonicalizeSemanticTargetKey(cand) === canonicalExpected)
+            ) {
                 return true;
             }
         }

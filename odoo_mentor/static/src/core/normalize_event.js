@@ -286,6 +286,21 @@ function resolveButtonName(el) {
   if (/\bo_form_button_create\b/.test(cls)) return "form.create";
   if (/\bo_list_button_add\b/.test(cls)) return "list.create";
   if (/\bo-kanban-button-new\b/.test(cls)) return "kanban.create";
+  if (/\bo_kanban_add\b/.test(cls)) return "kanban.quick_create_add";
+  if (/\bo_kanban_edit\b/.test(cls)) return "kanban.quick_create_edit";
+  if (/\bo_column_quick_create\b|\bo_kanban_add_column\b/.test(cls)) return "kanban.add_column";
+
+  // Odoo OWL Chatter standard controls
+  if (/\bo-mail-Chatter-logNote\b/.test(cls)) return "chatter.log_note";
+  if (/\bo-mail-Chatter-sendMessage\b/.test(cls)) return "chatter.send_message";
+  if (/\bo-mail-Chatter-activity\b/.test(cls)) return "chatter.activity";
+  if (/\bo-mail-Composer-send\b/.test(cls)) return "chatter.composer_send";
+  if (
+    /\bo-mail-NavigableList-item\b|\bo-mail-Composer-suggestion\b/.test(cls) ||
+    btn.closest?.(".o-mail-NavigableList-item, .o-mail-Composer-suggestion")
+  ) {
+    return "chatter.mention_item";
+  }
 
   // Odoo object/action buttons
   const name = btn.getAttribute?.("name");
@@ -470,6 +485,9 @@ export function normalizeDomEvent({
         value = el && "value" in el ? el.value : null;
       }
 
+      if (!field && (el?.matches?.(".o-mail-Composer-input") || el?.closest?.(".o-mail-Composer-input"))) {
+        field = "chatter.composer_input";
+      }
       target_name = field || null;
   } else if (domEventType === "click") {
     // button vs link vs other
