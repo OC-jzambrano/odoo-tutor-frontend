@@ -97,6 +97,18 @@ describe("buildCopySegments", () => {
 
     expect(segments.filter((s) => s.isCopy)).toHaveLength(1);
   });
+
+  it("strips redundant surrounding quotes around copyable values", () => {
+    const segments = buildCopySegments(
+      'Set "Label" to "Acoustic Bloc Screens"',
+      [{ text: "Acoustic Bloc Screens", field: "label", field_label: "Label" }]
+    );
+
+    expect(segments.map((s) => ({ text: s.text, isCopy: s.isCopy }))).toEqual([
+      { text: 'Set "Label" to ', isCopy: false },
+      { text: "Acoustic Bloc Screens", isCopy: true },
+    ]);
+  });
 });
 
 describe("stripNewlinesAroundCopyTargets", () => {
