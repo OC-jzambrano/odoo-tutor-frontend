@@ -196,6 +196,7 @@ async function extractInteractiveDom(page) {
       ".o_form_view select",
       ".o_form_view .o_radio_item label",
       ".o_form_view .o_field_widget button",
+      ".o_form_view .o_field_x2many_list_row_add a",
       ".o_form_view button[name]",
       ".o_list_view tr.o_data_row td.o_data_cell[name='name']",
       ".modal input:not([type='hidden'])",
