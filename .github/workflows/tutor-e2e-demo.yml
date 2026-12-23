@@ -176,10 +176,11 @@ jobs:
             ffmpeg -y -i "$WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart test-results/tutor-e2e-demo/demo.mp4
           fi
 
-      - name: Upload Tutor E2E Demo Video & Screenshots
+      - name: Upload Tutor E2E Demo Video
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: tutor-e2e-demo-b2b-sales-en
-          path: test-results/tutor-e2e-demo
+          path: test-results/tutor-e2e-demo/demo.mp4
+          if-no-files-found: warn
           retention-days: 14
