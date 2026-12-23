@@ -1,0 +1,139 @@
+name: Record Student Tutor E2E Demo Video (English, Chained Missions)
+
+on:
+  workflow_dispatch:
+    inputs:
+      odoo_modules:
+        description: "Comma-separated Odoo modules to install alongside odoo_mentor"
+        required: false
+        default: "sale_management"
+        type: string
+      chat_prompt:
+        description: "Initial student chat prompt in English"
+        required: false
+        default: "Create a B2B sales quotation with a customer and two product lines with custom quantity and unit prices"
+        type: string
+      app_menu_xmlid:
+        description: "Root app menu xmlid to open first"
+        required: false
+        default: "sale.sale_menu_root"
+        type: string
+      agent_model:
+        description: "OpenAI model driving the simulated student"
+        required: false
+        default: "gpt-6-luna"
+        type: string
+      max_turns:
+        description: "Maximum student turns across chained missions"
+        required: false
+        default: "35"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  tutor-e2e-demo:
+    name: Record Student Tutor Demo (Odoo 20.0, English)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout odoo-tutor-frontend (20.0)
+        uses: actions/checkout@v4
+        with:
+          ref: "20.0"
+
+      - name: Set up Node.js 22 & install Playwright
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Boot disposable Postgres & Odoo 20.0 (English UI)
+        env:
+          ODOO_MODULES: ${{ inputs.odoo_modules }}
+          BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
+          BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
+        run: |
+          set -euo pipefail
+          docker network create tutor-demo-net
+          docker run -d --name tutor-demo-pg --network tutor-demo-net \
+            -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres \
+            postgres:16-alpine
+          for i in $(seq 1 30); do
+            docker exec tutor-demo-pg pg_isready -U odoo >/dev/null 2>&1 && break
+            sleep 1
+          done
+
+          docker run --rm --network tutor-demo-net \
+            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            odoo:19.0 \
+            odoo --db_host=tutor-demo-pg --db_user=odoo --db_password=odoo \
+                 -d demo_db -i "base,web,${ODOO_MODULES},odoo_mentor" \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --stop-after-init --without-demo=false >/tmp/odoo-init.log 2>&1 || \
+            docker run --rm --network tutor-demo-net \
+              -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+              odoo:latest \
+              odoo --db_host=tutor-demo-pg --db_user=odoo --db_password=odoo \
+                   -d demo_db -i "base,web,${ODOO_MODULES},odoo_mentor" \
+                   --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                   --stop-after-init --without-demo=false >/tmp/odoo-init.log 2>&1
+
+          # Configure odoo_mentor backend URL in ir.config_parameter
+          docker exec tutor-demo-pg psql -U odoo -d demo_db -c \
+            "INSERT INTO ir_config_parameter (key, value) VALUES ('odoo_mentor.backend_url', '${BACKEND_URL%/}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+          docker exec tutor-demo-pg psql -U odoo -d demo_db -c \
+            "INSERT INTO ir_config_parameter (key, value) VALUES ('odoo_mentor.api_key', '${BACKEND_API_KEY}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+
+          docker run -d --name tutor-demo-odoo --network tutor-demo-net -p 8069:8069 \
+            -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
+            odoo:latest \
+            odoo --db_host=tutor-demo-pg --db_user=odoo --db_password=odoo \
+                 -d demo_db \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --proxy-mode
+
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8069/web/login >/dev/null 2>&1; then
+              echo "Odoo is ready!"
+              break
+            fi
+            sleep 2
+          done
+
+      - name: Run Student Tutor E2E Demo (English, Chained Missions)
+        env:
+          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_VERSION: "20.0"
+          ODOO_LOGIN: admin
+          ODOO_PASSWORD: admin
+          BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
+          BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          AGENT_MODEL: ${{ inputs.agent_model }}
+          CHAT_PROMPT: ${{ inputs.chat_prompt }}
+          APP_MENU_XMLID: ${{ inputs.app_menu_xmlid }}
+          MAX_TURNS: ${{ inputs.max_turns }}
+          CHAIN_MISSIONS: "true"
+          OUT_DIR: ${{ github.workspace }}/test-results/tutor-e2e-demo
+        run: |
+          set -euo pipefail
+          node scripts/tutor_e2e_demo.mjs
+          # Convert Playwright webm to mp4 for easy playback
+          WEBM=$(find test-results/tutor-e2e-demo -name "*.webm" | head -n1 || true)
+          if [ -n "$WEBM" ]; then
+            ffmpeg -y -i "$WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart test-results/tutor-e2e-demo/demo.mp4
+          fi
+
+      - name: Upload Tutor E2E Demo Video & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutor-e2e-demo-b2b-sales-en
+          path: test-results/tutor-e2e-demo
+          retention-days: 14
