@@ -80,12 +80,20 @@ jobs:
                  --log-level=warn
 
           WS_URL="$(echo "${BACKEND_URL%/}" | sed -E 's|^https://|wss://|; s|^http://|ws://|')/ws"
+          API_BASE="${BACKEND_URL%/}"
+          INST_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
+          PROV_JSON="$(curl -sf -X POST "${API_BASE}/odoo/trial-installation" \
+            -H "Content-Type: application/json" \
+            -d "{\"installation_id\":\"${INST_ID}\",\"origin\":\"https://ci-demo.odoo-tutor.example\",\"addon_version\":\"20.0.1.0.0\"}")"
+          INST_CRED="$(printf '%s' "${PROV_JSON}" | python3 -c 'import json, sys; print(json.load(sys.stdin)["installation_credential"])')"
           docker exec tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -c \
-            "INSERT INTO ir_config_parameter (key, value) VALUES ('odoo_tutor.chatbot_ws_base_url', '${WS_URL}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
-          docker exec tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -c \
-            "INSERT INTO ir_config_parameter (key, value) VALUES ('web.base.url', 'https://ci-demo.odoo-tutor.example') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
-          docker exec tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -c \
-            "INSERT INTO ir_config_parameter (key, value) VALUES ('web.base.url.freeze', 'True') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+            "INSERT INTO ir_config_parameter (key, value) VALUES
+              ('odoo_tutor.chatbot_ws_base_url', '${WS_URL}'),
+              ('odoo_tutor.installation_id', '${INST_ID}'),
+              ('odoo_tutor.installation_credential', '${INST_CRED}'),
+              ('odoo_tutor.activation_status', 'active'),
+              ('odoo_tutor.installation_api_base', '${API_BASE}')
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
 
           docker run -d --name tutor-demo-odoo --network tutor-demo-net \
             -p 127.0.0.1:8069:8069 \
