@@ -482,6 +482,7 @@ async function decideWithOpenAI({
     "- For 'Click Products in the submenu', pick an element in area='dropdown'.",
     "- For 'Enter <val> in <field>', use action='fill' with value='<val>' on the matching input/textarea.",
     "- For Many2One / relational fields or editable list cells (e.g. product_id, partner_id, order_line) when asked to create, select, or add a record (e.g. 'create a new storable product named Product Z', 'Add the product Consulting Hours', 'Select My Company in Vendor'), ALWAYS use action='fill' with value='<record name>' directly on that field/cell (do NOT use action='click' alone; 'fill' automatically clicks, types, and picks the matching or Create option).",
+    "- On order lines (Sales Quotations, Purchase RFQs, Inventory Transfers), when asked to select an existing product generically (e.g. 'Select a product') without a specific name, ALWAYS use action='fill' with a concrete Odoo demo product prefix such as 'Acoustic' or 'Cabinet' on the product_id/product_template_id cell so a real product record is picked from the dropdown — NEVER leave plain text or an empty 'Select a Product' row.",
     "- For 'Enable <toggle>', use action='check' on the matching checkbox input.",
     "- For 'Select <option> as <field>', if it's a radio label/input click it; if it's a <select>, use action='select' with value='<option>'.",
     "- Set \"continue\": true ONLY when the current single instruction clearly requires another UI action right after this one (e.g., clicking a Kanban card then filling a field inside it); otherwise set \"continue\": false.",
@@ -543,10 +544,19 @@ function computeMilestoneIndices(totalSteps) {
   if (n >= 12) {
     return new Set([Math.round(n / 3), Math.round((2 * n) / 3)]);
   }
-  if (n >= 6) {
+  if (n >= 4) {
     return new Set([Math.round(n / 2)]);
   }
   return new Set();
+}
+
+function isSemanticMilestoneStep(instruction, action = "") {
+  const act = String(action || "").toLowerCase();
+  if (act === "check") return true;
+  const text = String(instruction || "");
+  return /\b(enable|tick|activate|save & close|apply|confirm order|confirm|mark as done|mark as todo|create project)\b/i.test(
+    text
+  );
 }
 
 async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = [], milestoneShots = [] }) {
@@ -560,7 +570,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
     }
     const validMilestones = (Array.isArray(milestoneShots) ? milestoneShots : [])
       .filter((s) => s && typeof s.base64 === "string" && s.base64.length > 0)
-      .slice(0, 2);
+      .slice(0, 3);
     const systemPrompt = [
       `You are a strict QA visual judge verifying whether an Odoo ${ODOO_VERSION} exercise truly achieved its functional goal.`,
       "Inspect ALL attached screenshots in chronological order (intermediate milestone checkpoints, if provided, followed by the final screen) together with the exercise goal, original source instructions, and executed/recorded steps.",
@@ -1494,7 +1504,11 @@ async function main() {
 
       const shotName = `step-${String(step.index).padStart(2, "0")}.png`;
       await page.screenshot({ path: path.join(OUT_DIR, shotName) });
-      if (USE_VISION && recorderMilestoneIndices.has(step.index)) {
+      const isRecMilestone =
+        recorderMilestoneShots.length < 3 &&
+        (isSemanticMilestoneStep(step.instruction, decision?.action) ||
+          recorderMilestoneIndices.has(step.index));
+      if (USE_VISION && isRecMilestone) {
         const milestoneB64 = await captureViewportJpegBase64(page, 65).catch(() => null);
         if (milestoneB64) {
           recorderMilestoneShots.push({
@@ -1792,13 +1806,13 @@ async function main() {
             }
             if (performed) await markAdvanced();
             const stepNum = recordedIdx >= 0 ? recordedIdx + 1 : -1;
-            if (
-              USE_VISION &&
-              performed &&
+            const isDryMilestone =
+              dryRunMilestoneShots.length < 3 &&
               stepNum > 0 &&
-              dryRunMilestoneIndices.has(stepNum) &&
-              !dryRunCapturedMilestones.has(stepNum)
-            ) {
+              !dryRunCapturedMilestones.has(stepNum) &&
+              (isSemanticMilestoneStep(instr, dryRes?.decision?.action) ||
+                dryRunMilestoneIndices.has(stepNum));
+            if (USE_VISION && performed && isDryMilestone) {
               dryRunCapturedMilestones.add(stepNum);
               const milestoneB64 = await captureViewportJpegBase64(page, 65).catch(() => null);
               if (milestoneB64) {
