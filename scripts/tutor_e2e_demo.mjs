@@ -25,10 +25,13 @@ const CHAT_PROMPT =
   "How to create a product configured as inventory-tracked goods, with a sales price and a cost";
 const APP_MENU_XMLID = process.env.APP_MENU_XMLID || "stock.menu_stock_root";
 const OUT_DIR = process.env.OUT_DIR || "test-results/tutor-e2e-demo";
-const MAX_TURNS = Number(process.env.MAX_TURNS || "20");
+const MAX_TURNS = Number(process.env.MAX_TURNS || "35");
+const CHAIN_MISSIONS = (process.env.CHAIN_MISSIONS || "true").toLowerCase() !== "false";
 
 const COMPLETION_RE =
   /(exercise\s+completed|congratulations|well\s+done|great\s+job|all\s+steps\s+(?:are\s+)?complete|ejercicio\s+completado|felicidades|¡?enhorabuena|has\s+completado\s+(?:el\s+ejercicio|todos\s+los\s+pasos))/i;
+const NEXT_MISSION_RE =
+  /(ready\s+for\s+the\s+next\s+mission|reply\s+['"]?yes['"]?\s+to\s+start|siguiente\s+misi[oó]n)/i;
 
 function clean(value) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
@@ -428,6 +431,7 @@ async function main() {
     const skippedSteps = [];
     let lastInstruction = "";
     let stuckCount = 0;
+    let missionsCompleted = 0;
 
     for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
       // Ensure backdrop is gone before clicking Odoo
@@ -445,14 +449,50 @@ async function main() {
       });
 
       if (tutorState.previewCompleted || COMPLETION_RE.test(latestMsg)) {
-        completed = true;
-        console.log("[tutor-e2e] Exercise COMPLETED end-to-end!");
+        missionsCompleted += 1;
+        console.log(`[tutor-e2e] Mission #${missionsCompleted} COMPLETED!`);
         await page.waitForTimeout(1500);
         const reopenToggle = page.locator("[data-ai-sidebar-toggle]").first();
         if (await reopenToggle.isVisible({ timeout: 2000 }).catch(() => false)) {
           await reopenToggle.click().catch(() => {});
-          await page.waitForTimeout(1500);
+          await page.waitForTimeout(2000);
         }
+        await page.screenshot({
+          path: path.join(OUT_DIR, `tutor-mission-${missionsCompleted}-completed.png`),
+        });
+
+        // Re-read sidebar text to see if the backend automatically offered the next mission
+        const sidebarState = await readTutorState(page);
+        const fullChatText = `${latestMsg} ${sidebarState.activeText || ""} ${sidebarState.lastBotMessage || ""}`;
+        if (CHAIN_MISSIONS && missionsCompleted < 3 && NEXT_MISSION_RE.test(fullChatText)) {
+          console.log("[tutor-e2e] Next mission offer detected in chat! Accepting to chain missions...");
+          await page.waitForTimeout(2000);
+          const nextYesBtn = page
+            .locator("#offcanvasAiSidebar button")
+            .filter({ hasText: /^(yes|start|sí|si|comenzar)$/i })
+            .first();
+          if (await nextYesBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+            await nextYesBtn.click();
+          } else {
+            const chatInput = page.locator("#offcanvasAiSidebar textarea, #offcanvasAiSidebar input[type='text']").last();
+            if (await chatInput.isVisible({ timeout: 3000 }).catch(() => false)) {
+              await chatInput.fill("yes");
+              await chatInput.press("Enter");
+            }
+          }
+          tutorState = await waitForTutorUpdate(page, sidebarState, 25000);
+          console.log(`[tutor-e2e] Next mission started: ${tutorState.activeText || "(none)"}`);
+          const closeNextBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
+          if (await closeNextBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+            await closeNextBtn.click();
+            await page.waitForTimeout(700);
+          }
+          lastInstruction = "";
+          stuckCount = 0;
+          continue;
+        }
+
+        completed = true;
         await page.screenshot({ path: path.join(OUT_DIR, "tutor-completed.png") });
         break;
       }
