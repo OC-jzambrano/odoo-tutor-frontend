@@ -47,13 +47,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout odoo-tutor-frontend (runner scripts from 20.0)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: "20.0"
 
       - name: Checkout odoo_mentor addon for target Odoo version
         if: ${{ (inputs.odoo_version || '20.0') != '20.0' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.odoo_version }}
           path: target_addon
@@ -62,7 +62,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Set up Node.js 22 & install Playwright
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -178,7 +178,7 @@ jobs:
 
       - name: Upload Tutor E2E Demo Video & Screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tutor-e2e-demo-b2b-sales-en
           path: test-results/tutor-e2e-demo
