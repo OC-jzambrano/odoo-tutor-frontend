@@ -1,0 +1,48 @@
+{
+  "exercise_id": "ex-project-invoice-01-enable-timesheets",
+  "learning_path_id": "path-project-invoice-tasks",
+  "mission_order": 1,
+  "source_exercise_id": "project_management-ex-project-learn-how-to-invoice-tasks-based-02",
+  "source_odoo_version": "20",
+  "required_module": "project",
+  "app_menu_xmlid": "project.menu_main_pm",
+  "app_name": "Project",
+  "goal": "Enable Time & Billing or Timesheets settings in Project Settings and save",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Open Configuration in the Project top menu.",
+      "hints": [
+        "Click Configuration in the top navigation bar."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click Settings in the Configuration menu.",
+      "hints": [
+        "Open Project Settings."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Enable the Timesheets option under Time Management.",
+      "hints": [
+        "Tick the Timesheets checkbox in Project Settings."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Click Save to apply Project Settings.",
+      "hints": [
+        "Click Save at the top-left of Settings and wait for reload."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Open Projects in the top menu to return to the Projects dashboard.",
+      "hints": [
+        "Click Projects in the top-left navigation bar."
+      ]
+    }
+  ]
+}

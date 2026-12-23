@@ -1,0 +1,41 @@
+{
+  "exercise_id": "ex-purchase-merge-02-select-rfqs-actions",
+  "learning_path_id": "path-purchase-merge-rfqs",
+  "mission_order": 2,
+  "source_exercise_id": "ex-purchase-merge-rfqs",
+  "source_odoo_version": "20",
+  "required_module": "purchase",
+  "app_menu_xmlid": "purchase.menu_purchase_root",
+  "app_name": "Purchase",
+  "goal": "Select two Requests for Quotation in the list view and open the Actions menu to see batch actions such as Merge",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Open Orders in the Purchase top menu.",
+      "hints": [
+        "Click Orders in the top navigation bar."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Click Requests for Quotation in the Orders menu.",
+      "hints": [
+        "Open the Requests for Quotation list."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Select the checkbox on the first two Requests for Quotation rows.",
+      "hints": [
+        "Tick the selection checkboxes on the first two rows in the list."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Click the Actions button in the top bar.",
+      "hints": [
+        "Click the Actions gear button that appears once rows are selected."
+      ]
+    }
+  ]
+}
