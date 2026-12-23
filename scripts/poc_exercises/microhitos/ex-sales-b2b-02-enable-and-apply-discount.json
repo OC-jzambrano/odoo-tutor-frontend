@@ -46,16 +46,16 @@
     },
     {
       "index": 6,
-      "instruction": "Open an existing quotation from the list.",
+      "instruction": "Click the quotation number (for example S00001) on the first row to open its form view.",
       "hints": [
-        "Click any visible quotation row to open its form view."
+        "Click directly on the quotation number text in the first column (not the checkbox) so the full quotation form view opens."
       ]
     },
     {
       "index": 7,
-      "instruction": "Click the Discount button at the bottom of the order lines.",
+      "instruction": "Click the Discount button below the Order Lines table.",
       "hints": [
-        "Look for the Discount button near the order totals / Add a product area."
+        "Look for the Discount button below the order lines in the quotation form view."
       ]
     },
     {

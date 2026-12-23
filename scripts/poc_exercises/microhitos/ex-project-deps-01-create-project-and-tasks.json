@@ -1,0 +1,62 @@
+{
+  "exercise_id": "ex-project-deps-01-create-project-and-tasks",
+  "learning_path_id": "path-project-task-dependencies",
+  "mission_order": 1,
+  "source_exercise_id": "ex-project-configure-task-dependencies",
+  "source_odoo_version": "20",
+  "required_module": "project",
+  "app_menu_xmlid": "project.menu_main_pm",
+  "app_name": "Project",
+  "goal": "Create a new project named Dependency Control Project, add a stage, and create an initial Design task",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Click New to create a new project.",
+      "hints": [
+        "Use the New button at the top-left of the Projects dashboard."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Enter Dependency Control Project as the project name.",
+      "hints": [
+        "Type 'Dependency Control Project' in the Name field of the Create a Project dialog."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Click Create project.",
+      "hints": [
+        "Confirm the dialog by clicking the Create project button."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Enter Tutor as the first stage name and click Add.",
+      "hints": [
+        "Type 'Tutor' in the stage title input on the Kanban board and confirm with Add or Enter."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Click New to add a task inside the project.",
+      "hints": [
+        "Use the New button at the top-left of the project Kanban view."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Enter Design as the task title.",
+      "hints": [
+        "Type 'Design' in the task Title input."
+      ]
+    },
+    {
+      "index": 7,
+      "instruction": "Click Add to save the Design task.",
+      "hints": [
+        "Click Add (or Save) to create the task card."
+      ]
+    }
+  ]
+}
