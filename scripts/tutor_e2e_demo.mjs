@@ -198,6 +198,7 @@ async function extractInteractiveDom(page) {
       ".o_form_view .o_field_widget button",
       ".o_form_view .o_field_x2many_list_row_add a",
       ".o_form_view button[name]",
+      ".o_form_view button.btn",
       ".o_list_view tr.o_data_row td.o_data_cell[name='name']",
       ".modal input:not([type='hidden'])",
       ".modal button",
@@ -354,6 +355,19 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, d
 }
 
 async function executeDecision(page, decision) {
+  // Generic fallback: if an unexpected Product Configurator modal is open while editing a non-modal field, confirm it first.
+  const configuratorConfirm = page.locator('.modal button[name="sale_product_configurator_confirm_button"]').first();
+  if (await configuratorConfirm.isVisible({ timeout: 200 }).catch(() => false)) {
+    const isTargetInsideModal = await page
+      .locator(`.modal [data-agent-idx="${decision.idx}"]`)
+      .first()
+      .isVisible({ timeout: 200 })
+      .catch(() => false);
+    if (!isTargetInsideModal) {
+      await configuratorConfirm.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(500);
+    }
+  }
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 10000 });
   if (decision.action === "click") {
