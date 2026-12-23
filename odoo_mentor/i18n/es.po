@@ -2519,3 +2519,7 @@ msgstr "pasos eliminados"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "you@company.com"
 msgstr "tu@empresa.com"
+
+#. module: odoo_mentor
+msgid "Mission %s"
+msgstr "Misión %s"

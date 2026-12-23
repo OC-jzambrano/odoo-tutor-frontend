@@ -2608,6 +2608,23 @@ export function normalizeExerciseExplorerItem(raw = {}, { source = "exercise" } 
         typeof raw.can_edit === "boolean" ? raw.can_edit && !readOnly : !readOnly;
     const canDelete =
         typeof raw.can_delete === "boolean" ? raw.can_delete && !readOnly : !readOnly;
+    const learningPathId =
+        trimText(raw.learning_path_id || draft.learning_path_id || "", 120) || null;
+    const rawMissionOrder = raw.mission_order ?? draft.mission_order;
+    const missionOrder =
+        typeof rawMissionOrder === "number" && Number.isInteger(rawMissionOrder) && rawMissionOrder > 0
+            ? rawMissionOrder
+            : null;
+    const nextExerciseId =
+        trimText(raw.next_exercise_id || draft.next_exercise_id || "", 160) || null;
+    const learningPathLabel = learningPathId
+        ? learningPathId
+              .replace(/^path[-_]/i, "")
+              .split(/[-_]+/)
+              .filter(Boolean)
+              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+              .join(" ")
+        : null;
 
     return {
         id,
@@ -2628,6 +2645,10 @@ export function normalizeExerciseExplorerItem(raw = {}, { source = "exercise" } 
         readOnly,
         canEdit,
         canDelete,
+        learningPathId,
+        learningPathLabel,
+        missionOrder,
+        nextExerciseId,
     };
 }
 
