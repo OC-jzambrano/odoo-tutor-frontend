@@ -242,6 +242,14 @@ export function buildFeatureQuestWelcome(
             action: "start_exercise",
             exerciseCode: exercise.code || "",
             prompt: exercise.promptLocalized ? (exercise.prompt || "") : translate(exercise.prompt || ""),
+            ...(exercise.learningPathId
+                ? {
+                      learningPathId: exercise.learningPathId,
+                      learningPathLabel: exercise.learningPathLabel || null,
+                  }
+                : {}),
+            ...(exercise.missionOrder ? { missionOrder: exercise.missionOrder } : {}),
+            ...(exercise.nextExerciseId ? { nextExerciseId: exercise.nextExerciseId } : {}),
         }));
     });
     const questionItems = [
