@@ -1,0 +1,317 @@
+name: Migrate Exercise with Official Odoo Docs RAG
+
+on:
+  workflow_dispatch:
+    inputs:
+      odoo_version:
+        description: "Target Odoo version to record and Dry-Run against (19.0 or 20.0)"
+        required: true
+        default: "19.0"
+        type: choice
+        options:
+          - "19.0"
+          - "20.0"
+      source_odoo_version:
+        description: "Source Odoo version of the exercise (20 or 19)"
+        required: false
+        default: "20"
+        type: choice
+        options:
+          - "20"
+          - "19"
+      exercise_id:
+        description: "Exercise ID to fetch deterministically from live backend POST /mcp (overrides exercise_file)"
+        required: false
+        default: ""
+        type: string
+      exercise_file:
+        description: "Fallback path inside frontend repo to exercise JSON spec when exercise_id is empty"
+        required: false
+        default: "scripts/poc_exercises/ex-inventory-create-storable-product.json"
+        type: string
+      odoo_modules:
+        description: "Comma-separated Odoo modules to install alongside odoo_mentor"
+        required: false
+        default: "stock"
+        type: string
+      agent_model:
+        description: "Primary OpenAI model for Recorder Agent"
+        required: false
+        default: "gpt-6-luna"
+        type: string
+      fallback_agent_model:
+        description: "Fallback OpenAI model for step retries and stuck Dry-Run turns"
+        required: false
+        default: "gpt-6-luna"
+        type: string
+      judge_model:
+        description: "OpenAI model for final Visual Goal Judge"
+        required: false
+        default: "gpt-6-luna"
+        type: string
+      agent_reasoning_effort:
+        description: "Reasoning effort for primary model (none, low, medium, high, xhigh)"
+        required: false
+        default: "low"
+        type: choice
+        options:
+          - "none"
+          - "low"
+          - "medium"
+          - "high"
+          - "xhigh"
+      fallback_reasoning_effort:
+        description: "Reasoning effort for step retries and stuck Dry-Run turns"
+        required: false
+        default: "xhigh"
+        type: choice
+        options:
+          - "low"
+          - "medium"
+          - "high"
+          - "xhigh"
+
+permissions:
+  contents: read
+
+jobs:
+  migrate-exercise:
+    name: Migrate Exercise on Odoo ${{ inputs.odoo_version }} (with Live AWS RAG)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout public frontend repository (protected 20.0 branch)
+        uses: actions/checkout@v4
+        with:
+          repository: OC-jzambrano/odoo-tutor-frontend
+          ref: "20.0"
+          path: frontend
+
+      - name: Checkout Odoo 19.0 odoo_mentor addon when targeting 19.0
+        if: ${{ inputs.odoo_version == '19.0' }}
+        uses: actions/checkout@v4
+        with:
+          repository: OC-jzambrano/odoo-tutor-frontend
+          ref: "19.0"
+          path: addon-19
+          sparse-checkout: odoo_mentor
+
+      - name: Set up Node.js 22 & install frontend Playwright
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+
+      - name: Install Playwright Chromium & ffmpeg
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        working-directory: frontend
+
+      - name: Boot disposable Postgres and Odoo ${{ inputs.odoo_version }}
+        env:
+          ODOO_MODULES_INPUT: ${{ inputs.odoo_modules }}
+          ODOO_VERSION_INPUT: ${{ inputs.odoo_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p test-results/migration
+
+          MODULES="${ODOO_MODULES_INPUT:-stock}"
+          if [[ ! "$MODULES" =~ ^[a-z0-9_,]+$ ]]; then
+            echo "Invalid odoo_modules input: $MODULES"
+            exit 1
+          fi
+          case "$MODULES" in
+            crm) MODULES="crm,sale_crm,account" ;;
+            stock) MODULES="stock,mrp,purchase" ;;
+            project) MODULES="project,sale_project" ;;
+            sale_management) MODULES="sale_management,stock" ;;
+          esac
+          echo "Resolved Odoo module bundle: ${MODULES}"
+
+          ADDON_PATH="${GITHUB_WORKSPACE}/frontend/odoo_mentor"
+          if [ "${ODOO_VERSION_INPUT}" = "19.0" ] && [ -d "${GITHUB_WORKSPACE}/addon-19/odoo_mentor" ]; then
+            ADDON_PATH="${GITHUB_WORKSPACE}/addon-19/odoo_mentor"
+          fi
+          echo "Mounting odoo_mentor from: ${ADDON_PATH}"
+
+          docker network create mig-net
+          docker run -d --name mig-pg --network mig-net \
+            -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres \
+            postgres:16-alpine
+
+          for i in $(seq 1 30); do
+            if docker exec mig-pg pg_isready -U odoo -d postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+
+          docker run --rm --name mig-odoo-init --network mig-net \
+            -v "${ADDON_PATH}:/mnt/extra-addons/odoo_mentor:ro" \
+            -e HOST=mig-pg -e USER=odoo -e PASSWORD=odoo \
+            -e APP_ENV=dev \
+            "odoo:${ODOO_VERSION_INPUT}" \
+            odoo --database=odoo_mig --init="${MODULES},odoo_mentor" \
+                 --stop-after-init --with-demo \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --log-level=warn
+
+          # Snapshot virgin DB right after --init so Dry-Run replays against a clean Odoo state
+          docker exec mig-pg psql -U odoo -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE odoo_mig_clean TEMPLATE odoo_mig;"
+
+          docker run -d --name mig-odoo --network mig-net \
+            -p 127.0.0.1:8069:8069 \
+            -v "${ADDON_PATH}:/mnt/extra-addons/odoo_mentor:ro" \
+            -e HOST=mig-pg -e USER=odoo -e PASSWORD=odoo \
+            -e APP_ENV=dev \
+            "odoo:${ODOO_VERSION_INPUT}" \
+            odoo --database=odoo_mig --db-filter=^odoo_mig$ \
+                 --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                 --log-level=warn
+
+          READY=0
+          for i in $(seq 1 60); do
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8069/web/login || true)"
+            if [ "$CODE" = "200" ]; then
+              echo "Odoo ${ODOO_VERSION_INPUT} ready at http://127.0.0.1:8069"
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" != "1" ]; then
+            echo "Odoo ${ODOO_VERSION_INPUT} failed to become ready after init"
+            exit 1
+          fi
+
+      - name: Smoke-test live AWS RAG & run Recorder + Dry-Run
+        env:
+          BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
+          BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_VERSION: ${{ inputs.odoo_version }}
+          SOURCE_ODOO_VERSION: ${{ inputs.source_odoo_version }}
+          ODOO_LOGIN: admin
+          ODOO_PASSWORD: admin
+          EXERCISE_ID: ${{ inputs.exercise_id }}
+          EXERCISE_FILE: ${{ inputs.exercise_file }}
+          AGENT_MODEL: ${{ inputs.agent_model }}
+          FALLBACK_AGENT_MODEL: ${{ inputs.fallback_agent_model }}
+          JUDGE_MODEL: ${{ inputs.judge_model }}
+          AGENT_REASONING_EFFORT: ${{ inputs.agent_reasoning_effort }}
+          FALLBACK_REASONING_EFFORT: ${{ inputs.fallback_reasoning_effort }}
+          OUT_DIR: ${{ github.workspace }}/test-results/migration
+        run: |
+          set -euo pipefail
+          BASE_URL="${BACKEND_URL%/}"
+          if [ -z "${BASE_URL}" ] || [ -z "${BACKEND_API_KEY}" ]; then
+            echo "Missing TUTOR_BACKEND_URL or TUTOR_BACKEND_API_KEY secret"
+            exit 1
+          fi
+
+          # Strict smoke test of live self-hosted AWS Odoo docs RAG (verify failed=false & hit_count>0)
+          RAG_SMOKE="$(curl -sf -X POST "${BASE_URL}/odoo-docs/search" \
+            -H "Content-Type: application/json" \
+            -H "x-api-key: ${BACKEND_API_KEY}" \
+            -d "{\"query\":\"create product inventory\",\"odoo_version\":\"${ODOO_VERSION}\",\"max_results\":1}")"
+          RAG_SMOKE="${RAG_SMOKE}" python3 - <<'PY'
+          import json, os
+          data = json.loads(os.environ["RAG_SMOKE"])
+          if data.get("failed") is not False or int(data.get("hit_count") or 0) <= 0:
+              raise SystemExit(f"Odoo docs RAG smoke test failed: {data}")
+          print(f"RAG smoke test OK: collection={data.get('collection_name')} hits={data.get('hit_count')}")
+          PY
+
+          # Phase 1: Record exercise on clean Odoo DB
+          (
+            cd frontend
+            PHASE=record_only node scripts/recorder_agent_poc.mjs
+          )
+
+          # Restore virgin Odoo DB snapshot so Dry-Run tests from true initial state
+          echo "Restoring clean odoo_mig snapshot before Dry-Run..."
+          docker stop mig-odoo
+          docker exec mig-pg psql -U odoo -d postgres -v ON_ERROR_STOP=1 \
+            -c "DROP DATABASE IF EXISTS odoo_mig WITH (FORCE);"
+          docker exec mig-pg psql -U odoo -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE odoo_mig TEMPLATE odoo_mig_clean;"
+          docker start mig-odoo
+
+          READY=0
+          for i in $(seq 1 60); do
+            CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8069/web/login || true)"
+            if [ "$CODE" = "200" ]; then
+              echo "Clean Odoo ${ODOO_VERSION} ready for Dry-Run at http://127.0.0.1:8069"
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$READY" != "1" ]; then
+            echo "Odoo ${ODOO_VERSION} failed to restart after DB restore"
+            exit 1
+          fi
+
+          # Phase 2: Dry-Run captured draft on restored clean Odoo DB
+          (
+            cd frontend
+            PHASE=dry_run_only node scripts/recorder_agent_poc.mjs
+          )
+
+      - name: Convert recording to mobile-friendly MP4
+        if: always()
+        run: |
+          set -euo pipefail
+          REC_WEBM="test-results/migration/record-recording.webm"
+          DRY_WEBM="test-results/migration/dry-run-recording.webm"
+          LEGACY_WEBM="test-results/migration/run-recording.webm"
+          if [ -f "$REC_WEBM" ] && [ -f "$DRY_WEBM" ]; then
+            ffmpeg -y -i "$REC_WEBM" -i "$DRY_WEBM" \
+              -filter_complex "[0:v][1:v]concat=n=2:v=1:a=0[v]" \
+              -map "[v]" -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+              test-results/migration/demo.mp4
+          elif [ -f "$DRY_WEBM" ]; then
+            ffmpeg -y -i "$DRY_WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+              test-results/migration/demo.mp4
+          elif [ -f "$REC_WEBM" ]; then
+            ffmpeg -y -i "$REC_WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+              test-results/migration/demo.mp4
+          elif [ -f "$LEGACY_WEBM" ]; then
+            ffmpeg -y -i "$LEGACY_WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+              test-results/migration/demo.mp4
+          fi
+
+      - name: Upload migration draft, report & MP4
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-odoo-${{ inputs.odoo_version }}
+          path: test-results/migration/
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Enforce migration report status after artifact upload
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report_path = Path("test-results/migration/report.json")
+          if not report_path.is_file():
+              raise SystemExit("Missing test-results/migration/report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          status = report.get("status")
+          print(f"Final migration report status: {status}")
+          if status != "passed":
+              raise SystemExit(
+                  f"Migration did not pass (status={status}): "
+                  f"skipped_steps={len(report.get('skipped_steps') or [])}, "
+                  f"dry_run={report.get('dry_run')}, "
+                  f"visual_verification={report.get('visual_verification')}, "
+                  f"error={report.get('error')}"
+              )
+          PY
