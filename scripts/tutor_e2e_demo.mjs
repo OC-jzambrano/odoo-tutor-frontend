@@ -26,6 +26,8 @@ const CHAT_PROMPT =
 const APP_MENU_XMLID = process.env.APP_MENU_XMLID || "stock.menu_stock_root";
 const OUT_DIR = process.env.OUT_DIR || "test-results/tutor-e2e-demo";
 const MAX_TURNS = Number(process.env.MAX_TURNS || "35");
+const MAX_STUCK_TURNS = Number(process.env.MAX_STUCK_TURNS || "4");
+const MAX_CONSECUTIVE_ACTION_ERRORS = Number(process.env.MAX_CONSECUTIVE_ACTION_ERRORS || "3");
 const CHAIN_MISSIONS = (process.env.CHAIN_MISSIONS || "true").toLowerCase() !== "false";
 const FORWARDED_HOST = (process.env.FORWARDED_HOST || "").trim();
 
@@ -350,17 +352,17 @@ async function executeDecision(page, decision) {
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 10000 });
   if (decision.action === "click") {
-    await loc.click();
+    await loc.click({ timeout: 10000 });
   } else if (decision.action === "fill") {
-    await loc.click();
-    await loc.fill(String(decision.value ?? ""));
+    await loc.click({ timeout: 10000 });
+    await loc.fill(String(decision.value ?? ""), { timeout: 10000 });
     await loc.press("Tab").catch(() => {});
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
-    if (!isChecked) await loc.click();
+    if (!isChecked) await loc.click({ timeout: 10000 });
   } else if (decision.action === "select") {
-    await loc.selectOption({ label: String(decision.value ?? "") }).catch(async () => {
-      await loc.selectOption(String(decision.value ?? ""));
+    await loc.selectOption({ label: String(decision.value ?? "") }, { timeout: 10000 }).catch(async () => {
+      await loc.selectOption(String(decision.value ?? ""), { timeout: 10000 });
     });
   } else {
     throw new Error(`Unsupported action: ${decision.action}`);
@@ -454,6 +456,7 @@ async function main() {
     const skippedSteps = [];
     let lastInstruction = "";
     let stuckCount = 0;
+    let consecutiveActionErrors = 0;
     let missionsCompleted = 0;
 
     for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
@@ -593,8 +596,15 @@ async function main() {
           console.warn(`[tutor-e2e] Turn ${turn} SKIPPED stuck step and continuing: ${latestMsg}`);
           tutorState = await waitForTutorUpdate(page, stateBeforeSkip, 10000);
           stuckCount = 0;
+          consecutiveActionErrors = 0;
           lastInstruction = "";
           continue;
+        }
+        // Circuit breaker: abort early instead of burning CI minutes and OpenAI tokens in a stuck loop
+        if (stuckCount >= MAX_STUCK_TURNS) {
+          throw new Error(
+            `Circuit breaker: stuck for ${stuckCount} consecutive turns on "${latestMsg}" (skip unavailable)`
+          );
         }
       }
 
@@ -623,9 +633,18 @@ async function main() {
       let actionError = null;
       try {
         await executeDecision(page, decision);
+        consecutiveActionErrors = 0;
       } catch (err) {
         actionError = String(err?.message || err).slice(0, 200);
-        console.warn(`[tutor-e2e] Turn ${turn} action error (routing to RAG/skip recovery): ${actionError}`);
+        consecutiveActionErrors += 1;
+        console.warn(
+          `[tutor-e2e] Turn ${turn} action error (${consecutiveActionErrors}/${MAX_CONSECUTIVE_ACTION_ERRORS}): ${actionError}`
+        );
+        if (consecutiveActionErrors >= MAX_CONSECUTIVE_ACTION_ERRORS) {
+          throw new Error(
+            `Circuit breaker: ${consecutiveActionErrors} consecutive Playwright action errors on "${latestMsg}": ${actionError}`
+          );
+        }
       }
       history.push({
         turn,
