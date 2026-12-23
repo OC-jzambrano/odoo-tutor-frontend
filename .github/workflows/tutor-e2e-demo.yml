@@ -114,9 +114,25 @@ jobs:
             sleep 2
           done
 
+          echo "127.0.0.1 ci-demo.odoo-tutor.example" | sudo tee -a /etc/hosts >/dev/null
+          docker run -d --name tutor-demo-https --network tutor-demo-net \
+            -p 127.0.0.1:443:443 \
+            caddy:2-alpine \
+            caddy reverse-proxy \
+              --from https://ci-demo.odoo-tutor.example \
+              --to http://tutor-demo-odoo:8069 \
+              --internal-certs
+          for i in $(seq 1 30); do
+            if curl -sfk https://ci-demo.odoo-tutor.example/web/login >/dev/null 2>&1; then
+              echo "HTTPS reverse proxy https://ci-demo.odoo-tutor.example is ready!"
+              break
+            fi
+            sleep 1
+          done
+
       - name: Run Student Tutor E2E Demo (English, Chained Missions)
         env:
-          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_BASE_URL: https://ci-demo.odoo-tutor.example
           ODOO_VERSION: "20.0"
           ODOO_LOGIN: admin
           ODOO_PASSWORD: admin
@@ -128,7 +144,6 @@ jobs:
           APP_MENU_XMLID: ${{ inputs.app_menu_xmlid }}
           MAX_TURNS: ${{ inputs.max_turns }}
           CHAIN_MISSIONS: "true"
-          FORWARDED_HOST: "ci-demo.odoo-tutor.example"
           OUT_DIR: ${{ github.workspace }}/test-results/tutor-e2e-demo
         run: |
           set -euo pipefail
