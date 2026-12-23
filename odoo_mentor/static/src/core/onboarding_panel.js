@@ -436,6 +436,24 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
             ? (staticTopic?.exercises || []).find((ex) => ex.code === code)
             : null;
 
+        const learningPathId = cleanField(raw.learning_path_id, 120) || null;
+        const rawMissionOrder = raw.mission_order;
+        const missionOrder =
+            typeof rawMissionOrder === "number" &&
+            Number.isInteger(rawMissionOrder) &&
+            rawMissionOrder > 0
+                ? rawMissionOrder
+                : null;
+        const nextExerciseId = cleanField(raw.next_exercise_id, 160) || null;
+        const learningPathLabel = learningPathId
+            ? learningPathId
+                  .replace(/^path[-_]/i, "")
+                  .split(/[-_]+/)
+                  .filter(Boolean)
+                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                  .join(" ")
+            : null;
+
         bucket.exercises.push({
             code: code || dedupeKey,
             title: titleLocalized ? title : curated?.title || title,
@@ -445,6 +463,9 @@ export function resolveOnboardingTopicCatalog(availableExercises = null, { lang 
             titleLocalized,
             promptLocalized,
             goalLocalized,
+            ...(learningPathId ? { learningPathId, learningPathLabel } : {}),
+            ...(missionOrder ? { missionOrder } : {}),
+            ...(nextExerciseId ? { nextExerciseId } : {}),
         });
     }
 
