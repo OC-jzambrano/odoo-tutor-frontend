@@ -1,0 +1,55 @@
+{
+  "exercise_id": "ex-purchase-rfq-01-create-rfq-draft",
+  "learning_path_id": "path-purchase-rfq-lifecycle",
+  "mission_order": 1,
+  "source_exercise_id": "ex-purchase-merge-rfqs",
+  "source_odoo_version": "20",
+  "required_module": "purchase",
+  "app_menu_xmlid": "purchase.menu_purchase_root",
+  "app_name": "Purchase",
+  "goal": "Create and save a draft Request for Quotation with a vendor and one product line with quantity 10",
+  "steps": [
+    {
+      "index": 1,
+      "instruction": "Click New to create a new Request for Quotation.",
+      "hints": [
+        "Use the New button at the top-left of the Requests for Quotation list."
+      ]
+    },
+    {
+      "index": 2,
+      "instruction": "Select an existing vendor in the Vendor field.",
+      "hints": [
+        "Click Vendor and pick any visible vendor from the dropdown."
+      ]
+    },
+    {
+      "index": 3,
+      "instruction": "Click Add a product in the Products tab.",
+      "hints": [
+        "Click 'Add a product' inside the Products table."
+      ]
+    },
+    {
+      "index": 4,
+      "instruction": "Select an existing product from the Product dropdown.",
+      "hints": [
+        "Pick any visible product from the Product dropdown on the new line."
+      ]
+    },
+    {
+      "index": 5,
+      "instruction": "Set Quantity to 10 on the product line.",
+      "hints": [
+        "Edit the Quantity column and enter 10."
+      ]
+    },
+    {
+      "index": 6,
+      "instruction": "Save the Request for Quotation.",
+      "hints": [
+        "Click the cloud Save icon at the top-left of the form."
+      ]
+    }
+  ]
+}
