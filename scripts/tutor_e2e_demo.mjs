@@ -417,7 +417,13 @@ async function main() {
       console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
       await composer.fill(CHAT_PROMPT);
       await composer.press("Enter");
-      tutorState = await waitForTutorUpdate(page, tutorState, 30000);
+      // Wait for either the Yes confirmation button or a real bot reply (not the initial welcome banner)
+      await Promise.race([
+        yesBtn.waitFor({ state: "visible", timeout: 25000 }).catch(() => {}),
+        waitForTutorUpdate(page, tutorState, 25000).catch(() => {}),
+      ]);
+      await page.waitForTimeout(1500);
+      tutorState = await readTutorState(page);
       console.log(`[tutor-e2e] Bot reply: ${tutorState.activeText || "(none)"}`);
       if (
         /trial\s+service\s+is\s+unavailable|service\s+unavailable|requires\s+an\s+https\s+origin|authentication\s+failed|rejected\s+the\s+request/i.test(
@@ -432,8 +438,9 @@ async function main() {
     }
     await page.screenshot({ path: path.join(OUT_DIR, "tutor-01-offer.png") });
 
-    // Accept exercise confirmation if offered
-    if (await yesBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+    // Accept exercise confirmation if offered (wait up to 15s for async backend reply)
+    if (await yesBtn.isVisible({ timeout: 15000 }).catch(() => false)) {
+      console.log("[tutor-e2e] Clicking Yes to start exercise...");
       await yesBtn.click();
       tutorState = await waitForTutorUpdate(page, tutorState, 25000);
       console.log(`[tutor-e2e] Exercise started: ${tutorState.activeText || "(none)"}`);
@@ -462,6 +469,25 @@ async function main() {
       tutorState = await readTutorState(page);
       const latestMsg = tutorState.activeText || "";
       console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
+
+      // If the Owl floating bubble or sidebar is asking to confirm starting an exercise/mission, click Yes!
+      if (
+        (await yesBtn.isVisible({ timeout: 500 }).catch(() => false)) ||
+        /do\s+you\s+want\s+step-by-step\s+instructions|quieres\s+instrucciones\s+paso\s+a\s+paso/i.test(latestMsg)
+      ) {
+        const confirmYes = page
+          .locator(
+            '.ai-owl-exercise-choice-yes, #offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, button:has-text("Yes"), button:has-text("Sí")'
+          )
+          .first();
+        if (await confirmYes.isVisible({ timeout: 2000 }).catch(() => false)) {
+          console.log(`[tutor-e2e] Turn ${turn} -> accepting Tutor exercise confirmation (Yes)`);
+          await confirmYes.click();
+          await waitForTutorUpdate(page, tutorState, 25000);
+          await page.waitForTimeout(1000);
+          continue;
+        }
+      }
       if (
         /trial\s+service\s+is\s+unavailable|service\s+unavailable|requires\s+an\s+https\s+origin/i.test(
           `${latestMsg} ${tutorState.lastBotMessage || ""}`
@@ -493,8 +519,9 @@ async function main() {
           console.log("[tutor-e2e] Next mission offer detected in chat! Accepting to chain missions...");
           await page.waitForTimeout(2000);
           const nextYesBtn = page
-            .locator("#offcanvasAiSidebar button")
-            .filter({ hasText: /^(yes|start|sí|si|comenzar)$/i })
+            .locator(
+              '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:has-text("Yes"), #offcanvasAiSidebar button:has-text("Sí"), #offcanvasAiSidebar button:has-text("Start")'
+            )
             .first();
           if (await nextYesBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
             await nextYesBtn.click();
