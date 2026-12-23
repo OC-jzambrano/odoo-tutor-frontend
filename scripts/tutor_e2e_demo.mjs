@@ -522,15 +522,23 @@ async function main() {
           await page.waitForTimeout(2000);
           const nextYesBtn = page
             .locator(
-              '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:text-is("Yes"), #offcanvasAiSidebar button:text-is("Sí")'
+              '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes:not([disabled]), .ai-owl-exercise-choice-yes:not([disabled])'
             )
             .locator("visible=true")
-            .first();
-          if (await nextYesBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-            await nextYesBtn.click();
+            .last();
+          if (
+            (await nextYesBtn.isVisible({ timeout: 2000 }).catch(() => false)) &&
+            (await nextYesBtn.isEnabled().catch(() => false))
+          ) {
+            console.log("[tutor-e2e] Clicking enabled next-mission Yes button...");
+            await nextYesBtn.click({ timeout: 10000 });
           } else {
-            const chatInput = page.locator("#offcanvasAiSidebar textarea, #offcanvasAiSidebar input[type='text']").last();
+            const chatInput = page
+              .locator("#offcanvasAiSidebar textarea, #offcanvasAiSidebar input[type='text']")
+              .locator("visible=true")
+              .last();
             if (await chatInput.isVisible({ timeout: 3000 }).catch(() => false)) {
+              console.log('[tutor-e2e] Typing "yes" in chat to start next mission...');
               await chatInput.fill("yes");
               await chatInput.press("Enter");
             }
