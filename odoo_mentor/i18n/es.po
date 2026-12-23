@@ -2751,3 +2751,7 @@ msgstr "Proyecto"
 #: code:odoo_mentor/static/src/core/onboarding_panel.js:0
 msgid "Purchase"
 msgstr "Compras"
+
+#. module: odoo_mentor
+msgid "Mission %s"
+msgstr "Misión %s"
