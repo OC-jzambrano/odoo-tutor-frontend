@@ -262,6 +262,33 @@ class AiChatController(http.Controller):
         user_lang = "es" if primary == "es" else "en"
         return user_lang, clean_raw or "en_US"
 
+    def _get_sample_records(self):
+        """Return lightweight real sample records from the user's DB (company + 2 simple non-variant products)."""
+        samples = {}
+        try:
+            Partner = request.env["res.partner"].sudo()
+            partner = Partner.search([("is_company", "=", True), ("active", "=", True)], limit=1)
+            if not partner:
+                partner = Partner.search([("active", "=", True)], limit=1)
+            if partner and partner.name:
+                samples["customer"] = str(partner.name).strip()
+        except Exception:
+            pass
+        try:
+            if "product.template" in request.env:
+                Product = request.env["product.template"].sudo()
+                simple_products = Product.search(
+                    [("sale_ok", "=", True), ("active", "=", True), ("attribute_line_ids", "=", False)],
+                    limit=2,
+                )
+                if len(simple_products) >= 1 and simple_products[0].name:
+                    samples["product_1"] = str(simple_products[0].name).strip()
+                if len(simple_products) >= 2 and simple_products[1].name:
+                    samples["product_2"] = str(simple_products[1].name).strip()
+        except Exception:
+            pass
+        return samples
+
     @http.route("/ai_chat/ws_config", type="jsonrpc", auth="user")
     def ws_config(self, **kwargs):
         user_lang, odoo_lang = self._get_user_lang_info()
@@ -274,6 +301,7 @@ class AiChatController(http.Controller):
             "plans_url": default_tutor_plans_url(),
             "user_lang": user_lang,
             "odoo_lang": odoo_lang,
+            "sample_records": self._get_sample_records(),
         }
 
     @http.route("/ai_chat/ws_ticket", type="jsonrpc", auth="user", methods=["POST"])
