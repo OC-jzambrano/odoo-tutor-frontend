@@ -444,6 +444,9 @@ async function main() {
       tutorState = await readTutorState(page);
       const latestMsg = tutorState.activeText || "";
       console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
+      if (/trial\s+service\s+is\s+unavailable|service\s+unavailable/i.test(latestMsg)) {
+        throw new Error(`Tutor backend unavailable: ${latestMsg}`);
+      }
       await page.screenshot({
         path: path.join(OUT_DIR, `tutor-turn-${String(turn).padStart(2, "0")}.png`),
       });
