@@ -519,7 +519,7 @@ async function main() {
           await page.waitForTimeout(2000);
           const nextYesBtn = page
             .locator(
-              '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:has-text("Yes"), #offcanvasAiSidebar button:has-text("Sí"), #offcanvasAiSidebar button:has-text("Start")'
+              '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:text-is("Yes"), #offcanvasAiSidebar button:text-is("Sí")'
             )
             .locator("visible=true")
             .first();
