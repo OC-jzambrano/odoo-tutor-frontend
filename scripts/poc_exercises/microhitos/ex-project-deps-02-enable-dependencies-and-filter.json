@@ -7,7 +7,7 @@
   "required_module": "project",
   "app_menu_xmlid": "project.menu_main_pm",
   "app_name": "Project",
-  "goal": "Enable Task Dependencies in Project Settings and open the All Tasks list to review tasks",
+  "goal": "Enable Task Dependencies in Project Settings and save",
   "steps": [
     {
       "index": 1,
@@ -25,30 +25,16 @@
     },
     {
       "index": 3,
-      "instruction": "Enable the Task Dependencies option.",
+      "instruction": "Enable the Task Dependencies checkbox under Task Management.",
       "hints": [
-        "Tick the Task Dependencies checkbox under Task Management."
+        "Tick the Task Dependencies checkbox."
       ]
     },
     {
       "index": 4,
       "instruction": "Click Save to apply Project Settings.",
       "hints": [
-        "Click Save at the top-left of the Settings page and wait for reload."
-      ]
-    },
-    {
-      "index": 5,
-      "instruction": "Open Tasks in the top menu.",
-      "hints": [
-        "Click Tasks in the Project top navigation bar."
-      ]
-    },
-    {
-      "index": 6,
-      "instruction": "Click All Tasks in the Tasks menu.",
-      "hints": [
-        "Open the All Tasks view."
+        "Click Save at the top-left of Settings and wait for reload."
       ]
     }
   ]

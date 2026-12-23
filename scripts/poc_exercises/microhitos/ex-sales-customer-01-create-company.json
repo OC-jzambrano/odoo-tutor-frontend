@@ -11,41 +11,34 @@
   "steps": [
     {
       "index": 1,
-      "instruction": "Open Orders in the Sales top menu.",
+      "instruction": "Open Orders in the Sales top menu and click Customers.",
       "hints": [
-        "Click Orders in the top navigation bar."
+        "Navigate to Orders -> Customers."
       ]
     },
     {
       "index": 2,
-      "instruction": "Click Customers in the Orders menu.",
+      "instruction": "Click the New button at the top-left of the Customers view.",
       "hints": [
-        "Open the Customers view."
+        "Click the purple New button to open a blank customer form (do not open an existing customer)."
       ]
     },
     {
       "index": 3,
-      "instruction": "Click New to create a new customer.",
+      "instruction": "Enter Northwind Trading in the Name field.",
       "hints": [
-        "Use the New button at the top-left of Customers."
+        "Type 'Northwind Trading' in the main Name input."
       ]
     },
     {
       "index": 4,
-      "instruction": "Enter Northwind Trading in the Name field.",
-      "hints": [
-        "Type 'Northwind Trading' in the main customer Name input."
-      ]
-    },
-    {
-      "index": 5,
       "instruction": "Enter billing@northwind.example in the Email field.",
       "hints": [
         "Fill the Email input on the customer form."
       ]
     },
     {
-      "index": 6,
+      "index": 5,
       "instruction": "Save the customer.",
       "hints": [
         "Click the cloud Save icon at the top-left of the form."
