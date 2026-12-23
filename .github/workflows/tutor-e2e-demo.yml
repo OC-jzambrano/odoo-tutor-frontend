@@ -102,6 +102,7 @@ jobs:
             -e APP_ENV=dev \
             odoo:20.0 \
             odoo --database=odoo_demo_e2e --db-filter=^odoo_demo_e2e$ \
+                 --proxy-mode \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
 
@@ -127,6 +128,7 @@ jobs:
           APP_MENU_XMLID: ${{ inputs.app_menu_xmlid }}
           MAX_TURNS: ${{ inputs.max_turns }}
           CHAIN_MISSIONS: "true"
+          FORWARDED_HOST: "ci-demo.odoo-tutor.example"
           OUT_DIR: ${{ github.workspace }}/test-results/tutor-e2e-demo
         run: |
           set -euo pipefail
