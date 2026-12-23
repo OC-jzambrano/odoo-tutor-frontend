@@ -56,6 +56,7 @@ jobs:
       - name: Boot disposable Postgres & Odoo 20.0 (English UI)
         env:
           ODOO_MODULES: ${{ inputs.odoo_modules }}
+          BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
         run: |
           set -euo pipefail
           mkdir -p test-results/tutor-e2e-demo
@@ -77,6 +78,10 @@ jobs:
                  --stop-after-init --with-demo \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
+
+          WS_URL="$(echo "${BACKEND_URL%/}" | sed -E 's|^https://|wss://|; s|^http://|ws://|')/ws"
+          docker exec tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -c \
+            "INSERT INTO ir_config_parameter (key, value) VALUES ('odoo_tutor.chatbot_ws_base_url', '${WS_URL}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
 
           docker run -d --name tutor-demo-odoo --network tutor-demo-net \
             -p 127.0.0.1:8069:8069 \
