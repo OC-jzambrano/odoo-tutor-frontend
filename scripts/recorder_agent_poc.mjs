@@ -538,7 +538,18 @@ async function decideWithOpenAI({
   return { decision, usage, model };
 }
 
-async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = [] }) {
+function computeMilestoneIndices(totalSteps) {
+  const n = Number(totalSteps) || 0;
+  if (n >= 12) {
+    return new Set([Math.round(n / 3), Math.round((2 * n) / 3)]);
+  }
+  if (n >= 6) {
+    return new Set([Math.round(n / 2)]);
+  }
+  return new Set();
+}
+
+async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = [], milestoneShots = [] }) {
   if (!USE_VISION || !OPENAI_API_KEY) {
     return { verdict: null, usage: { prompt_tokens: 0, completion_tokens: 0 } };
   }
@@ -547,11 +558,15 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
     if (!screenshotBase64) {
       return { verdict: null, usage: { prompt_tokens: 0, completion_tokens: 0 } };
     }
+    const validMilestones = (Array.isArray(milestoneShots) ? milestoneShots : [])
+      .filter((s) => s && typeof s.base64 === "string" && s.base64.length > 0)
+      .slice(0, 2);
     const systemPrompt = [
       `You are a strict QA visual judge verifying whether an Odoo ${ODOO_VERSION} exercise truly achieved its functional goal.`,
-      "Inspect the final screenshot together with the exercise goal, original source instructions, and executed/recorded steps.",
-      "Do NOT be fooled by technical step completion: if the final screen or recorded steps show wrong fields edited (e.g., sidebar filter instead of table column), wrong actions (e.g., marking Won instead of completing an activity, or opening Actions instead of applying a discount), or missing required results, set goal_achieved=false.",
-      "Conversely, if the final instruction navigates to a summary/list view (e.g., 'My Activities') where an already-completed item naturally disappears, judge based on BOTH the completed step trace and the final screen.",
+      "Inspect ALL attached screenshots in chronological order (intermediate milestone checkpoints, if provided, followed by the final screen) together with the exercise goal, original source instructions, and executed/recorded steps.",
+      "Use the intermediate checkpoint screenshots to verify earlier configuration, creation, or form-filling steps whose state may no longer be visible on the final screen after navigating away.",
+      "Do NOT be fooled by technical step completion: if the screenshots or recorded steps show wrong fields edited (e.g., sidebar filter instead of table column), wrong actions (e.g., marking Won instead of completing an activity, or opening Actions instead of applying a discount), or missing required results, set goal_achieved=false.",
+      "Conversely, if the final instruction navigates to a summary/list view (e.g., 'My Activities') where an already-completed item naturally disappears, judge based on BOTH the completed step trace, intermediate checkpoints, and the final screen.",
       "Note on demo data: If a source step only asked to SELECT, OPEN, or ACT ON a pre-existing context record (e.g., 'My Company', 'Industrial Sensor X100', 'Click Apply on the Industrial Sensor X100 line') that is not present in the standard Odoo demo database, substituting an equivalent visible demo record/row is VALID as long as the functional workflow was completed. However, if a source step explicitly asked to CREATE a named record (e.g., 'Product Z'), that exact record must be created.",
       "Reply ONLY with valid JSON matching:",
       '{"goal_achieved": <boolean>, "confidence": <number 0.0-1.0>, "summary": "<1 concise sentence>", "missing_or_wrong": ["<concrete issue if any>"]}',
@@ -564,7 +579,32 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
       goal: exercise.goal,
       source_instructions: (exercise.steps || []).map((s, i) => `${i + 1}. ${clean(s.instruction)}`),
       executed_or_recorded_steps: stepSummary.slice(0, 40),
+      checkpoint_screenshots: validMilestones.map((s) => s.label),
     };
+
+    const userContent = [{ type: "text", text: JSON.stringify(payload) }];
+    for (const shot of validMilestones) {
+      userContent.push(
+        { type: "text", text: `[Intermediate Checkpoint Screenshot — ${shot.label}]` },
+        {
+          type: "image_url",
+          image_url: {
+            url: `data:image/jpeg;base64,${shot.base64}`,
+            detail: "high",
+          },
+        }
+      );
+    }
+    userContent.push(
+      { type: "text", text: "[Final Screen Screenshot — end of exercise]" },
+      {
+        type: "image_url",
+        image_url: {
+          url: `data:image/jpeg;base64,${screenshotBase64}`,
+          detail: "high",
+        },
+      }
+    );
 
     const data = await callOpenAIChat({
       model: JUDGE_MODEL,
@@ -574,16 +614,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
         { role: "system", content: systemPrompt },
         {
           role: "user",
-          content: [
-            { type: "text", text: JSON.stringify(payload) },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:image/jpeg;base64,${screenshotBase64}`,
-                detail: "high",
-              },
-            },
-          ],
+          content: userContent,
         },
       ],
     });
@@ -597,7 +628,7 @@ async function verifyGoalWithVision({ page, exercise, phaseLabel, stepSummary = 
         : [],
     };
     console.log(
-      `[recorder-agent] Visual Judge (${phaseLabel}, ${JUDGE_MODEL}): goal_achieved=${verdict.goal_achieved} (conf=${verdict.confidence}) — ${verdict.summary}`
+      `[recorder-agent] Visual Judge (${phaseLabel}, ${JUDGE_MODEL}, ${1 + validMilestones.length} shot(s)): goal_achieved=${verdict.goal_achieved} (conf=${verdict.confidence}) — ${verdict.summary}`
     );
     return { verdict, usage: data.usage || { prompt_tokens: 0, completion_tokens: 0 }, model: JUDGE_MODEL };
   } catch (err) {
@@ -1216,6 +1247,8 @@ async function main() {
         }
       );
       console.log("[recorder-agent] Recorder started via window.aiRecorder.startRecording()");
+      const recorderMilestoneIndices = computeMilestoneIndices(exercise.steps.length);
+      const recorderMilestoneShots = [];
 
       for (let stepIdx = 0; stepIdx < exercise.steps.length; stepIdx += 1) {
       const step = exercise.steps[stepIdx];
@@ -1461,6 +1494,15 @@ async function main() {
 
       const shotName = `step-${String(step.index).padStart(2, "0")}.png`;
       await page.screenshot({ path: path.join(OUT_DIR, shotName) });
+      if (USE_VISION && recorderMilestoneIndices.has(step.index)) {
+        const milestoneB64 = await captureViewportJpegBase64(page, 65).catch(() => null);
+        if (milestoneB64) {
+          recorderMilestoneShots.push({
+            label: `Step ${step.index}/${exercise.steps.length}: ${clean(step.instruction).slice(0, 80)}`,
+            base64: milestoneB64,
+          });
+        }
+      }
 
       const elapsedMs = Date.now() - stepStart;
       console.log(
@@ -1501,7 +1543,7 @@ async function main() {
         }
       }
 
-      // Visual Goal Judge on final Recorder screen
+      // Visual Goal Judge on final Recorder screen (+ intermediate milestone checkpoints)
       const recJudge = await verifyGoalWithVision({
         page,
         exercise,
@@ -1509,6 +1551,7 @@ async function main() {
         stepSummary: Array.isArray(capturedState?.steps)
           ? capturedState.steps.map((s, i) => `${i + 1}. ${clean(s.instruction)}`)
           : [],
+        milestoneShots: recorderMilestoneShots,
       });
       recorderVisualVerdict = checkedVerdict(recJudge.verdict, [
         recorderIssue, ...skippedSteps.map(s => "Skipped source step " + s.index + ": " + s.instruction),
@@ -1580,6 +1623,9 @@ async function main() {
           let stuckOnBadge = 0;
           let dryRunReachedEnd = false;
           const verifiedBadges = new Set();
+          const dryRunMilestoneIndices = computeMilestoneIndices(dryRunReport.total_steps);
+          const dryRunCapturedMilestones = new Set();
+          const dryRunMilestoneShots = [];
 
           for (let dTurn = 1; dTurn <= maxDryTurns; dTurn += 1) {
             const dryBubble = page.locator(".ai-owl-dry-run-bubble").first();
@@ -1745,6 +1791,23 @@ async function main() {
               await dryBubble.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
             }
             if (performed) await markAdvanced();
+            const stepNum = recordedIdx >= 0 ? recordedIdx + 1 : -1;
+            if (
+              USE_VISION &&
+              performed &&
+              stepNum > 0 &&
+              dryRunMilestoneIndices.has(stepNum) &&
+              !dryRunCapturedMilestones.has(stepNum)
+            ) {
+              dryRunCapturedMilestones.add(stepNum);
+              const milestoneB64 = await captureViewportJpegBase64(page, 65).catch(() => null);
+              if (milestoneB64) {
+                dryRunMilestoneShots.push({
+                  label: `Dry-Run Step ${stepNum}/${dryRunReport.total_steps}: ${clean(instr).slice(0, 80)}`,
+                  base64: milestoneB64,
+                });
+              }
+            }
           }
           dryRunReport.status = !dryRunReachedEnd
             ? "incomplete"
@@ -1754,7 +1817,7 @@ async function main() {
           const replayIssue = dryRunReachedEnd && !dryRunReport.skipped_steps.length && !skippedSteps.length
             ? await finishEdits(page) : "replay_incomplete";
           await page.screenshot({ path: path.join(OUT_DIR, "dry-run-final.png") });
-          // Visual Goal Judge on final Dry-Run screen (clean DB verification)
+          // Visual Goal Judge on final Dry-Run screen (+ intermediate milestone checkpoints)
           const dryJudge = await verifyGoalWithVision({
             page,
             exercise,
@@ -1762,6 +1825,7 @@ async function main() {
             stepSummary: Array.isArray(capturedState?.steps)
               ? capturedState.steps.map((s, i) => `${i + 1}. ${clean(s.instruction)}`)
               : [],
+            milestoneShots: dryRunMilestoneShots,
           });
           dryRunVisualVerdict = checkedVerdict(dryJudge.verdict, [
             replayIssue, ...skippedSteps.map(s => "Skipped source step " + s.index + ": " + s.instruction),
