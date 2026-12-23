@@ -351,6 +351,9 @@
                                                     <div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap">
                                                         <span class="o_ai_rec_ex_chip" t-out="ex.module"/>
                                                         <span t-if="ex.version" class="o_ai_rec_ex_chip" t-out="'v' + ex.version"/>
+                                                        <span t-if="ex.learningPathLabel"
+                                                              class="o_ai_rec_ex_chip o_ai_rec_ex_path_badge"
+                                                              t-out="ex.missionOrder ? this.translate('Mission %s', ex.missionOrder) + ' · ' + ex.learningPathLabel : ex.learningPathLabel"/>
                                                         <span class="o_ai_rec_ex_status"
                                                               t-att-class="'is-' + ex.status"
                                                               t-out="ex.status === 'published' ? this.translate('Published') : (ex.status === 'pending_review' ? this.translate('Pending') : (ex.status === 'rejected' ? this.translate('Rejected') : this.translate('Draft')))"/>
