@@ -27,6 +27,7 @@ const APP_MENU_XMLID = process.env.APP_MENU_XMLID || "stock.menu_stock_root";
 const OUT_DIR = process.env.OUT_DIR || "test-results/tutor-e2e-demo";
 const MAX_TURNS = Number(process.env.MAX_TURNS || "35");
 const CHAIN_MISSIONS = (process.env.CHAIN_MISSIONS || "true").toLowerCase() !== "false";
+const FORWARDED_HOST = (process.env.FORWARDED_HOST || "").trim();
 
 const COMPLETION_RE =
   /(exercise\s+completed|congratulations|well\s+done|great\s+job|all\s+steps\s+(?:are\s+)?complete|ejercicio\s+completado|felicidades|¡?enhorabuena|has\s+completado\s+(?:el\s+ejercicio|todos\s+los\s+pasos))/i;
@@ -375,6 +376,14 @@ async function main() {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
     recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } },
+    ...(FORWARDED_HOST
+      ? {
+          extraHTTPHeaders: {
+            "X-Forwarded-Proto": "https",
+            "X-Forwarded-Host": FORWARDED_HOST,
+          },
+        }
+      : {}),
   });
   const page = await context.newPage();
   const pageVideo = page.video();
@@ -444,8 +453,12 @@ async function main() {
       tutorState = await readTutorState(page);
       const latestMsg = tutorState.activeText || "";
       console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
-      if (/trial\s+service\s+is\s+unavailable|service\s+unavailable/i.test(latestMsg)) {
-        throw new Error(`Tutor backend unavailable: ${latestMsg}`);
+      if (
+        /trial\s+service\s+is\s+unavailable|service\s+unavailable|requires\s+an\s+https\s+origin/i.test(
+          `${latestMsg} ${tutorState.lastBotMessage || ""}`
+        )
+      ) {
+        throw new Error(`Tutor backend unavailable: ${latestMsg || tutorState.lastBotMessage}`);
       }
       await page.screenshot({
         path: path.join(OUT_DIR, `tutor-turn-${String(turn).padStart(2, "0")}.png`),
