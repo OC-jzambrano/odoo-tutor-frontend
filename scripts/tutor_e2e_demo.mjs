@@ -210,9 +210,12 @@ async function extractInteractiveDom(page) {
       ".o-mail-Chatter button",
       ".o-mail-Activity button",
       ".o_kanban_view .o_kanban_record",
+      ".o_kanban_view input:not([type='hidden'])",
+      ".o_kanban_view button",
       ".o_list_view tr.o_data_row td.o_data_cell[name='name']",
       ".o_list_view tr.o_data_row td.o_list_record_selector input",
       ".modal input:not([type='hidden'])",
+      ".modal .o_radio_item label",
       ".modal button",
       ".modal textarea",
     ].join(", ");
