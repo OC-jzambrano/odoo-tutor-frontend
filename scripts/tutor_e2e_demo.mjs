@@ -207,9 +207,14 @@ async function extractInteractiveDom(page) {
       ".o_form_view .o_field_x2many_list_row_add a",
       ".o_form_view button[name]",
       ".o_form_view button.btn",
+      ".o-mail-Chatter button",
+      ".o-mail-Activity button",
+      ".o_kanban_view .o_kanban_record",
       ".o_list_view tr.o_data_row td.o_data_cell[name='name']",
+      ".o_list_view tr.o_data_row td.o_list_record_selector input",
       ".modal input:not([type='hidden'])",
       ".modal button",
+      ".modal textarea",
     ].join(", ");
 
     const rawNodes = Array.from(document.querySelectorAll(selector));
