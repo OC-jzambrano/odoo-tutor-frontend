@@ -456,8 +456,8 @@ async function executeDecision(page, decision) {
   await loc.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
   await showClickIndicator(page, loc, decision.action);
   if (decision.action === "click") {
-    await loc.click({ timeout: 6000 }).catch(async () => {
-      await loc.click({ force: true, timeout: 4000 });
+    await loc.click({ timeout: 5000 }).catch(async () => {
+      await loc.evaluate((el) => el.click());
     });
   } else if (decision.action === "fill") {
     const val = String(decision.value ?? "");
