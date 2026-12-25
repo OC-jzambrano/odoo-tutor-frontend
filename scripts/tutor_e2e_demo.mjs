@@ -380,6 +380,63 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, d
   return JSON.parse(data.choices?.[0]?.message?.content || "{}");
 }
 
+async function showClickIndicator(page, loc, actionLabel = "") {
+  try {
+    const box = await loc.boundingBox({ timeout: 2000 });
+    if (!box || box.width <= 0 || box.height <= 0) return;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.evaluate(({ x, y, w, h, rx, ry, label }) => {
+      const styleId = "tutor-e2e-click-indicator-style";
+      if (!document.getElementById(styleId)) {
+        const st = document.createElement("style");
+        st.id = styleId;
+        st.textContent = `
+          @keyframes tutorE2eRipple {
+            0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
+            70% { transform: translate(-50%, -50%) scale(1.65); opacity: 0.45; }
+            100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
+          }
+          @keyframes tutorE2eDot {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
+            80% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
+            100% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+          }
+        `;
+        document.head.appendChild(st);
+      }
+      const boxEl = document.createElement("div");
+      boxEl.style.cssText = `
+        position: fixed; left: ${rx}px; top: ${ry}px; width: ${w}px; height: ${h}px;
+        border: 3px solid #ff2d55; border-radius: 6px; background: rgba(255, 45, 85, 0.12);
+        pointer-events: none; z-index: 2147483646; box-sizing: border-box;
+      `;
+      const ring = document.createElement("div");
+      ring.style.cssText = `
+        position: fixed; left: ${x}px; top: ${y}px; width: 34px; height: 34px;
+        border: 4px solid #ff2d55; border-radius: 50%;
+        pointer-events: none; z-index: 2147483647;
+        animation: tutorE2eRipple 0.7s ease-out forwards;
+      `;
+      const dot = document.createElement("div");
+      dot.style.cssText = `
+        position: fixed; left: ${x}px; top: ${y}px; width: 14px; height: 14px;
+        background: #ff2d55; border: 2px solid #ffffff; border-radius: 50%;
+        box-shadow: 0 0 8px rgba(0,0,0,0.45);
+        pointer-events: none; z-index: 2147483647;
+        animation: tutorE2eDot 0.7s ease-out forwards;
+      `;
+      document.body.appendChild(boxEl);
+      document.body.appendChild(ring);
+      document.body.appendChild(dot);
+      setTimeout(() => { boxEl.remove(); ring.remove(); dot.remove(); }, 750);
+    }, { x: cx, y: cy, w: box.width, h: box.height, rx: box.x, ry: box.y, label: actionLabel });
+    await page.waitForTimeout(350);
+  } catch {
+    // Non-fatal visual helper
+  }
+}
+
 async function executeDecision(page, decision) {
   // Generic fallback: if an unexpected Product Configurator modal is open while editing a non-modal field, confirm it first.
   const configuratorConfirm = page.locator('.modal button[name="sale_product_configurator_confirm_button"]').first();
@@ -396,6 +453,7 @@ async function executeDecision(page, decision) {
   }
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 10000 });
+  await showClickIndicator(page, loc, decision.action);
   if (decision.action === "click") {
     await loc.click({ timeout: 10000 });
   } else if (decision.action === "fill") {
