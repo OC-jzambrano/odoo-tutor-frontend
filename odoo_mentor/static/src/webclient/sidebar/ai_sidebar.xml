@@ -606,7 +606,7 @@
                                         <div class="o_ai_recorder_draft_actions">
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-secondary o_ai_rec_polish_btn"
-                                                    t-att-disabled="this.state.recorderPolishing or !(this.state.recorderSteps || []).length"
+                                                    t-att-disabled="this.state.recorderPolishing or this.state.recorderSplittingPath or this.state.recorderSaving or !(this.state.recorderSteps || []).length"
                                                     t-att-title="this.translate('Polish step instructions and flag possible extra steps with AI')"
                                                     t-on-click.stop.prevent="this.onRecorderPolishSteps">
                                                 <t t-if="this.state.recorderPolishing">
@@ -626,7 +626,7 @@
                                             </button>
                                             <button type="button"
                                                     class="btn btn-sm btn-success"
-                                                    t-att-disabled="this.state.recorderSaving or !(this.state.recorderSteps || []).length"
+                                                    t-att-disabled="this.state.recorderSaving or this.state.recorderSplittingPath or this.state.recorderPolishing or !(this.state.recorderSteps || []).length"
                                                     t-on-click.stop.prevent="this.onRecorderSaveForReview">
                                                 <i class="oi" data-icon="save"/> <t t-out="this.translate('Save for later review')"/>
                                             </button>
@@ -729,6 +729,81 @@
                                                     t-att-aria-label="this.translate('Clear selection')"
                                                     t-on-click.stop.prevent="this.onRecorderClearSelectedSteps">×</button>
                                         </div>
+                                    </div>
+
+                                    <div t-if="this.recorderStepLimitLevel !== 'ok'"
+                                         class="alert py-2 px-2 mb-2 small d-flex flex-column gap-1"
+                                         t-att-class="this.recorderHardCapExceeded ? 'alert-danger' : 'alert-warning'"
+                                         role="status"
+                                         aria-live="polite">
+                                        <div class="d-flex align-items-center justify-content-between gap-2">
+                                            <strong>
+                                                <t t-if="this.recorderHardCapExceeded"
+                                                   t-out="this.translate('Hard limit exceeded:') + ' ' + (this.state.recorderSteps || []).length + ' / 20 ' + this.translate('steps max')"/>
+                                                <t t-else=""
+                                                   t-out="(this.state.recorderSteps || []).length + ' / 12 ' + this.translate('recommended steps per mission')"/>
+                                            </strong>
+                                            <button t-if="!this.state.recorderMissionSplit"
+                                                    type="button"
+                                                    class="btn btn-sm py-0 px-2"
+                                                    t-att-class="this.recorderHardCapExceeded ? 'btn-danger' : 'btn-outline-dark'"
+                                                    t-att-disabled="this.state.recorderPolishing or this.state.recorderSplittingPath"
+                                                    t-on-click.stop.prevent="() => this.onRecorderPolishSteps({ trigger: 'button' })">
+                                                <t t-out="this.translate('Suggest mission split')"/>
+                                            </button>
+                                        </div>
+                                        <div>
+                                            <t t-if="this.recorderHardCapExceeded"
+                                               t-out="this.translate('Single exercises cannot exceed 20 steps. Split into chained missions below to save and publish.')"/>
+                                            <t t-else=""
+                                               t-out="this.translate('Consider splitting into chained missions (recommended up to 12 steps each) for better learner completion.')"/>
+                                        </div>
+                                    </div>
+
+                                    <div t-if="this.state.recorderMissionSplit"
+                                         class="border rounded p-2 mb-2 bg-light small d-flex flex-column gap-2"
+                                         role="region"
+                                         t-att-aria-label="this.translate('Suggested mission split')">
+                                        <div class="d-flex align-items-center justify-content-between gap-2">
+                                            <strong t-out="this.translate('Split into Chained Missions')"/>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                        t-att-disabled="this.state.recorderPolishing or this.state.recorderSplittingPath"
+                                                        t-on-click.stop.prevent="() => this.onRecorderPolishSteps({ trigger: 'button' })">
+                                                    <t t-out="this.translate('Re-suggest split')"/>
+                                                </button>
+                                                <button t-if="!this.recorderHardCapExceeded"
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-secondary py-0 px-1"
+                                                        t-att-aria-label="this.translate('Dismiss mission split')"
+                                                        t-on-click.stop.prevent="this.onRecorderDismissMissionSplit">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div t-if="this.state.recorderMissionSplit.reason"
+                                             class="text-muted"
+                                             t-out="this.state.recorderMissionSplit.reason"/>
+                                        <div class="d-flex flex-column gap-1">
+                                            <t t-foreach="this.state.recorderMissionSplit.missions" t-as="smission" t-key="smission_index">
+                                                <div class="d-flex align-items-center gap-1">
+                                                    <span class="badge bg-secondary" t-out="'M' + (smission_index + 1)"/>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm"
+                                                           t-att-value="smission.title"
+                                                           t-on-input="(ev) => this.onRecorderUpdateSplitMissionTitle(smission_index, ev.target.value)"/>
+                                                    <span class="badge bg-info text-dark" t-out="this.translate('%s steps', this._countValidSplitMissionSteps(smission))"/>
+                                                </div>
+                                            </t>
+                                        </div>
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary"
+                                                t-att-disabled="this.state.recorderSplittingPath or this.state.recorderSaving or this.state.recorderPolishing"
+                                                t-on-click.stop.prevent="this.onRecorderSplitAndSaveMissions">
+                                            <t t-if="this.state.recorderSplittingPath" t-out="this.translate('Saving missions...')"/>
+                                            <t t-else="" t-out="this.translate('Split and Save as %s Chained Missions', (this.state.recorderMissionSplit.missions || []).length)"/>
+                                        </button>
                                     </div>
 
                                     <div class="o_ai_rec_feed_list"
