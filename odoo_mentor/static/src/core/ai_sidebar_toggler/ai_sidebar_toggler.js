@@ -603,7 +603,6 @@ class AiFloatingButton extends Component {
                 msg.current_instruction
             ) {
                 this.state.optionalStepVisible =
-                    this.aiWs?.enableSkipStep === true &&
                     msg.is_optional === true &&
                     !!msg.exercise_id;
                 this.state.optionalStepExerciseId = this.state.optionalStepVisible
@@ -674,7 +673,6 @@ class AiFloatingButton extends Component {
                 ev?.kind === "chat_final"
             ) {
                 this.state.optionalStepVisible =
-                    this.aiWs?.enableSkipStep === true &&
                     msg.is_optional === true &&
                     !!msg.exercise_id;
                 this.state.optionalStepExerciseId = this.state.optionalStepVisible
