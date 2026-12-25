@@ -646,6 +646,38 @@ class AiChatController(http.Controller):
             }
         return {"ok": True, "data": body}
 
+    @http.route("/ai_chat/recording_drafts/publish_path", type="jsonrpc", auth="user", methods=["POST"])
+    def publish_recording_path_proxy(self, path_title=None, missions=None, auto_approve=False, **kwargs):
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        title = str(path_title or "").strip()[:240]
+        if not title:
+            return {"error": "Path title is required", "status": 422}
+        if not isinstance(missions, list) or len(missions) < 2 or len(missions) > 10:
+            return {"error": "Between 2 and 10 missions are required", "status": 422}
+        for idx, m in enumerate(missions, start=1):
+            if not isinstance(m, dict) or not isinstance(m.get("steps"), list) or not m["steps"]:
+                return {"error": f"Mission {idx} must include at least one step", "status": 422}
+            if len(m["steps"]) > 20:
+                return {"error": f"Mission {idx} exceeds the maximum of 20 steps", "status": 422}
+        base_path, headers = ctx
+        try:
+            response = requests.post(
+                f"{base_path}/publish-path",
+                json={
+                    "path_title": title,
+                    "missions": missions,
+                    "auto_approve": bool(auto_approve),
+                },
+                headers=headers,
+                timeout=(3, 30),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"error": "Could not reach AI backend to publish mission path", "status": 503}
+
     @http.route("/ai_chat/recording_drafts/polish", type="jsonrpc", auth="user", methods=["POST"])
     def polish_recording_draft_proxy(self, draft=None, **kwargs):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
