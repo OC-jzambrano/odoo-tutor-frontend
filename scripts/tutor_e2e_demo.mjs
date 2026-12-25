@@ -218,6 +218,7 @@ async function extractInteractiveDom(page) {
       ".o_kanban_view button",
       ".o_list_view tr.o_data_row td.o_data_cell[name='name']",
       ".o_list_view tr.o_data_row td.o_data_cell[name='display_name']",
+      ".o_list_view tr.o_data_row td.o_data_cell[name='complete_name']",
       ".o_list_view tr.o_data_row td.o_list_record_selector input",
       ".modal input:not([type='hidden'])",
       ".modal .o_radio_item label",
