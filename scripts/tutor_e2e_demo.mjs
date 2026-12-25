@@ -221,6 +221,8 @@ async function extractInteractiveDom(page) {
       ".o_list_view tr.o_data_row td.o_data_cell[name='display_name']",
       ".o_list_view tr.o_data_row td.o_data_cell[name='complete_name']",
       ".o_list_view tr.o_data_row td.o_list_record_selector input",
+      ".o_list_view tr.o_selected_row input:not([type='hidden']):not([disabled])",
+      ".o_list_view tr.o_selected_row button:not([disabled])",
       ".modal input:not([type='hidden'])",
       ".modal .o_radio_item label",
       ".modal .o_selection_badge:not(.pe-none)",
