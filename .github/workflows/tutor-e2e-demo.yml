@@ -49,7 +49,7 @@ jobs:
       - name: Checkout odoo-tutor-frontend (runner scripts from 20.0)
         uses: actions/checkout@v7
         with:
-          ref: "20.0"
+          ref: ${{ github.ref_name }}
 
       - name: Checkout odoo_mentor addon for target Odoo version
         if: ${{ (inputs.odoo_version || '20.0') != '20.0' }}
