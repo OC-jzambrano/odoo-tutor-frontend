@@ -2937,14 +2937,23 @@ export class AiSidebar extends Component {
                 (text) => this._isDuplicateAssistantText(text, { stepKey })
             );
             if (responseText) {
+                const nextMissionId = this._isExerciseCompletedPayload(rawPayload)
+                    ? this._normalizeExerciseId(rawPayload?.next_exercise_id)
+                    : null;
                 // Queue the response while the sidebar is closed to preserve chat order.
+                // Never pass the active exerciseId to _queueTutorMessage for a regular skipped step:
+                // if the exercise finishes before the sidebar is reopened, flushing with exerciseId
+                // would falsely render Yes/No confirmation buttons on normal step instructions.
                 if (shouldQueueTutorMessage({ aiChat: this.aiChat, isSidebarOpen: this._isSidebarOpen() })) {
                     this._queueTutorMessage(responseText, response?.raw?.timestamp || response?.timestamp, {
-                        exerciseId: response?.raw?.exercise_id || exerciseId,
+                        ...(nextMissionId ? { exerciseId: nextMissionId } : {}),
                         stepKey,
                     });
                 } else {
-                    const inserted = this._pushAssistantMessageToNlux(responseText);
+                    const inserted = this._pushAssistantMessageToNlux(
+                        responseText,
+                        nextMissionId ? { exerciseId: nextMissionId } : {}
+                    );
                     if (inserted) {
                         this._lastInjectedTutorText = responseText;
                         this._lastInjectedTutorAt = Date.now();
