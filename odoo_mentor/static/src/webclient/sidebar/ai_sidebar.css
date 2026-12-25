@@ -45,6 +45,8 @@
         linear-gradient(180deg, #fff 0%, #fbfbfd 100%);
     border-left: 1px solid var(--tutor-border);
     box-shadow: var(--tutor-shadow-lg);
+    /* Above Odoo/Bootstrap modals (1055) & floating owl (1060), below OWL popovers (1070) */
+    z-index: 1065 !important;
 }
 
 #offcanvasAiSidebar .offcanvas-header {
