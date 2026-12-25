@@ -932,7 +932,7 @@ export class AiSidebar extends Component {
                 if (exerciseId) {
                     this.state.exerciseId = exerciseId;
                 }
-                this.onSkipStep();
+                this.onSkipStep({ allowOptional: true });
             };
 
             window.addEventListener(EXERCISE_SKIP_STEP_EVENT, this._onExerciseSkipStepEvent);
@@ -2899,9 +2899,9 @@ export class AiSidebar extends Component {
         }
     }
 
-    async onSkipStep() {
+    async onSkipStep({ allowOptional = false } = {}) {
         if (
-            !this.state.skipStepEnabled ||
+            (!this.state.skipStepEnabled && !allowOptional) ||
             !this.state.processActive ||
             this.state.skipStepLoading
         ) {
