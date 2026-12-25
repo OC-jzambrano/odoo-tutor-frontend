@@ -206,7 +206,7 @@ async function extractInteractiveDom(page) {
       ".o_form_view textarea",
       ".o_form_view select",
       ".o_form_view .o_radio_item label",
-      ".o_form_view .o_selection_badge",
+      ".o_form_view .o_selection_badge:not(.pe-none)",
       ".o_form_view .o_field_widget button",
       ".o_form_view .o_field_x2many_list_row_add a",
       ".o_form_view button[name]",
@@ -221,7 +221,7 @@ async function extractInteractiveDom(page) {
       ".o_list_view tr.o_data_row td.o_list_record_selector input",
       ".modal input:not([type='hidden'])",
       ".modal .o_radio_item label",
-      ".modal .o_selection_badge",
+      ".modal .o_selection_badge:not(.pe-none)",
       ".modal button",
       ".modal textarea",
     ].join(", ");
