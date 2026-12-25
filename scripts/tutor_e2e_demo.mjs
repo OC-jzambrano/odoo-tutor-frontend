@@ -453,9 +453,12 @@ async function executeDecision(page, decision) {
   }
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 10000 });
+  await loc.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
   await showClickIndicator(page, loc, decision.action);
   if (decision.action === "click") {
-    await loc.click({ timeout: 10000 });
+    await loc.click({ timeout: 6000 }).catch(async () => {
+      await loc.click({ force: true, timeout: 4000 });
+    });
   } else if (decision.action === "fill") {
     const val = String(decision.value ?? "");
     const isAutocomplete = await loc
