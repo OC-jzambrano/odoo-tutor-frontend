@@ -651,6 +651,14 @@ class AiChatController(http.Controller):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
             return err
+        want_auto_approve = auto_approve is True
+        if want_auto_approve and not request.env.user.has_group(
+            "odoo_mentor.group_odoo_tutor_reviewer"
+        ):
+            return {
+                "error": "Reviewer permission is required to auto-approve missions",
+                "status": 403,
+            }
         title = str(path_title or "").strip()[:240]
         if not title:
             return {"error": "Path title is required", "status": 422}
@@ -668,7 +676,7 @@ class AiChatController(http.Controller):
                 json={
                     "path_title": title,
                     "missions": missions,
-                    "auto_approve": bool(auto_approve),
+                    "auto_approve": want_auto_approve,
                 },
                 headers=headers,
                 timeout=(3, 30),
