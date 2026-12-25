@@ -421,9 +421,9 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 720 },
+    viewport: { width: 1600, height: 900 },
     ignoreHTTPSErrors: true,
-    recordVideo: { dir: OUT_DIR, size: { width: 1280, height: 720 } },
+    recordVideo: { dir: OUT_DIR, size: { width: 1600, height: 900 } },
     ...(FORWARDED_HOST
       ? {
           extraHTTPHeaders: {
