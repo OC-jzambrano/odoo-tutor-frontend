@@ -246,7 +246,7 @@ export async function extractInteractiveDom(page) {
     }
     await page.waitForTimeout(600);
   }
-  return [];
+  return { url: page.url(), title: "", dialog: null, dialog_body: null, items: [] };
 }
 
 function collectControls(scope) {

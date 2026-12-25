@@ -170,6 +170,10 @@ jobs:
 
           # Optionally pre-enable res.config.settings feature flags for M2/M3 exercises (both v19 & v20)
           if [ -n "${PRECONDITION_SETTINGS:-}" ]; then
+            if [[ ! "${PRECONDITION_SETTINGS}" =~ ^[a-z0-9_,]+$ ]]; then
+              echo "Invalid precondition_settings input: ${PRECONDITION_SETTINGS}"
+              exit 1
+            fi
             echo "Pre-enabling res.config.settings flags: ${PRECONDITION_SETTINGS}"
             docker run --rm -i --name mig-odoo-precond --network mig-net \
               -v "${ADDON_PATH}:/mnt/extra-addons/odoo_mentor:ro" \
@@ -179,15 +183,15 @@ jobs:
               odoo shell --database=odoo_mig --no-http \
                    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                    --log-level=warn <<'PY'
-import os
-flags = [f.strip() for f in os.environ.get("PRECOND", "").split(",") if f.strip()]
-vals = {f: True for f in flags if f in env["res.config.settings"]._fields}
-if vals:
-    cfg = env["res.config.settings"].create(vals)
-    cfg.execute()
-    env.cr.commit()
-    print("Pre-enabled settings:", list(vals.keys()))
-PY
+          import os
+          flags = [f.strip() for f in os.environ.get("PRECOND", "").split(",") if f.strip()]
+          vals = {f: True for f in flags if f in env["res.config.settings"]._fields}
+          if vals:
+              cfg = env["res.config.settings"].create(vals)
+              cfg.execute()
+              env.cr.commit()
+              print("Pre-enabled settings:", list(vals.keys()))
+          PY
           fi
 
           # Snapshot virgin DB right after --init (and preconditions) so Dry-Run replays against identical state
