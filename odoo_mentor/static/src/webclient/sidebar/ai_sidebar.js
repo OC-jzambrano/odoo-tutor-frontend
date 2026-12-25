@@ -399,6 +399,8 @@ export class AiSidebar extends Component {
             recorderSaving: false,
             recorderPolishing: false,
             recorderPrePolishSnapshot: null,
+            recorderMissionSplit: null,
+            recorderSplittingPath: false,
             recorderFeed: [],
             recorderStepIndex: 0,
             recorderNote: "",
@@ -785,6 +787,7 @@ export class AiSidebar extends Component {
                     const res = insertStepsAt(this.state.recorderSteps || [], [ev.step], insertIdx);
                     if (res.insertedCount > 0) {
                         this.state.recorderSteps = res.steps;
+                        this.state.recorderMissionSplit = null;
                         if (insertIdx !== null) {
                             this._reconcileDryRunForInsertion(res.insertedIndex, res.insertedCount);
                             this._flashInsertedStep(stepId);
@@ -4203,7 +4206,7 @@ export class AiSidebar extends Component {
     }
 
     async onRecorderPolishSteps({ trigger = "button" } = {}) {
-        if (this.state.recorderPolishing) return;
+        if (this.state.recorderPolishing || this.state.recorderSplittingPath) return;
         const steps = this.state.recorderSteps || [];
         if (!steps.length) {
             if (trigger === "button") {
@@ -4261,6 +4264,38 @@ export class AiSidebar extends Component {
                 { skipStepIds: this._editedDuringPolishStepIds }
             );
             this.state.recorderSteps = updatedSteps;
+            const splitSuggestion = result?.data?.mission_split_suggestion;
+            const shouldConsiderSplit =
+                splitSuggestion &&
+                (splitSuggestion.recommended !== false ||
+                    splitSuggestion.required === true ||
+                    updatedSteps.length > 20);
+            if (shouldConsiderSplit) {
+                const candidateSplit = {
+                    recommended: splitSuggestion.recommended !== false,
+                    required: splitSuggestion.required === true || updatedSteps.length > 20,
+                    reason: splitSuggestion.reason || "",
+                    missions: (Array.isArray(splitSuggestion.missions) ? splitSuggestion.missions : []).map(
+                        (m, idx) => ({
+                            title:
+                                m?.title ||
+                                `${this.state.recorderTitle || "Mission"} (Part ${idx + 1})`,
+                            step_ids: Array.isArray(m?.step_ids) ? [...m.step_ids] : [],
+                        })
+                    ),
+                };
+                if (this._validateMissionSplitPartition(candidateSplit, updatedSteps).valid) {
+                    this.state.recorderMissionSplit = candidateSplit;
+                } else if (updatedSteps.length > 20) {
+                    this.state.recorderMissionSplit = this._buildFallbackMissionSplit(updatedSteps);
+                } else {
+                    this.state.recorderMissionSplit = null;
+                }
+            } else if (updatedSteps.length > 20) {
+                this.state.recorderMissionSplit = this._buildFallbackMissionSplit(updatedSteps);
+            } else {
+                this.state.recorderMissionSplit = null;
+            }
             this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
             if (this.state.dryRunActive) {
                 this._emitDryRunState();
@@ -4288,7 +4323,12 @@ export class AiSidebar extends Component {
                     _t("AI flagged %s possible extra step(s) for your review.", flaggedCount),
                     { type: "info" }
                 );
-            } else if (trigger === "button") {
+            } else if (updatedSteps.length > 20 && !this.state.recorderMissionSplit) {
+                this.notification.add(
+                    _t("Recording exceeds 200 steps. Remove extra steps before splitting into missions."),
+                    { type: "warning" }
+                );
+            } else if (trigger === "button" && !this.state.recorderMissionSplit) {
                 this.notification.add(_t("Step instructions are already clear."), { type: "info" });
             }
         } catch (err) {
@@ -4342,6 +4382,7 @@ export class AiSidebar extends Component {
         this._polishRequestSeq += 1;
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
+        this.state.recorderMissionSplit = null;
         this._editedDuringPolishStepIds = new Set();
         this.onRecorderStopDryRun();
         try {
@@ -4453,6 +4494,7 @@ export class AiSidebar extends Component {
         );
 
         this.state.recorderSteps = reconciled.steps;
+        this.state.recorderMissionSplit = null;
         if (Number.isInteger(this.state.recorderInsertAt)) {
             this.state.recorderInsertAt = Math.min(
                 reconciled.steps.length,
@@ -4568,6 +4610,7 @@ export class AiSidebar extends Component {
         if (!restored.restoredCount) return;
 
         this.state.recorderSteps = restored.steps;
+        this.state.recorderMissionSplit = null;
         this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
 
         const firstEntryIndex = Math.min(
@@ -4595,6 +4638,7 @@ export class AiSidebar extends Component {
         if (!moved.moved) return;
 
         this.state.recorderSteps = moved.steps;
+        this.state.recorderMissionSplit = null;
         this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
 
         if (this.state.dryRunActive) {
@@ -4665,6 +4709,7 @@ export class AiSidebar extends Component {
         if (!moved.moved) return;
 
         this.state.recorderSteps = moved.steps;
+        this.state.recorderMissionSplit = null;
         this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
 
         if (this.state.dryRunActive) {
@@ -5479,8 +5524,224 @@ export class AiSidebar extends Component {
         }
     }
 
+    get recorderStepLimitLevel() {
+        const count = (this.state.recorderSteps || []).length;
+        if (count > 20) return "hard";
+        if (count > 12) return "warn";
+        return "ok";
+    }
+
+    get recorderHardCapExceeded() {
+        return (this.state.recorderSteps || []).length > 20;
+    }
+
+    _countValidSplitMissionSteps(smission) {
+        const validIds = new Set((this.state.recorderSteps || []).map((s) => s?.id).filter(Boolean));
+        return (smission?.step_ids || []).filter((sid) => validIds.has(sid)).length;
+    }
+
+    _validateMissionSplitPartition(split, steps = this.state.recorderSteps || []) {
+        const allSteps = (steps || []).filter((s) => s?.id);
+        const byId = new Map(allSteps.map((s) => [s.id, s]));
+        if (!split || !Array.isArray(split.missions) || split.missions.length < 2 || split.missions.length > 10) {
+            return { valid: false, error: _t("Between 2 and 10 missions are required.") };
+        }
+        const seen = new Set();
+        for (const m of split.missions) {
+            const ids = Array.isArray(m?.step_ids) ? m.step_ids : [];
+            if (!ids.length) {
+                return { valid: false, error: _t("Each split mission must contain at least one step.") };
+            }
+            if (ids.length > 20) {
+                return { valid: false, error: _t("Each mission must have 20 steps or fewer.") };
+            }
+            for (const sid of ids) {
+                if (!byId.has(sid)) {
+                    return {
+                        valid: false,
+                        error: _t("Mission split is out of sync with the current steps. Re-suggest the split first."),
+                    };
+                }
+                if (seen.has(sid)) {
+                    return {
+                        valid: false,
+                        error: _t("Mission split contains duplicate steps. Re-suggest the split first."),
+                    };
+                }
+                seen.add(sid);
+            }
+        }
+        if (seen.size !== byId.size) {
+            return {
+                valid: false,
+                error: _t("Mission split does not cover all recorded steps. Re-suggest the split first."),
+            };
+        }
+        return { valid: true, byId };
+    }
+
+    _buildFallbackMissionSplit(steps = this.state.recorderSteps || []) {
+        const validSteps = (steps || []).filter((s) => s?.id);
+        const total = validSteps.length;
+        if (total < 2 || total > 200) return null;
+        const missionCount = Math.min(10, Math.max(2, Math.ceil(total / 12)));
+        const chunkSize = Math.ceil(total / missionCount);
+        if (chunkSize > 20) return null;
+        const baseTitle = String(this.state.recorderTitle || "").trim() || "Mission";
+        const missions = [];
+        for (let idx = 0; idx < total; idx += chunkSize) {
+            const chunk = validSteps.slice(idx, idx + chunkSize);
+            missions.push({
+                title: `${baseTitle} (Part ${missions.length + 1})`,
+                step_ids: chunk.map((s) => s.id),
+            });
+        }
+        if (missions.length < 2 || missions.length > 10) return null;
+        return {
+            recommended: true,
+            required: total > 20,
+            reason: _t("Split automatically into balanced chained missions."),
+            missions,
+        };
+    }
+
+    async _resetRecorderSessionAfterSave() {
+        this._editingExerciseId = null;
+        this._editingReviewDraft = null;
+        this.state.reviewDetail = null;
+        this.state.reviewComment = "";
+        this.state.recorderMissionSplit = null;
+        this.onRecorderStopDryRun();
+        if (this.state.recorderStatus !== "idle") {
+            await this.aiRecorder.finishRecording();
+        }
+        this._polishRequestSeq += 1;
+        this.state.recorderPolishing = false;
+        this.state.recorderPrePolishSnapshot = null;
+        this._editedDuringPolishStepIds = new Set();
+        this.state.recorderStatus = "idle";
+        this.state.recorderSessionId = null;
+        this.state.recorderTitle = "";
+        this.state.recorderModule = "";
+        this.state.recorderSteps = [];
+        this.state.selectedRecorderStepIds = [];
+        this._lastSelectedRecorderStepId = null;
+        this.state.recorderUndoStack = [];
+        this.state.recorderInsertAt = null;
+        this.state.recorderInsertCapturing = false;
+        this.state.recorderRecentInsertedStepId = null;
+        this.state.recorderPicked = null;
+        this.state.recorderNote = "";
+        this.state.recorderFeed = [];
+    }
+
+    onRecorderUpdateSplitMissionTitle(index, value) {
+        const split = this.state.recorderMissionSplit;
+        if (!split || !Array.isArray(split.missions) || !split.missions[index]) return;
+        const nextMissions = split.missions.map((m, idx) =>
+            idx === index ? { ...m, title: String(value ?? "") } : m
+        );
+        this.state.recorderMissionSplit = { ...split, missions: nextMissions };
+    }
+
+    onRecorderDismissMissionSplit() {
+        if (this.recorderHardCapExceeded) return;
+        this.state.recorderMissionSplit = null;
+    }
+
+    async onRecorderSplitAndSaveMissions() {
+        if (
+            this.state.recorderSplittingPath ||
+            this.state.recorderSaving ||
+            this.state.recorderPolishing
+        ) {
+            return;
+        }
+        const split = this.state.recorderMissionSplit;
+        const allSteps = this.state.recorderSteps || [];
+        const validation = this._validateMissionSplitPartition(split, allSteps);
+        if (!validation.valid) {
+            this.notification.add(validation.error || _t("Could not prepare split missions."), {
+                type: "warning",
+            });
+            return;
+        }
+        const { byId } = validation;
+        const missionPayloads = [];
+        try {
+            for (let i = 0; i < split.missions.length; i += 1) {
+                const m = split.missions[i];
+                const mSteps = (m.step_ids || []).map((sid) => byId.get(sid));
+                const mTitle =
+                    String(m.title || "").trim() ||
+                    `${this.state.recorderTitle || "Exercise"} — Mission ${i + 1}`;
+                missionPayloads.push(
+                    buildRecordingDraftPayload({
+                        recordingId: undefined,
+                        title: mTitle,
+                        module: this.state.recorderModule,
+                        steps: mSteps,
+                    })
+                );
+            }
+        } catch (err) {
+            this.notification.add(err?.message || _t("Could not prepare split missions."), {
+                type: "warning",
+            });
+            return;
+        }
+
+        this.state.recorderSplittingPath = true;
+        try {
+            const pathTitle =
+                String(this.state.recorderTitle || "").trim() ||
+                missionPayloads[0]?.title ||
+                "Guided Mission Path";
+            const result = await rpc("/ai_chat/recording_drafts/publish_path", {
+                path_title: pathTitle,
+                missions: missionPayloads,
+                auto_approve: false,
+            });
+            if (result?.error) {
+                this.notification.add(result.error, { type: "danger" });
+                return;
+            }
+            markFeatureQuestCompleted("record");
+            trackTutorEvent("exercise_recording_saved", {
+                recording_id: result?.data?.learning_path_id || null,
+                module: this.state.recorderModule || null,
+                step_count: allSteps.length,
+                mission_count: missionPayloads.length,
+            });
+            await this._resetRecorderSessionAfterSave();
+            this.notification.add(
+                _t("Saved %s chained missions for review!", missionPayloads.length),
+                { type: "success" }
+            );
+            this.loadExplorerExercises?.();
+            if (this.state.canReviewRecordings) {
+                this.loadReviewQueue?.();
+            }
+        } catch (err) {
+            console.warn("[AiSidebar] split missions failed:", err);
+            this.notification.add(_t("Could not save split missions."), { type: "danger" });
+        } finally {
+            this.state.recorderSplittingPath = false;
+        }
+    }
+
     async onRecorderSaveForReview() {
-        if (this.state.recorderSaving) return;
+        if (this.state.recorderSaving || this.state.recorderSplittingPath) return;
+        if (this.recorderHardCapExceeded) {
+            this.notification.add(
+                _t("Exercises cannot exceed 20 steps. Please split this recording into chained missions."),
+                { type: "warning" }
+            );
+            if (!this.state.recorderMissionSplit && !this.state.recorderPolishing) {
+                this.onRecorderPolishSteps({ trigger: "button" });
+            }
+            return;
+        }
         let draft;
         try {
             draft = buildRecordingDraftPayload({
@@ -5558,10 +5819,6 @@ export class AiSidebar extends Component {
                     });
                 } catch {}
             }
-            this._editingExerciseId = null;
-            this._editingReviewDraft = null;
-            this.state.reviewDetail = null;
-            this.state.reviewComment = "";
             const strippedFields = Array.isArray(result?.stripped_fields)
                 ? result.stripped_fields
                 : [];
@@ -5571,28 +5828,7 @@ export class AiSidebar extends Component {
                     { type: "warning" }
                 );
             }
-            this.onRecorderStopDryRun();
-            if (this.state.recorderStatus !== "idle") {
-                await this.aiRecorder.finishRecording();
-            }
-            this._polishRequestSeq += 1;
-            this.state.recorderPolishing = false;
-            this.state.recorderPrePolishSnapshot = null;
-            this._editedDuringPolishStepIds = new Set();
-            this.state.recorderStatus = "idle";
-            this.state.recorderSessionId = null;
-            this.state.recorderTitle = "";
-            this.state.recorderModule = "";
-            this.state.recorderSteps = [];
-            this.state.selectedRecorderStepIds = [];
-            this._lastSelectedRecorderStepId = null;
-            this.state.recorderUndoStack = [];
-            this.state.recorderInsertAt = null;
-            this.state.recorderInsertCapturing = false;
-            this.state.recorderRecentInsertedStepId = null;
-            this.state.recorderPicked = null;
-            this.state.recorderNote = "";
-            this.state.recorderFeed = [];
+            await this._resetRecorderSessionAfterSave();
             if (wasEditingExistingExercise) {
                 this.notification.add(_t("Exercise updated."), { type: "success" });
             } else if (rewardGranted) {
@@ -5843,6 +6079,7 @@ export class AiSidebar extends Component {
         this._polishRequestSeq += 1;
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
+        this.state.recorderMissionSplit = null;
         this._editedDuringPolishStepIds = new Set();
 
         const apps = this.menuService?.getApps?.() || [];
@@ -6118,6 +6355,7 @@ export class AiSidebar extends Component {
         this._polishRequestSeq += 1;
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
+        this.state.recorderMissionSplit = null;
         this._editedDuringPolishStepIds = new Set();
 
         const apps = this.menuService?.getApps?.() || [];
@@ -6332,6 +6570,7 @@ export class AiSidebar extends Component {
                 : null;
             const inserted = insertStepsAt(this.state.recorderSteps || [], [builtStep], targetInsertIdx);
             this.state.recorderSteps = inserted.steps;
+            this.state.recorderMissionSplit = null;
             if (targetInsertIdx !== null && inserted.insertedCount > 0) {
                 this._reconcileDryRunForInsertion(inserted.insertedIndex, inserted.insertedCount);
                 this._flashInsertedStep(stepId);

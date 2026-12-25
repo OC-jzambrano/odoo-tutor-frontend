@@ -2473,6 +2473,150 @@ msgstr "Estás grabando un ejercicio. Realiza los pasos en Odoo y luego haz clic
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Between 2 and 10 missions are required."
+msgstr "Se requieren entre 2 y 10 misiones."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Consider splitting into chained missions (recommended up to 12 steps each) for better learner completion."
+msgstr "Considera dividir en misiones encadenadas (recomendado hasta 12 pasos cada una) para mejorar la finalización del estudiante."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not prepare split missions."
+msgstr "No se pudieron preparar las misiones divididas."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not save split missions."
+msgstr "No se pudieron guardar las misiones divididas."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Dismiss mission split"
+msgstr "Descartar división en misiones"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Each mission must have 20 steps or fewer."
+msgstr "Cada misión debe tener 20 pasos o menos."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Each split mission must contain at least one step."
+msgstr "Cada misión dividida debe contener al menos un paso."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Exercises cannot exceed 20 steps. Please split this recording into chained missions."
+msgstr "Los ejercicios no pueden superar los 20 pasos. Divide esta grabación en misiones encadenadas."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Hard limit exceeded:"
+msgstr "Límite máximo superado:"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Mission split contains duplicate steps. Re-suggest the split first."
+msgstr "La división en misiones contiene pasos duplicados. Vuelve a sugerir la división primero."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Mission split does not cover all recorded steps. Re-suggest the split first."
+msgstr "La división en misiones no cubre todos los pasos grabados. Vuelve a sugerir la división primero."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Mission split is out of sync with the current steps. Re-suggest the split first."
+msgstr "La división en misiones está desactualizada respecto a los pasos actuales. Vuelve a sugerir la división primero."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Re-suggest split"
+msgstr "Volver a sugerir división"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Recording exceeds 200 steps. Remove extra steps before splitting into missions."
+msgstr "La grabación supera los 200 pasos. Elimina los pasos sobrantes antes de dividir en misiones."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Saved %s chained missions for review!"
+msgstr "¡Se guardaron %s misiones encadenadas para revisión!"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Saving missions..."
+msgstr "Guardando misiones..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Single exercises cannot exceed 20 steps. Split into chained missions below to save and publish."
+msgstr "Un ejercicio individual no puede superar los 20 pasos. Divídelo en misiones encadenadas abajo para guardar y publicar."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Split and Save as %s Chained Missions"
+msgstr "Dividir y guardar como %s misiones encadenadas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Split automatically into balanced chained missions."
+msgstr "Dividido automáticamente en misiones encadenadas equilibradas."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Split into Chained Missions"
+msgstr "Dividir en misiones encadenadas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Suggest mission split"
+msgstr "Sugerir división en misiones"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Suggested mission split"
+msgstr "División en misiones sugerida"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "recommended steps per mission"
+msgstr "pasos recomendados por misión"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "steps max"
+msgstr "pasos máx."
+
+#. module: odoo_mentor
+#. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "e.g. Create a sales quotation"
 msgstr "ej. Crear un presupuesto de venta"
