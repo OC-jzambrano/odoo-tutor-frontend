@@ -437,6 +437,44 @@ async function showClickIndicator(page, loc, actionLabel = "") {
   }
 }
 
+async function clickTargetSafely(loc) {
+  try {
+    await loc.click({ timeout: 6000 });
+  } catch (err) {
+    const msg = String(err?.message || err);
+    if (/target closed|page closed|execution context was destroyed|not attached|detached/i.test(msg)) {
+      throw err;
+    }
+    const probe = await loc
+      .evaluate((el) => {
+        const disabled = Boolean(el.disabled) || el.getAttribute("aria-disabled") === "true";
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const topEl = document.elementFromPoint(cx, cy);
+        const inModal = Boolean(el.closest(".modal"));
+        const blockedByModal =
+          !inModal && Boolean(topEl?.closest?.(".modal, .modal-backdrop, .offcanvas-backdrop"));
+        const topDesc = topEl
+          ? `${topEl.tagName.toLowerCase()}.${String(topEl.className || "").trim().replace(/\s+/g, ".")}`
+          : "none";
+        return { disabled, blockedByModal, topDesc };
+      })
+      .catch(() => null);
+
+    if (!probe || probe.disabled || probe.blockedByModal) {
+      console.warn(
+        `[tutor-e2e] Click failed without safe fallback (probe=${JSON.stringify(probe)}): ${msg.slice(0, 500)}`
+      );
+      throw err;
+    }
+    console.warn(
+      `[tutor-e2e] Normal click failed (topEl=${probe.topDesc}); falling back to DOM el.click(): ${msg.slice(0, 350)}`
+    );
+    await loc.evaluate((el) => el.click());
+  }
+}
+
 async function executeDecision(page, decision) {
   // Generic fallback: if an unexpected Product Configurator modal is open while editing a non-modal field, confirm it first.
   const configuratorConfirm = page.locator('.modal button[name="sale_product_configurator_confirm_button"]').first();
@@ -453,9 +491,12 @@ async function executeDecision(page, decision) {
   }
   const loc = page.locator(`[data-agent-idx="${decision.idx}"]`).first();
   await loc.waitFor({ state: "visible", timeout: 10000 });
+  await loc
+    .evaluate((el) => el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }))
+    .catch(() => {});
   await showClickIndicator(page, loc, decision.action);
   if (decision.action === "click") {
-    await loc.click({ timeout: 10000 });
+    await clickTargetSafely(loc);
   } else if (decision.action === "fill") {
     const val = String(decision.value ?? "");
     const isAutocomplete = await loc
@@ -466,7 +507,9 @@ async function executeDecision(page, decision) {
         )
       )
       .catch(() => false);
-    await loc.click({ timeout: 10000 });
+    await clickTargetSafely(loc).catch(async () => {
+      await loc.evaluate((el) => el.focus());
+    });
     await loc.fill(val, { timeout: 10000 });
     if (isAutocomplete && val.trim()) {
       const menuItems = page.locator(
@@ -508,7 +551,7 @@ async function executeDecision(page, decision) {
     }
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
-    if (!isChecked) await loc.click({ timeout: 10000 });
+    if (!isChecked) await clickTargetSafely(loc);
   } else if (decision.action === "select") {
     await loc.selectOption({ label: String(decision.value ?? "") }, { timeout: 10000 }).catch(async () => {
       await loc.selectOption(String(decision.value ?? ""), { timeout: 10000 });
@@ -792,7 +835,7 @@ async function main() {
         await executeDecision(page, decision);
         consecutiveActionErrors = 0;
       } catch (err) {
-        actionError = String(err?.message || err).slice(0, 200);
+        actionError = String(err?.message || err).slice(0, 600);
         consecutiveActionErrors += 1;
         console.warn(
           `[tutor-e2e] Turn ${turn} action error (${consecutiveActionErrors}/${MAX_CONSECUTIVE_ACTION_ERRORS}): ${actionError}`
