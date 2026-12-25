@@ -137,3 +137,21 @@ def test_exercise_completion_model_views_and_endpoint_registered():
     assert '"user_id": request.env.user.id' in completion_route
     assert '"/exercise-completions"' in completion_route
     assert "allow_redirects=False" in completion_route
+
+
+def test_publish_path_proxy_gates_auto_approve_behind_reviewer_group():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    assert "/ai_chat/recording_drafts/publish_path" in controller
+    route = controller.split("def publish_recording_path_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert 'self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")' in route
+    assert "want_auto_approve = auto_approve is True" in route
+    assert 'request.env.user.has_group(' in route
+    assert '"odoo_mentor.group_odoo_tutor_reviewer"' in route
+    assert '"status": 403' in route
+    assert '"auto_approve": want_auto_approve' in route
+    assert "allow_redirects=False" in route
+
