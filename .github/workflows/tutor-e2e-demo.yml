@@ -46,10 +46,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout odoo-tutor-frontend (runner scripts from 20.0)
+      - name: Checkout odoo-tutor-frontend (dispatched commit)
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref_name }}
 
       - name: Checkout odoo_mentor addon for target Odoo version
         if: ${{ (inputs.odoo_version || '20.0') != '20.0' }}
