@@ -1,0 +1,53 @@
+name: PR-Agent Automated Code Review
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  pr_agent_review:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.pull_request &&
+       (startsWith(github.event.comment.body, '/review') ||
+        startsWith(github.event.comment.body, '/improve') ||
+        startsWith(github.event.comment.body, '/describe')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run PR-Agent (gpt-6-luna)
+        env:
+          OPENAI__KEY: ${{ secrets.OPENAI_API_KEY }}
+          GITHUB__USER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CONFIG__MODEL: "gpt-6-luna"
+          CONFIG__FALLBACK_MODELS: '["gpt-4.1-mini"]'
+          CONFIG__CUSTOM_MODEL_MAX_TOKENS: "128000"
+          PR_REVIEWER__EXTRA_INSTRUCTIONS: >-
+            Prefix every finding with a priority tag: [P0] (critical security/data-loss/crash),
+            [P1] (major functional bug or broken contract), or [P2] (important edge case or maintainability issue).
+            Skip trivial style nits and verify SQL/parameter ordering carefully before reporting.
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            PR_URL="${{ github.event.pull_request.html_url }}"
+            CMD="review"
+          else
+            PR_URL="${{ github.event.issue.html_url }}"
+            CMD="$(printf '%s' "${{ github.event.comment.body }}" | awk '{print substr($1, 2)}')"
+          fi
+          docker run --rm \
+            -e OPENAI__KEY \
+            -e GITHUB__USER_TOKEN \
+            -e CONFIG__MODEL \
+            -e CONFIG__FALLBACK_MODELS \
+            -e CONFIG__CUSTOM_MODEL_MAX_TOKENS \
+            -e PR_REVIEWER__EXTRA_INSTRUCTIONS \
+            pragent/pr-agent:latest \
+            --pr_url "${PR_URL}" "${CMD}"
