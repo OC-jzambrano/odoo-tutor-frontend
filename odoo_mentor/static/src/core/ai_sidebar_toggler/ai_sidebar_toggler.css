@@ -19,7 +19,8 @@
     left: 0 !important;
     right: auto !important;
     bottom: auto !important;
-    z-index: 1050 !important;
+    /* Above Odoo/Bootstrap modals (1055) & backdrops (1050), below OWL popovers/autocompletes (1070) */
+    z-index: 1060 !important;
     display: block !important;
     width: 96px !important;
     min-height: 96px !important;
