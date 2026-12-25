@@ -115,7 +115,8 @@ jobs:
               ('odoo_tutor.installation_id', '${INST_ID}'),
               ('odoo_tutor.installation_credential', '${INST_CRED}'),
               ('odoo_tutor.activation_status', 'active'),
-              ('odoo_tutor.installation_api_base', '${API_BASE}')
+              ('odoo_tutor.installation_api_base', '${API_BASE}'),
+              ('iap.partner_autocomplete.endpoint', 'http://127.0.0.1:9/disabled')
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
 
           docker run -d --name tutor-demo-odoo --network tutor-demo-net \

@@ -34,6 +34,11 @@ on:
         required: false
         default: "stock"
         type: string
+      precondition_settings:
+        description: "Optional comma-separated res.config.settings boolean fields to pre-enable before recording M2/M3 (e.g. group_stock_multi_locations,group_discount_per_so_line)"
+        required: false
+        default: ""
+        type: string
       agent_model:
         description: "Primary OpenAI model for Recorder Agent"
         required: false
@@ -107,14 +112,15 @@ jobs:
 
       - name: Install Playwright Chromium & ffmpeg
         run: |
-          npx playwright install --with-deps chromium
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          npx playwright install chromium
+          command -v ffmpeg >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
         working-directory: frontend
 
       - name: Boot disposable Postgres and Odoo ${{ inputs.odoo_version }}
         env:
           ODOO_MODULES_INPUT: ${{ inputs.odoo_modules }}
           ODOO_VERSION_INPUT: ${{ inputs.odoo_version }}
+          PRECONDITION_SETTINGS: ${{ inputs.precondition_settings }}
         run: |
           set -euo pipefail
           mkdir -p test-results/migration
@@ -158,7 +164,33 @@ jobs:
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
 
-          # Snapshot virgin DB right after --init so Dry-Run replays against a clean Odoo state
+          # Disable Partner Autocomplete IAP in disposable CI DB so Odoo 20 never mutates typed company names
+          docker exec mig-pg psql -U odoo -d odoo_mig -v ON_ERROR_STOP=1 -c \
+            "INSERT INTO ir_config_parameter (key, value) VALUES ('iap.partner_autocomplete.endpoint', 'http://127.0.0.1:9/disabled') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+
+          # Optionally pre-enable res.config.settings feature flags for M2/M3 exercises (both v19 & v20)
+          if [ -n "${PRECONDITION_SETTINGS:-}" ]; then
+            echo "Pre-enabling res.config.settings flags: ${PRECONDITION_SETTINGS}"
+            docker run --rm -i --name mig-odoo-precond --network mig-net \
+              -v "${ADDON_PATH}:/mnt/extra-addons/odoo_mentor:ro" \
+              -e HOST=mig-pg -e USER=odoo -e PASSWORD=odoo \
+              -e PRECOND="${PRECONDITION_SETTINGS}" \
+              "odoo:${ODOO_VERSION_INPUT}" \
+              odoo shell --database=odoo_mig --no-http \
+                   --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+                   --log-level=warn <<'PY'
+import os
+flags = [f.strip() for f in os.environ.get("PRECOND", "").split(",") if f.strip()]
+vals = {f: True for f in flags if f in env["res.config.settings"]._fields}
+if vals:
+    cfg = env["res.config.settings"].create(vals)
+    cfg.execute()
+    env.cr.commit()
+    print("Pre-enabled settings:", list(vals.keys()))
+PY
+          fi
+
+          # Snapshot virgin DB right after --init (and preconditions) so Dry-Run replays against identical state
           docker exec mig-pg psql -U odoo -d postgres -v ON_ERROR_STOP=1 \
             -c "CREATE DATABASE odoo_mig_clean TEMPLATE odoo_mig;"
 

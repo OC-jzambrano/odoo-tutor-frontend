@@ -225,15 +225,32 @@ async function openTargetApp(page, exercise) {
 }
 
 export async function extractInteractiveDom(page) {
-  const root = await page.evaluateHandle(activeDialog);
-  try {
-    return await root.evaluate(collectControls);
-  } finally {
-    await root.dispose();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await page.waitForSelector("body", { state: "attached", timeout: 10000 }).catch(() => {});
+      const root = await page.evaluateHandle(activeDialog);
+      try {
+        const result = await root.evaluate(collectControls);
+        if (result !== null) return result;
+      } finally {
+        await root.dispose();
+      }
+    } catch (err) {
+      const msg = String(err?.message || err);
+      if (attempt < 2 && /Execution context was destroyed|Cannot read properties of null|navigation/i.test(msg)) {
+        await page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(800);
+        continue;
+      }
+      throw err;
+    }
+    await page.waitForTimeout(600);
   }
+  return [];
 }
 
 function collectControls(scope) {
+    if (!scope || !document.body) return null;
     const cleanText = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
     const isVisible = (el) => {
       if (!el) return false;
@@ -255,6 +272,9 @@ function collectControls(scope) {
       "[role='button']",
       "[role='tab']",
       "[role='menuitem']",
+      "[role='menuitemcheckbox']",
+      ".dropdown-menu .dropdown-item",
+      ".o_field_x2many_list_row_add a",
       "[role='radio']",
       "[role='checkbox']",
       ".o_radio_item label",
