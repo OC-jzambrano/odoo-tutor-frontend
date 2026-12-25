@@ -457,9 +457,55 @@ async function executeDecision(page, decision) {
   if (decision.action === "click") {
     await loc.click({ timeout: 10000 });
   } else if (decision.action === "fill") {
+    const val = String(decision.value ?? "");
+    const isAutocomplete = await loc
+      .evaluate((el) =>
+        Boolean(
+          el.classList?.contains("o-autocomplete--input") ||
+            el.closest(".o_field_many2one, .o-autocomplete")
+        )
+      )
+      .catch(() => false);
     await loc.click({ timeout: 10000 });
-    await loc.fill(String(decision.value ?? ""), { timeout: 10000 });
-    await loc.press("Tab").catch(() => {});
+    await loc.fill(val, { timeout: 10000 });
+    if (isAutocomplete && val.trim()) {
+      const menuItems = page.locator(
+        ".o-autocomplete--dropdown-menu .o-autocomplete--dropdown-item a, .ui-autocomplete .ui-menu-item a"
+      );
+      const needle = val.trim().toLowerCase();
+      let picked = false;
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline && !picked) {
+        await page.waitForTimeout(250);
+        const count = await menuItems.count().catch(() => 0);
+        let exactIdx = -1;
+        let prefixIdx = -1;
+        let containsIdx = -1;
+        for (let i = 0; i < count; i += 1) {
+          const item = menuItems.nth(i);
+          if (!(await item.isVisible().catch(() => false))) continue;
+          const txt = ((await item.innerText().catch(() => "")) || "").trim();
+          const lower = txt.toLowerCase();
+          if (!txt || /^search more|^create|^start typing/i.test(lower)) continue;
+          if (lower === needle && exactIdx === -1) exactIdx = i;
+          else if (lower.startsWith(needle) && prefixIdx === -1) prefixIdx = i;
+          else if (lower.includes(needle) && containsIdx === -1) containsIdx = i;
+        }
+        const matchIdx = exactIdx >= 0 ? exactIdx : prefixIdx >= 0 ? prefixIdx : containsIdx;
+        if (matchIdx >= 0) {
+          const targetItem = menuItems.nth(matchIdx);
+          await showClickIndicator(page, targetItem, "click");
+          await targetItem.click({ timeout: 5000 });
+          picked = true;
+          break;
+        }
+      }
+      if (!picked) {
+        await loc.press("Tab").catch(() => {});
+      }
+    } else {
+      await loc.press("Tab").catch(() => {});
+    }
   } else if (decision.action === "check") {
     const isChecked = await loc.isChecked().catch(() => false);
     if (!isChecked) await loc.click({ timeout: 10000 });
