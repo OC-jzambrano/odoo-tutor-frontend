@@ -200,6 +200,7 @@ async function extractInteractiveDom(page) {
       ".o_search_bar_menu [role='menuitemcheckbox']",
       ".o_search_bar_menu [role='menuitem']",
       ".o_control_panel button",
+      ".o_breadcrumb a",
       ".o_form_statusbar button",
       ".o_notebook_headers .nav-link",
       ".o_form_view input:not([type='hidden'])",
