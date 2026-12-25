@@ -6,6 +6,7 @@
 }
 
 #offcanvasAiSidebar {
+    z-index: 1105 !important;
     color-scheme: light;
     --tutor-accent: #875a7b;
     --tutor-accent-strong: #714b67;
