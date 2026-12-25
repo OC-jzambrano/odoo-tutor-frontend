@@ -23,31 +23,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Run PR-Agent (gpt-6-luna)
+      - name: Run PR-Agent Deep Review & Improve (gpt-6-luna, high reasoning)
         env:
           OPENAI__KEY: ${{ secrets.OPENAI_API_KEY }}
           GITHUB__USER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CONFIG__MODEL: "gpt-6-luna"
           CONFIG__FALLBACK_MODELS: '["gpt-4.1-mini"]'
           CONFIG__CUSTOM_MODEL_MAX_TOKENS: "128000"
+          CONFIG__REASONING_EFFORT: "high"
+          PR_REVIEWER__REQUIRE_SECURITY_REVIEW: "true"
+          PR_REVIEWER__REQUIRE_TESTS_REVIEW: "true"
+          PR_REVIEWER__REQUIRE_SCORE_REVIEW: "true"
+          PR_CODE_SUGGESTIONS__NUM_CODE_SUGGESTIONS_PER_CHUNK: "6"
+          PR_CODE_SUGGESTIONS__COMMITABLE_CODE_SUGGESTIONS: "true"
           PR_REVIEWER__EXTRA_INSTRUCTIONS: >-
-            Prefix every finding with a priority tag: [P0] (critical security/data-loss/crash),
-            [P1] (major functional bug or broken contract), or [P2] (important edge case or maintainability issue).
-            Skip trivial style nits and verify SQL/parameter ordering carefully before reporting.
+            Act as a strict adversarial senior reviewer for an Odoo 19 & 20 frontend + Playwright E2E repo.
+            Prefix every finding with [P0] (critical security/data-loss/crash), [P1] (major functional bug,
+            Odoo/Bootstrap 5/OWL z-index stacking regression across 1050 backdrop / 1055 modal / 1070 popover /
+            1080 tooltip / 1090 toast / 1100 blockUI, or broken selector matching read-only .pe-none elements),
+            or [P2] (important edge case or maintainability issue). Skip trivial style nits.
+          PR_CODE_SUGGESTIONS__EXTRA_INSTRUCTIONS: >-
+            Focus on concrete bugs, Odoo 19/20 UI & z-index regressions, Playwright selector edge cases,
+            YAML/shell injection risks, and race conditions. Prefix each suggestion with [P0], [P1], or [P2].
         run: |
+          run_pr_agent() {
+            local url="$1"
+            local cmd="$2"
+            docker run --rm               -e OPENAI__KEY               -e GITHUB__USER_TOKEN               -e CONFIG__MODEL               -e CONFIG__FALLBACK_MODELS               -e CONFIG__CUSTOM_MODEL_MAX_TOKENS               -e CONFIG__REASONING_EFFORT               -e PR_REVIEWER__REQUIRE_SECURITY_REVIEW               -e PR_REVIEWER__REQUIRE_TESTS_REVIEW               -e PR_REVIEWER__REQUIRE_SCORE_REVIEW               -e PR_CODE_SUGGESTIONS__NUM_CODE_SUGGESTIONS_PER_CHUNK               -e PR_CODE_SUGGESTIONS__COMMITABLE_CODE_SUGGESTIONS               -e PR_REVIEWER__EXTRA_INSTRUCTIONS               -e PR_CODE_SUGGESTIONS__EXTRA_INSTRUCTIONS               pragent/pr-agent:latest               --pr_url "${url}" "${cmd}"
+          }
+
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             PR_URL="${{ github.event.pull_request.html_url }}"
-            CMD="review"
+            run_pr_agent "${PR_URL}" "review"
+            run_pr_agent "${PR_URL}" "improve"
           else
             PR_URL="${{ github.event.issue.html_url }}"
             CMD="$(printf '%s' "${{ github.event.comment.body }}" | awk '{print substr($1, 2)}')"
+            run_pr_agent "${PR_URL}" "${CMD}"
           fi
-          docker run --rm \
-            -e OPENAI__KEY \
-            -e GITHUB__USER_TOKEN \
-            -e CONFIG__MODEL \
-            -e CONFIG__FALLBACK_MODELS \
-            -e CONFIG__CUSTOM_MODEL_MAX_TOKENS \
-            -e PR_REVIEWER__EXTRA_INSTRUCTIONS \
-            pragent/pr-agent:latest \
-            --pr_url "${PR_URL}" "${CMD}"
