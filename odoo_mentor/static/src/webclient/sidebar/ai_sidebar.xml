@@ -916,8 +916,9 @@
                                                     </button>
                                                     <button type="button"
                                                             class="o_ai_rec_optional_pill o_ai_rec_hint_pill"
-                                                            t-att-class="{ 'is-active': Boolean(step.hint) or this.isRecorderHintExpanded(step.id) }"
-                                                            t-att-title="step.hint ? this.translate('Edit teaching hint') : this.translate('Add teaching hint')"
+                                                            t-att-class="{ 'is-active': this.hasRecorderStepHint(step) or this.isRecorderHintExpanded(step.id) }"
+                                                            t-att-aria-expanded="this.isRecorderHintExpanded(step.id) ? 'true' : 'false'"
+                                                            t-att-title="this.hasRecorderStepHint(step) ? this.translate('Edit teaching hint') : this.translate('Add teaching hint')"
                                                             t-on-click.stop.prevent="() => this.onRecorderToggleStepHint(step.id)">
                                                         💡 <t t-out="this.translate('Hint')"/>
                                                     </button>
@@ -946,12 +947,13 @@
                                                         <i class="oi" data-icon="close"/>
                                                     </button>
                                                 </div>
-                                                <div t-if="step.hint or this.isRecorderHintExpanded(step.id)"
+                                                <div t-if="this.isRecorderHintExpanded(step.id)"
                                                      class="o_ai_rec_step_hint_row d-flex align-items-center gap-1 mt-1">
                                                     <span class="small" aria-hidden="true">💡</span>
                                                     <input type="text"
                                                            class="form-control form-control-sm o_ai_rec_step_hint_input"
                                                            maxlength="500"
+                                                           t-att-aria-label="this.translate('Teaching hint for learners (optional)...')"
                                                            t-att-placeholder="this.translate('Teaching hint for learners (optional)...')"
                                                            t-att-value="step.hint || ''"
                                                            t-on-input="(ev) => this.onRecorderUpdateStepHint(step.id, ev.target.value)"/>

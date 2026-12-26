@@ -1429,6 +1429,7 @@ export function insertOrMergeRecordedStep(steps = [], newStep = null, insertInde
             ...(prevStep.optional_suggestion_dismissed === true
                 ? { optional_suggestion_dismissed: true }
                 : {}),
+            ...(prevStep.hint && !newStep.hint ? { hint: prevStep.hint } : {}),
         };
         list[prevIndex] = mergedStep;
         return {
@@ -2061,7 +2062,7 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
             if (step?.is_optional === true) {
                 item.is_optional = true;
             }
-            const hint = trimText(step?.hint || "", 500);
+            const hint = typeof step?.hint === "string" ? trimText(step.hint, 500) : "";
             if (hint) {
                 item.hint = hint;
             }
@@ -2149,13 +2150,14 @@ export function hydrateDraftForEditing(draft) {
             }
 
             const radioValue = trimText(step?.target?.radio_value || "", 240) || null;
-            const rawHint =
-                typeof step.hint === "string"
-                    ? step.hint
-                    : Array.isArray(step.hints) && typeof step.hints[0] === "string"
-                      ? step.hints[0]
-                      : "";
-            const hint = trimText(rawHint, 500);
+            const trimmedDirectHint =
+                typeof step.hint === "string" ? trimText(step.hint, 500) : "";
+            const fallbackArrayHint = Array.isArray(step.hints)
+                ? step.hints
+                      .map((h) => (typeof h === "string" ? trimText(h, 500) : ""))
+                      .find(Boolean) || ""
+                : "";
+            const hint = trimmedDirectHint || fallbackArrayHint;
             const hydrated = {
                 id: trimText(step.id || "", 128) || generateUuid(),
                 instruction,
@@ -2230,7 +2232,7 @@ export function buildPolishDraftPayload({ title = "", module = "", steps = [] } 
             if (step?.is_optional === true) {
                 item.is_optional = true;
             }
-            const hint = trimText(step?.hint || "", 500);
+            const hint = typeof step?.hint === "string" ? trimText(step.hint, 500) : "";
             if (hint) {
                 item.hint = hint;
             }
