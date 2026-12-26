@@ -11,6 +11,14 @@ on:
         options:
           - "20.0"
           - "19.0"
+      odoo_lang:
+        description: "Odoo UI & user language (en_US or es_ES)"
+        required: false
+        default: "en_US"
+        type: choice
+        options:
+          - "en_US"
+          - "es_ES"
       odoo_modules:
         description: "Comma-separated Odoo modules to install alongside odoo_mentor"
         required: false
@@ -72,6 +80,7 @@ jobs:
       - name: Boot disposable Postgres & Odoo (English UI)
         env:
           ODOO_VERSION: ${{ inputs.odoo_version || '20.0' }}
+          ODOO_LANG: ${{ inputs.odoo_lang || 'en_US' }}
           ODOO_MODULES: ${{ inputs.odoo_modules }}
           BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
         run: |
@@ -96,6 +105,7 @@ jobs:
             -e APP_ENV=dev \
             "odoo:${ODOO_VERSION}" \
             odoo --database=odoo_demo_e2e --init="${ODOO_MODULES},odoo_mentor" \
+                 $([ "${ODOO_LANG}" != "en_US" ] && echo "--load-language=${ODOO_LANG}" || true) \
                  --stop-after-init --with-demo \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
@@ -116,6 +126,9 @@ jobs:
               ('odoo_tutor.installation_api_base', '${API_BASE}'),
               ('iap.partner_autocomplete.endpoint', 'http://127.0.0.1:9/disabled')
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+          if [ "${ODOO_LANG}" != "en_US" ]; then
+            docker exec tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -c               "UPDATE res_partner SET lang = '${ODOO_LANG}' WHERE id IN (SELECT partner_id FROM res_users WHERE login IN ('admin', 'demo'));"
+          fi
 
           docker run -d --name tutor-demo-odoo --network tutor-demo-net \
             -p 127.0.0.1:8069:8069 \
@@ -156,6 +169,7 @@ jobs:
         env:
           ODOO_BASE_URL: https://ci-demo.odoo-tutor.example
           ODOO_VERSION: ${{ inputs.odoo_version || '20.0' }}
+          ODOO_LANG: ${{ inputs.odoo_lang || 'en_US' }}
           ODOO_LOGIN: admin
           ODOO_PASSWORD: admin
           BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
