@@ -561,6 +561,7 @@ class AiChatController(http.Controller):
             "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-User-Name": self._safe_header_value(request.env.user.name),
             "X-Odoo-Version": current_odoo_major_version(),
+            "X-Odoo-Lang": self._get_user_lang_info()[0],
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/recording-drafts"
         return None, (base_path, headers)
@@ -1241,8 +1242,10 @@ class AiChatController(http.Controller):
         if safe_visitor_id:
             headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
         try:
+            user_lang, _odoo_lang = self._get_user_lang_info()
             response = requests.get(
                 f"{base_path}/status",
+                params={"lang": user_lang},
                 headers=headers,
                 timeout=(3, 6),
                 allow_redirects=False,
