@@ -4446,6 +4446,10 @@ export class AiSidebar extends Component {
         return idx >= 0 && idx < steps.length ? steps[idx] : null;
     }
 
+    hasRecorderStepHint(step) {
+        return typeof step?.hint === "string" && step.hint.trim().length > 0;
+    }
+
     isRecorderHintExpanded(stepId) {
         return (this.state.recorderExpandedHintStepIds || []).includes(stepId);
     }
@@ -4462,11 +4466,20 @@ export class AiSidebar extends Component {
 
     onRecorderUpdateStepHint(stepId, value) {
         const cleanVal = String(value ?? "").slice(0, 500);
+        if (stepId && !this.isRecorderHintExpanded(stepId)) {
+            this.state.recorderExpandedHintStepIds = [
+                ...(this.state.recorderExpandedHintStepIds || []),
+                stepId,
+            ];
+        }
         this.state.recorderSteps = (this.state.recorderSteps || []).map((step) => {
             if (step.id !== stepId) return step;
             return { ...step, hint: cleanVal };
         });
         this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
+        if (this.state.dryRunActive) {
+            this._emitDryRunState();
+        }
     }
 
     onRecorderUpdateStepInstruction(stepId, value) {
@@ -4532,6 +4545,9 @@ export class AiSidebar extends Component {
         this.state.selectedRecorderStepIds = (this.state.selectedRecorderStepIds || []).filter(
             (id) => !idSet.has(id)
         );
+        this.state.recorderExpandedHintStepIds = (
+            this.state.recorderExpandedHintStepIds || []
+        ).filter((id) => !idSet.has(id));
         this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
 
         if (!this.state.dryRunActive) {
