@@ -1,6 +1,7 @@
 /* eslint-disable */
 /** @odoo-module **/
 
+import { _t } from "@web/core/l10n/translation";
 import { buildTargetHintCaption, resolveTargetElement } from "./target_hint_resolver";
 
 const DEFAULT_AUTO_DISMISS_MS = 10000;
@@ -38,7 +39,9 @@ export function showTargetHintOverlay(target, options = {}) {
     el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   } catch {}
 
-  const caption = options.caption || buildTargetHintCaption(target instanceof Element ? null : target);
+  const caption =
+    options.caption ||
+    buildTargetHintCaption(target instanceof Element ? null : target, el, _t);
   const durationMs = Number(options.durationMs) > 0 ? Number(options.durationMs) : DEFAULT_AUTO_DISMISS_MS;
 
   const layer = document.createElement("div");
