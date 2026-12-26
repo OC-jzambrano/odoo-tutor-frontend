@@ -342,11 +342,63 @@ function getCatalogIndex(catalog) {
     return { list: effective, byId };
 }
 
-export function resolveOnboardingTopicCatalog(availableExercises = null) {
+const SUPPORTED_CATALOG_LANGS = new Set(["en", "es"]);
+
+function normalizeCatalogLang(rawLang) {
+    if (typeof rawLang !== "string") return null;
+    const clean = rawLang.trim().toLowerCase().replace(/-/g, "_");
+    if (!clean) return null;
+    const primary = clean.split("_")[0];
+    return SUPPORTED_CATALOG_LANGS.has(primary) ? primary : "en";
+}
+
+function resolveLocalizedExerciseText(raw, targetLang) {
+    const lang = normalizeCatalogLang(targetLang);
+    const rawLang = normalizeCatalogLang(raw?.lang || raw?.language);
+    const trans =
+        lang && raw?.translations && typeof raw.translations === "object"
+            ? raw.translations[lang]
+            : null;
+    const localizedTitle = lang
+        ? cleanField(trans?.title ?? raw?.[`title_${lang}`], 120)
+        : "";
+    const localizedPrompt = lang
+        ? cleanField(trans?.prompt ?? raw?.[`prompt_${lang}`], 240)
+        : "";
+    const localizedGoal = lang
+        ? cleanField(trans?.goal ?? raw?.[`goal_${lang}`], 300)
+        : "";
+
+    const isRecordLocalized = Boolean(lang && lang !== "en" && rawLang && rawLang === lang);
+    const titleLocalized = Boolean(localizedTitle || isRecordLocalized);
+    const promptLocalized = Boolean(localizedPrompt || isRecordLocalized);
+    const goalLocalized = Boolean(localizedGoal || isRecordLocalized);
+
+    const baseTitle = localizedTitle || normalizeTitleFromExercise(raw);
+    const basePrompt =
+        localizedPrompt ||
+        normalizePromptFromExercise(
+            localizedTitle || localizedGoal
+                ? { ...raw, title: localizedTitle || raw?.title, goal: localizedGoal || raw?.goal }
+                : raw
+        );
+
+    return {
+        title: baseTitle,
+        prompt: basePrompt,
+        goal: localizedGoal || cleanField(raw?.goal || raw?.description || raw?.summary, 300),
+        titleLocalized,
+        promptLocalized,
+        goalLocalized,
+    };
+}
+
+export function resolveOnboardingTopicCatalog(availableExercises = null, { lang = null } = {}) {
     if (!Array.isArray(availableExercises) || !availableExercises.length) {
         return ONBOARDING_TOPIC_META;
     }
 
+    const targetLang = normalizeCatalogLang(lang);
     const grouped = new Map();
     for (const raw of availableExercises) {
         if (!raw || typeof raw !== "object") continue;
@@ -355,8 +407,15 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
         if (!app) continue;
 
         const code = cleanField(raw.exercise_code || raw.code || raw.import_exercise_id, 120);
-        const prompt = normalizePromptFromExercise(raw);
-        const title = normalizeTitleFromExercise(raw);
+        const resolvedText = resolveLocalizedExerciseText(raw, targetLang);
+        const {
+            title,
+            prompt,
+            goal,
+            titleLocalized,
+            promptLocalized,
+            goalLocalized,
+        } = resolvedText;
         if (!title || !prompt) continue;
 
         const rawSteps = Number(raw.step_count ?? raw.steps);
@@ -370,18 +429,43 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
         if (bucket.seenCodes.has(dedupeKey)) continue;
         bucket.seenCodes.add(dedupeKey);
 
-        // Prefer curated concise title/prompt when the live DB exercise matches a known code.
+        // Resolve each field independently so partial backend localization (e.g., prompt_es
+        // without title_es) never disables translation of the remaining unlocalized fields.
         const staticTopic = STATIC_META_BY_ID.get(app.id);
         const curated = code
             ? (staticTopic?.exercises || []).find((ex) => ex.code === code)
             : null;
 
+        const learningPathId = cleanField(raw.learning_path_id, 120) || null;
+        const rawMissionOrder = raw.mission_order;
+        const missionOrder =
+            typeof rawMissionOrder === "number" &&
+            Number.isInteger(rawMissionOrder) &&
+            rawMissionOrder > 0
+                ? rawMissionOrder
+                : null;
+        const nextExerciseId = cleanField(raw.next_exercise_id, 160) || null;
+        const learningPathLabel = learningPathId
+            ? learningPathId
+                  .replace(/^path[-_]/i, "")
+                  .split(/[-_]+/)
+                  .filter(Boolean)
+                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                  .join(" ")
+            : null;
+
         bucket.exercises.push({
             code: code || dedupeKey,
-            title: curated?.title || title,
-            prompt: curated?.prompt || prompt,
+            title: titleLocalized ? title : curated?.title || title,
+            prompt: promptLocalized ? prompt : curated?.prompt || prompt,
             steps,
-            goal: cleanField(raw.goal || raw.description || raw.summary, 300),
+            goal: goalLocalized ? goal : curated ? "" : goal,
+            titleLocalized,
+            promptLocalized,
+            goalLocalized,
+            ...(learningPathId ? { learningPathId, learningPathLabel } : {}),
+            ...(missionOrder ? { missionOrder } : {}),
+            ...(nextExerciseId ? { nextExerciseId } : {}),
         });
     }
 
@@ -413,6 +497,7 @@ export function resolveOnboardingTopicCatalog(availableExercises = null) {
             sampleExercise: primary.title,
             samplePrompt: primary.prompt,
             sampleSteps: primary.steps,
+            sampleLocalized: Boolean(primary.titleLocalized),
             exercises: bucket.exercises.slice(0, 5),
         });
     }
@@ -468,6 +553,7 @@ export function getOnboardingPreviewExercise(topics, catalog = ONBOARDING_TOPIC_
         title: primary.sampleExercise,
         prompt: primary.samplePrompt,
         steps: primary.sampleSteps,
+        ...(primary.sampleLocalized ? { localized: true } : {}),
         extraCount: Math.max(0, cleaned.length - 1),
     };
 }
@@ -551,8 +637,8 @@ export function buildOnboardingWelcomeSuggestion(
     const quickReplies = chosenEntries.map(({ meta, ex }, index) => ({
         id: `onboarding_${String(meta.code || meta.id).toLowerCase()}_${index}`,
         exerciseCode: ex.code,
-        label: translate(ex.title),
-        message: ex.prompt,
+        label: ex.titleLocalized ? ex.title : translate(ex.title),
+        message: ex.promptLocalized ? ex.prompt : translate(ex.prompt),
         variant: index === 0 ? "primary" : "secondary",
     }));
 
