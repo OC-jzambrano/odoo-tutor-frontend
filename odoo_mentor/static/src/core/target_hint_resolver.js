@@ -129,15 +129,75 @@ export function shouldAutoShowTargetHint({ reinforceCount = 0, threshold = REINF
 }
 
 // Build a short action caption for the floating target pointer bubble.
-export function buildTargetHintCaption(target) {
-  if (!target) return "Look here";
-  if (target.actionLabel) return target.actionLabel;
+function cleanDomCaption(raw) {
+  const cleaned = String(raw || "")
+    .replace(/\s+/g, " ")
+    .replace(/[?:*]+$/g, "")
+    .trim();
+  if (!cleaned || cleaned.length > 48) return "";
+  return cleaned;
+}
+
+export function extractLocalizedDomLabel(el) {
+  if (!el || typeof el.getAttribute !== "function") return "";
+  const doc = el.ownerDocument || (typeof document !== "undefined" ? document : null);
+
+  // 1. Explicit data attribute on the element or its field wrapper
+  const fieldWidget = el.closest?.(".o_field_widget, [data-odoo-field-label]");
+  const dataLabel = cleanDomCaption(
+    el.getAttribute("data-odoo-field-label") ||
+      fieldWidget?.getAttribute?.("data-odoo-field-label")
+  );
+  if (dataLabel) return dataLabel;
+
+  // 2. Form field inputs / widgets -> prefer the rendered Odoo <label> (already in user's UI language)
+  const isFieldLike =
+    Boolean(fieldWidget) ||
+    /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName || "");
+  if (isFieldLike) {
+    const inputEl = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName || "")
+      ? el
+      : el.querySelector?.("input, select, textarea");
+    const inputId = inputEl?.getAttribute?.("id");
+    if (inputId && doc) {
+      const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(inputId) : inputId.replace(/"/g, '\\"');
+      const forLabel = doc.querySelector(`label[for="${escaped}"]`);
+      const text = cleanDomCaption(forLabel?.textContent);
+      if (text) return text;
+    }
+    const wrapField = el.closest?.(".o_wrap_field");
+    if (wrapField) {
+      const wrapLabel = wrapField.querySelector?.(".o_wrap_label label, label.o_form_label");
+      const text = cleanDomCaption(wrapLabel?.textContent);
+      if (text) return text;
+    }
+    const ariaOrTitle = cleanDomCaption(
+      inputEl?.getAttribute?.("aria-label") ||
+        el.getAttribute("aria-label") ||
+        el.getAttribute("title")
+    );
+    if (ariaOrTitle) return ariaOrTitle;
+    return "";
+  }
+
+  // 3. Buttons, tabs, menu items, links -> prefer visible localized text or aria-label/title
+  const directText = cleanDomCaption(el.innerText || el.textContent);
+  if (directText) return directText;
+  return cleanDomCaption(el.getAttribute("aria-label") || el.getAttribute("title"));
+}
+
+export function buildTargetHintCaption(target, el = null, translate = (s) => s) {
+  const tr = typeof translate === "function" ? translate : (s) => s;
+  if (target?.actionLabel) return target.actionLabel;
+  const domLabel = extractLocalizedDomLabel(el);
+  if (domLabel) return domLabel;
+  if (!target) return tr("Look here");
   if (target.label) return target.label;
-  if (target.kind === "button") return "Click here";
-  if (target.kind === "tab") return "Open this tab";
-  if (target.kind === "menu") return "Open this menu";
+  if (target.kind === "button") return tr("Click here");
+  if (target.kind === "tab") return tr("Open this tab");
+  if (target.kind === "menu") return tr("Open this menu");
   if (target.field) return target.field;
-  return "Look here";
+  return tr("Look here");
 }
 
 function findFirstVisible(root, selectors) {
