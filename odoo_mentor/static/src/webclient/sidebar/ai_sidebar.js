@@ -401,6 +401,7 @@ export class AiSidebar extends Component {
             recorderPrePolishSnapshot: null,
             recorderMissionSplit: null,
             recorderSplittingPath: false,
+            recorderExpandedHintStepIds: [],
             recorderFeed: [],
             recorderStepIndex: 0,
             recorderNote: "",
@@ -4383,6 +4384,7 @@ export class AiSidebar extends Component {
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
         this.state.recorderMissionSplit = null;
+        this.state.recorderExpandedHintStepIds = [];
         this._editedDuringPolishStepIds = new Set();
         this.onRecorderStopDryRun();
         try {
@@ -4439,6 +4441,42 @@ export class AiSidebar extends Component {
         const steps = this.state.recorderSteps || [];
         const idx = this.state.dryRunStepIndex || 0;
         return idx >= 0 && idx < steps.length ? steps[idx] : null;
+    }
+
+    hasRecorderStepHint(step) {
+        return typeof step?.hint === "string" && step.hint.trim().length > 0;
+    }
+
+    isRecorderHintExpanded(stepId) {
+        return (this.state.recorderExpandedHintStepIds || []).includes(stepId);
+    }
+
+    onRecorderToggleStepHint(stepId) {
+        if (!stepId) return;
+        const current = this.state.recorderExpandedHintStepIds || [];
+        if (current.includes(stepId)) {
+            this.state.recorderExpandedHintStepIds = current.filter((id) => id !== stepId);
+        } else {
+            this.state.recorderExpandedHintStepIds = [...current, stepId];
+        }
+    }
+
+    onRecorderUpdateStepHint(stepId, value) {
+        const cleanVal = String(value ?? "").slice(0, 500);
+        if (stepId && !this.isRecorderHintExpanded(stepId)) {
+            this.state.recorderExpandedHintStepIds = [
+                ...(this.state.recorderExpandedHintStepIds || []),
+                stepId,
+            ];
+        }
+        this.state.recorderSteps = (this.state.recorderSteps || []).map((step) => {
+            if (step.id !== stepId) return step;
+            return { ...step, hint: cleanVal };
+        });
+        this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
+        if (this.state.dryRunActive) {
+            this._emitDryRunState();
+        }
     }
 
     onRecorderUpdateStepInstruction(stepId, value) {
@@ -4504,6 +4542,9 @@ export class AiSidebar extends Component {
         this.state.selectedRecorderStepIds = (this.state.selectedRecorderStepIds || []).filter(
             (id) => !idSet.has(id)
         );
+        this.state.recorderExpandedHintStepIds = (
+            this.state.recorderExpandedHintStepIds || []
+        ).filter((id) => !idSet.has(id));
         this.aiRecorder?.syncSessionMeta?.({ steps: this.state.recorderSteps });
 
         if (!this.state.dryRunActive) {
@@ -5611,6 +5652,7 @@ export class AiSidebar extends Component {
         this.state.reviewDetail = null;
         this.state.reviewComment = "";
         this.state.recorderMissionSplit = null;
+        this.state.recorderExpandedHintStepIds = [];
         this.onRecorderStopDryRun();
         if (this.state.recorderStatus !== "idle") {
             await this.aiRecorder.finishRecording();
@@ -6080,6 +6122,7 @@ export class AiSidebar extends Component {
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
         this.state.recorderMissionSplit = null;
+        this.state.recorderExpandedHintStepIds = [];
         this._editedDuringPolishStepIds = new Set();
 
         const apps = this.menuService?.getApps?.() || [];
@@ -6356,6 +6399,7 @@ export class AiSidebar extends Component {
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
         this.state.recorderMissionSplit = null;
+        this.state.recorderExpandedHintStepIds = [];
         this._editedDuringPolishStepIds = new Set();
 
         const apps = this.menuService?.getApps?.() || [];

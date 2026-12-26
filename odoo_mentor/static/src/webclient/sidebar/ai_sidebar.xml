@@ -215,6 +215,9 @@
                                                 <li>
                                                     <span t-out="rstep.instruction"/>
                                                     <span t-if="rstep.is_optional" class="o_ai_rec_review_optional_badge ms-1" t-out="this.translate('Optional')"/>
+                                                    <div t-if="rstep.hint" class="text-muted fst-italic mt-1">
+                                                        💡 <t t-out="rstep.hint"/>
+                                                    </div>
                                                 </li>
                                             </t>
                                         </ol>
@@ -425,6 +428,9 @@
                                                             <li>
                                                                 <span t-out="estep.instruction"/>
                                                                 <span t-if="estep.is_optional" class="o_ai_rec_review_optional_badge ms-1" t-out="this.translate('Optional')"/>
+                                                                <div t-if="estep.hint" class="text-muted fst-italic mt-1">
+                                                                    💡 <t t-out="estep.hint"/>
+                                                                </div>
                                                             </li>
                                                         </t>
                                                     </ol>
@@ -908,6 +914,14 @@
                                                             t-on-click.stop.prevent="() => this.onRecorderToggleStepOptional(step.id)">
                                                         <t t-out="this.translate('Optional')"/>
                                                     </button>
+                                                    <button type="button"
+                                                            class="o_ai_rec_optional_pill o_ai_rec_hint_pill"
+                                                            t-att-class="{ 'is-active': this.hasRecorderStepHint(step) or this.isRecorderHintExpanded(step.id) }"
+                                                            t-att-aria-expanded="this.isRecorderHintExpanded(step.id) ? 'true' : 'false'"
+                                                            t-att-title="this.hasRecorderStepHint(step) ? this.translate('Edit teaching hint') : this.translate('Add teaching hint')"
+                                                            t-on-click.stop.prevent="() => this.onRecorderToggleStepHint(step.id)">
+                                                        💡 <t t-out="this.translate('Hint')"/>
+                                                    </button>
                                                     <button t-if="this.state.recorderStatus !== 'idle'"
                                                             type="button"
                                                             class="btn btn-sm btn-outline-primary o_ai_rec_icon_btn o_ai_rec_insert_after_btn"
@@ -931,6 +945,17 @@
                                                             t-on-click.stop.prevent="() => this.onRecorderRemoveStep(step.id)">
                                                         <i class="fa fa-times" aria-hidden="true"/>
                                                     </button>
+                                                </div>
+                                                <div t-if="this.isRecorderHintExpanded(step.id)"
+                                                     class="o_ai_rec_step_hint_row d-flex align-items-center gap-1 mt-1">
+                                                    <span class="small" aria-hidden="true">💡</span>
+                                                    <input type="text"
+                                                           class="form-control form-control-sm o_ai_rec_step_hint_input"
+                                                           maxlength="500"
+                                                           t-att-aria-label="this.translate('Teaching hint for learners (optional)...')"
+                                                           t-att-placeholder="this.translate('Teaching hint for learners (optional)...')"
+                                                           t-att-value="step.hint || ''"
+                                                           t-on-input="(ev) => this.onRecorderUpdateStepHint(step.id, ev.target.value)"/>
                                                 </div>
                                                 <div class="line2 small text-muted">
                                                     <span>

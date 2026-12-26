@@ -812,8 +812,10 @@ class AiChatController(http.Controller):
             drop_keys.add("label")
         if "is_optional" in lower:
             drop_keys.add("is_optional")
+        if "hint" in lower:
+            drop_keys.add("hint")
         if not drop_keys:
-            drop_keys = {"label", "is_optional"}
+            drop_keys = {"label", "is_optional", "hint"}
         stripped_steps = []
         changed = False
         for step in steps:
