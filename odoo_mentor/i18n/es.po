@@ -2618,6 +2618,30 @@ msgstr "pasos máx."
 #. module: odoo_mentor
 #. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Add teaching hint"
+msgstr "Añadir pista de enseñanza"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Edit teaching hint"
+msgstr "Editar pista de enseñanza"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Hint"
+msgstr "Pista"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Teaching hint for learners (optional)..."
+msgstr "Pista de enseñanza para el estudiante (opcional)..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "e.g. Create a sales quotation"
 msgstr "ej. Crear un presupuesto de venta"
 

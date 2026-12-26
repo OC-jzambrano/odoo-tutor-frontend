@@ -155,3 +155,26 @@ def test_publish_path_proxy_gates_auto_approve_behind_reviewer_group():
     assert '"auto_approve": want_auto_approve' in route
     assert "allow_redirects=False" in route
 
+
+def test_strip_rejected_draft_step_fields_supports_hint():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    helper = controller.split("def _strip_rejected_draft_step_fields", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert '"hint"' in helper
+
+
+def test_owl_xml_templates_do_not_call_unreserved_js_globals():
+    import re
+
+    bad_pattern = re.compile(r"\b(?:Boolean|String|Number)\s*\(")
+    offenders = []
+    for xml_path in sorted((ROOT / "odoo_mentor/static/src").rglob("*.xml")):
+        text = xml_path.read_text(encoding="utf-8")
+        if bad_pattern.search(text):
+            offenders.append(str(xml_path.relative_to(ROOT)))
+    assert not offenders, f"Unreserved Owl template globals found in: {offenders}"
+
+
