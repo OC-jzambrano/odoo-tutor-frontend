@@ -14,6 +14,7 @@ import { chromium } from "@playwright/test";
 
 const ODOO_BASE_URL = (process.env.ODOO_BASE_URL || "http://127.0.0.1:8069").replace(/\/+$/, "");
 const ODOO_VERSION = (process.env.ODOO_VERSION || "20.0").trim();
+const ODOO_LANG = (process.env.ODOO_LANG || "en_US").trim();
 const ODOO_LOGIN = process.env.ODOO_LOGIN || "admin";
 const ODOO_PASSWORD = process.env.ODOO_PASSWORD || "admin";
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
@@ -529,7 +530,14 @@ async function executeDecision(page, decision) {
           if (!(await item.isVisible().catch(() => false))) continue;
           const txt = ((await item.innerText().catch(() => "")) || "").trim();
           const lower = txt.toLowerCase();
-          if (!txt || /^search more|^create|^start typing/i.test(lower)) continue;
+          if (
+            !txt ||
+            /^(search more|create\b|start typing|buscar m[aá]s|crear\b|empiece a escribir|comience a escribir|empieza a escribir|no se encontraron resultados|no records)/i.test(
+              lower
+            )
+          ) {
+            continue;
+          }
           if (lower === needle && exactIdx === -1) exactIdx = i;
           else if (lower.startsWith(needle) && prefixIdx === -1) prefixIdx = i;
           else if (lower.includes(needle) && containsIdx === -1) containsIdx = i;
@@ -569,6 +577,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport: { width: 1600, height: 900 },
+    locale: ODOO_LANG.replace("_", "-"),
     ignoreHTTPSErrors: true,
     recordVideo: { dir: OUT_DIR, size: { width: 1600, height: 900 } },
     ...(FORWARDED_HOST
@@ -595,12 +604,79 @@ async function main() {
     await page.screenshot({ path: path.join(OUT_DIR, "tutor-00-opened.png") });
 
     let tutorState = await readTutorState(page);
-    const yesBtn = page
-      .locator(
-        '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes, .ai-owl-exercise-choice-yes, #offcanvasAiSidebar button:text-is("Sí"), #offcanvasAiSidebar button:text-is("Yes")'
-      )
-      .locator("visible=true")
-      .first();
+    const ENABLED_YES_SELECTOR = [
+      ".ai-owl-exercise-choice-yes:not([disabled])",
+      "#offcanvasAiSidebar .ai-exercise-choice-yes:not([disabled])",
+      '#offcanvasAiSidebar button[data-action="start"]:not([disabled])',
+    ].join(", ");
+    const yesBtn = page.locator(ENABLED_YES_SELECTOR).locator("visible=true").last();
+
+    const dismissSidebarIfOpen = async () => {
+      const sidebarShow = page.locator("#offcanvasAiSidebar.show");
+      const backdrop = page.locator(".offcanvas-backdrop.show, .offcanvas-backdrop.fade.show").first();
+
+      const sidebarOpen = await sidebarShow.isVisible({ timeout: 200 }).catch(() => false);
+      const backdropVisible = await backdrop.isVisible({ timeout: 200 }).catch(() => false);
+      if (!sidebarOpen && !backdropVisible) return;
+
+      const closeBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close").first();
+      if (await closeBtn.isVisible({ timeout: 200 }).catch(() => false)) {
+        await closeBtn.click().catch(() => {});
+      } else {
+        await page.evaluate(() => {
+          const bd = document.querySelector(".offcanvas-backdrop.show, .offcanvas-backdrop");
+          if (bd) {
+            bd.click();
+            return;
+          }
+          const el = document.getElementById("offcanvasAiSidebar");
+          const inst = el && window.bootstrap?.Offcanvas?.getInstance(el);
+          if (inst) inst.hide();
+        }).catch(() => {});
+      }
+
+      await Promise.all([
+        sidebarShow.waitFor({ state: "hidden", timeout: 1200 }).catch(() => {}),
+        backdrop.waitFor({ state: "hidden", timeout: 1200 }).catch(() => {}),
+      ]);
+
+      const stillOpen =
+        (await sidebarShow.isVisible({ timeout: 150 }).catch(() => false)) ||
+        (await backdrop.isVisible({ timeout: 150 }).catch(() => false));
+      if (stillOpen) {
+        await page.evaluate(() => {
+          const el = document.getElementById("offcanvasAiSidebar");
+          if (el) {
+            try {
+              window.bootstrap?.Offcanvas?.getInstance(el)?.dispose();
+            } catch {}
+            el.classList.remove("show", "showing", "hiding");
+            el.setAttribute("aria-hidden", "true");
+            el.removeAttribute("aria-modal");
+            el.style.removeProperty("visibility");
+            el.style.removeProperty("pointer-events");
+            el.style.removeProperty("transform");
+            el.style.removeProperty("display");
+          }
+          if (!document.querySelector(".offcanvas.show")) {
+            document.querySelectorAll(".offcanvas-backdrop").forEach((b) => b.remove());
+            document.body.classList.remove("offcanvas-open");
+          }
+          if (!document.querySelector(".modal.show")) {
+            document.body.classList.remove("modal-open");
+            document.body.style.removeProperty("overflow");
+            document.body.style.removeProperty("padding-right");
+          }
+          if (el) {
+            el.dispatchEvent(new CustomEvent("hidden.bs.offcanvas", { bubbles: true }));
+          }
+          window.dispatchEvent(
+            new CustomEvent("ai:sidebar_closed", { detail: { source: "e2e_fallback" } })
+          );
+        }).catch(() => {});
+        await page.waitForTimeout(200);
+      }
+    };
 
     // Only send CHAT_PROMPT if onboarding didn't already start or offer the exercise
     const alreadyStarted =
@@ -639,46 +715,13 @@ async function main() {
     }
 
     // Close the offcanvas sidebar so the backdrop does not block Odoo clicks and the floating Tutor bubble + spotlights are visible
-    const closeSidebarBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
-    if (await closeSidebarBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-      await closeSidebarBtn.click();
-      await page.waitForTimeout(700);
-    }
+    await dismissSidebarIfOpen();
 
     const skippedSteps = [];
     let lastInstruction = "";
     let stuckCount = 0;
     let consecutiveActionErrors = 0;
     let missionsCompleted = 0;
-
-    const dismissSidebarIfOpen = async () => {
-      const backdrop = page.locator(".offcanvas-backdrop.show, .offcanvas-backdrop.fade.show").first();
-      const sidebarOpen = await page
-        .locator("#offcanvasAiSidebar.show")
-        .isVisible({ timeout: 200 })
-        .catch(() => false);
-      const backdropVisible = await backdrop.isVisible({ timeout: 200 }).catch(() => false);
-      if (!sidebarOpen && !backdropVisible) return;
-      const closeBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
-      if (await closeBtn.isVisible({ timeout: 400 }).catch(() => false)) {
-        await closeBtn.click({ force: true }).catch(() => {});
-        await page.waitForTimeout(450);
-      }
-      if (await backdrop.isVisible({ timeout: 200 }).catch(() => false)) {
-        await page.evaluate(() => {
-          const el = document.getElementById("offcanvasAiSidebar");
-          if (el && window.bootstrap?.Offcanvas) {
-            const inst = window.bootstrap.Offcanvas.getInstance(el);
-            if (inst) inst.hide();
-          }
-          el?.classList.remove("show");
-          document.querySelectorAll(".offcanvas-backdrop").forEach((b) => b.remove());
-          document.body.classList.remove("offcanvas-backdrop");
-          document.body.style.overflow = "";
-        }).catch(() => {});
-        await page.waitForTimeout(300);
-      }
-    };
 
     for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
       // Ensure backdrop is gone before clicking Odoo
@@ -688,17 +731,15 @@ async function main() {
       const latestMsg = tutorState.activeText || "";
       console.log(`[tutor-e2e] Turn ${turn} | Tutor says: ${latestMsg}`);
 
-      // If the Owl floating bubble or sidebar is asking to confirm starting an exercise/mission, click Yes!
+      const isCompletedMsg = tutorState.previewCompleted || COMPLETION_RE.test(latestMsg);
+
+      // If the Owl floating bubble or sidebar is asking to confirm starting an exercise/mission (not a completion offer), click Yes!
       if (
-        (await yesBtn.isVisible({ timeout: 500 }).catch(() => false)) ||
-        /do\s+you\s+want\s+step-by-step\s+instructions|quieres\s+instrucciones\s+paso\s+a\s+paso/i.test(latestMsg)
+        !isCompletedMsg &&
+        ((await yesBtn.isVisible({ timeout: 500 }).catch(() => false)) ||
+          /do\s+you\s+want\s+step-by-step\s+instructions|quieres\s+instrucciones\s+paso\s+a\s+paso/i.test(latestMsg))
       ) {
-        const confirmYes = page
-          .locator(
-            '.ai-owl-exercise-choice-yes:not([disabled]), #offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes:not([disabled])'
-          )
-          .locator("visible=true")
-          .last();
+        const confirmYes = page.locator(ENABLED_YES_SELECTOR).locator("visible=true").last();
         if (
           (await confirmYes.isVisible({ timeout: 2000 }).catch(() => false)) &&
           (await confirmYes.isEnabled().catch(() => false))
@@ -740,12 +781,7 @@ async function main() {
         if (CHAIN_MISSIONS && missionsCompleted < 3 && NEXT_MISSION_RE.test(fullChatText)) {
           console.log("[tutor-e2e] Next mission offer detected in chat! Accepting to chain missions...");
           await page.waitForTimeout(2000);
-          const nextYesBtn = page
-            .locator(
-              '#offcanvasAiSidebar .ai-exercise-confirmation-choice.is-yes:not([disabled]), .ai-owl-exercise-choice-yes:not([disabled])'
-            )
-            .locator("visible=true")
-            .last();
+          const nextYesBtn = page.locator(ENABLED_YES_SELECTOR).locator("visible=true").last();
           if (
             (await nextYesBtn.isVisible({ timeout: 2000 }).catch(() => false)) &&
             (await nextYesBtn.isEnabled().catch(() => false))
@@ -758,18 +794,15 @@ async function main() {
               .locator("visible=true")
               .last();
             if (await chatInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-              console.log('[tutor-e2e] Typing "yes" in chat to start next mission...');
-              await chatInput.fill("yes");
+              const yesWord = ODOO_LANG.toLowerCase().startsWith("es") ? "sí" : "yes";
+              console.log(`[tutor-e2e] Typing "${yesWord}" in chat to start next mission...`);
+              await chatInput.fill(yesWord);
               await chatInput.press("Enter");
             }
           }
           tutorState = await waitForTutorUpdate(page, sidebarState, 25000);
           console.log(`[tutor-e2e] Next mission started: ${tutorState.activeText || "(none)"}`);
-          const closeNextBtn = page.locator("#offcanvasAiSidebar .ai-sidebar-close, #offcanvasAiSidebar .btn-close").first();
-          if (await closeNextBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-            await closeNextBtn.click();
-            await page.waitForTimeout(700);
-          }
+          await dismissSidebarIfOpen();
           lastInstruction = "";
           stuckCount = 0;
           continue;
