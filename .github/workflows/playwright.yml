@@ -25,7 +25,7 @@ jobs:
     name: Playwright Visual Check
     if: >
       (github.event_name == 'workflow_dispatch' && inputs.run_visual == true) ||
-      (github.event_name == 'pull_request' && github.event.action != 'labeled')
+      (github.event_name == 'pull_request' && (github.event.action != 'labeled' || github.event.label.name == 'visual-preview'))
     concurrency:
       group: playwright-visual-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -112,6 +112,7 @@ jobs:
           success() &&
           steps.filter.outputs.run == 'true' &&
           github.event_name == 'pull_request' &&
+          contains(github.event.pull_request.labels.*.name, 'visual-preview') &&
           github.event.pull_request.head.repo.full_name == github.repository
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
