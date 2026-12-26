@@ -6190,12 +6190,6 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
-            markFeatureQuestCompleted("record");
-            trackTutorEvent("exercise_recording_saved", {
-                recording_id: result?.recording_id || draft?.recording_id || null,
-                module: draft?.module || null,
-                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
-            });
             this.state.explorerExercises = (this.state.explorerExercises || []).filter(
                 (ex) => ex.id !== item.id
             );
@@ -6255,12 +6249,6 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
-            markFeatureQuestCompleted("record");
-            trackTutorEvent("exercise_recording_saved", {
-                recording_id: result?.recording_id || draft?.recording_id || null,
-                module: draft?.module || null,
-                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
-            });
             this.state.reviewDetail = result?.data || null;
             this.state.reviewComment = "";
         } catch (err) {
@@ -6288,12 +6276,6 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
-            markFeatureQuestCompleted("record");
-            trackTutorEvent("exercise_recording_saved", {
-                recording_id: result?.recording_id || draft?.recording_id || null,
-                module: draft?.module || null,
-                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
-            });
             if (decision === "approved") {
                 const publishStatus = String(result?.data?.publish_status || "").trim();
                 const publishError = String(result?.data?.publish_error || "").trim() || null;
@@ -6439,12 +6421,6 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
-            markFeatureQuestCompleted("record");
-            trackTutorEvent("exercise_recording_saved", {
-                recording_id: result?.recording_id || draft?.recording_id || null,
-                module: draft?.module || null,
-                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
-            });
             const publishStatus = String(result?.data?.publish_status || "").trim();
             const publishError = String(result?.data?.publish_error || "").trim() || null;
             if (publishStatus === "chroma_failed" || publishStatus === "publish_failed") {
