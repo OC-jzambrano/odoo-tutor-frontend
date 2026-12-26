@@ -2061,6 +2061,10 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
             if (step?.is_optional === true) {
                 item.is_optional = true;
             }
+            const hint = trimText(step?.hint || "", 500);
+            if (hint) {
+                item.hint = hint;
+            }
             return item;
         })
         .filter(Boolean)
@@ -2145,9 +2149,17 @@ export function hydrateDraftForEditing(draft) {
             }
 
             const radioValue = trimText(step?.target?.radio_value || "", 240) || null;
+            const rawHint =
+                typeof step.hint === "string"
+                    ? step.hint
+                    : Array.isArray(step.hints) && typeof step.hints[0] === "string"
+                      ? step.hints[0]
+                      : "";
+            const hint = trimText(rawHint, 500);
             const hydrated = {
                 id: trimText(step.id || "", 128) || generateUuid(),
                 instruction,
+                ...(hint ? { hint } : {}),
                 is_optional: step.is_optional === true,
                 optional_group: null,
                 target: {
@@ -2217,6 +2229,10 @@ export function buildPolishDraftPayload({ title = "", module = "", steps = [] } 
             }
             if (step?.is_optional === true) {
                 item.is_optional = true;
+            }
+            const hint = trimText(step?.hint || "", 500);
+            if (hint) {
+                item.hint = hint;
             }
             return item;
         })
@@ -2405,6 +2421,12 @@ export function sanitizePersistedRecordingSession(
                 }
                 if (typeof step.expected_checked === "boolean") {
                     cleanStep.expected_checked = step.expected_checked;
+                }
+                if (typeof step.hint === "string") {
+                    const cleanHint = trimText(step.hint, 500);
+                    if (cleanHint) {
+                        cleanStep.hint = cleanHint;
+                    }
                 }
                 if (typeof step.llm_suspect_reason === "string") {
                     const cleanSuspect = trimText(step.llm_suspect_reason, 320);
