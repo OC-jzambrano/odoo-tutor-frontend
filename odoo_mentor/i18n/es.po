@@ -1090,51 +1090,61 @@ msgstr "Abrir en el chat"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "Welcome, **%s**! Learn Odoo by doing — start a live exercise below or ask any question about this screen."
 msgstr "¡Bienvenido, **%s**! Aprende Odoo practicando: inicia un ejercicio en vivo abajo o haz cualquier pregunta sobre esta pantalla."
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "Welcome! Learn Odoo by doing — start a live exercise below or ask any question about this screen."
 msgstr "¡Bienvenido! Aprende Odoo practicando: inicia un ejercicio en vivo abajo o haz cualquier pregunta sobre esta pantalla."
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "What can I do on this screen?"
 msgstr "¿Qué puedo hacer en esta pantalla?"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "How do pricelists and discounts work in Sales?"
 msgstr "¿Cómo funcionan las tarifas y los descuentos en Ventas?"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "How do I set up CRM stages for my team?"
 msgstr "¿Cómo configuro las etapas de CRM para mi equipo?"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "Nice work completing an exercise! Record 1 workflow for your team and unlock "
 msgstr "¡Buen trabajo completando un ejercicio! Graba 1 flujo para tu equipo y desbloquea "
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "You unlocked %s extra days free!"
 msgstr "¡Has desbloqueado %s días gratis extra!"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Exercise %s"
 msgstr "Ejercicio %s"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "%s steps"
 msgstr "%s pasos"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "General questions to ask"
 msgstr "Preguntas generales"
 
@@ -2689,5 +2699,229 @@ msgid "you@company.com"
 msgstr "tu@empresa.com"
 
 #. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Mission %s"
 msgstr "Misión %s"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "Which Odoo screen am I on, and what is it used for?"
+msgstr "¿En qué pantalla de Odoo estoy y para qué sirve?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "What can I do in Odoo 20, and which features are available to me?"
+msgstr "¿Qué puedo hacer en Odoo 20 y qué funciones tengo disponibles?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "What can I do on this screen, and how do I complete the main task?"
+msgstr "¿Qué puedo hacer en esta pantalla y cómo completo la tarea principal?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Adjust stock with an inventory count"
+msgstr "Ajustar el stock con un recuento de inventario"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "CRM"
+msgstr "CRM"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Configure task dependencies in Odoo Project"
+msgstr "Configurar dependencias de tareas en Proyecto de Odoo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Create a B2B sales quotation from scratch"
+msgstr "Crear un presupuesto de venta B2B desde cero"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Create and qualify a CRM opportunity"
+msgstr "Crear y calificar una oportunidad en CRM"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to adjust stock with an inventory count?"
+msgstr "¿Cómo ajustar el stock con un recuento de inventario?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to configure a customer with separate delivery and invoice addresses?"
+msgstr "¿Cómo configurar un cliente con direcciones de entrega y facturación separadas?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to configure and manage activities in Odoo CRM?"
+msgstr "¿Cómo configurar y gestionar actividades en CRM de Odoo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to configure purchase warnings on products?"
+msgstr "¿Cómo configurar advertencias de compra en productos?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to configure task dependencies in Odoo Project?"
+msgstr "¿Cómo configurar dependencias de tareas en Proyecto de Odoo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to create a blanket order with a vendor, set validity dates and product lines, then generate and confirm an RFQ from it?"
+msgstr "¿Cómo crear un pedido abierto con un proveedor, definir fechas de validez y líneas de producto, y generar y confirmar una solicitud de presupuesto?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to create a product configured as inventory-tracked goods, with a sales price and a cost?"
+msgstr "¿Cómo crear un producto configurado como bienes con seguimiento de inventario, con precio de venta y coste?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to create a replenishment rule?"
+msgstr "¿Cómo crear una regla de reabastecimiento?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to create a sales quotation from scratch for a new B2B customer?"
+msgstr "¿Cómo crear un presupuesto de venta desde cero para un nuevo cliente B2B?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to define, configure, and validate pipeline stages in Odoo CRM?"
+msgstr "¿Cómo definir, configurar y validar etapas del flujo en CRM de Odoo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to enable line discounts in Sales settings and apply a percentage discount directly on quotation lines?"
+msgstr "¿Cómo habilitar descuentos por línea en los ajustes de Ventas y aplicar un porcentaje de descuento directamente en las líneas del presupuesto?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to invoice tasks based on objectives with completed deliverables?"
+msgstr "¿Cómo facturar tareas basadas en objetivos con entregables completados?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to manually create an opportunity in Odoo CRM?"
+msgstr "¿Cómo crear manualmente una oportunidad en CRM de Odoo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to merge two RFQs into one purchase order?"
+msgstr "¿Cómo combinar dos solicitudes de presupuesto en un pedido de compra?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "How to view and filter all tasks by stage and assignee in Odoo Project?"
+msgstr "¿Cómo ver y filtrar todas las tareas por etapa y responsable en Proyecto de Odoo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Inventory"
+msgstr "Inventario"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Manufacturing"
+msgstr "Fabricación"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Merge two RFQs into one purchase order"
+msgstr "Combinar dos solicitudes de presupuesto en un pedido de compra"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Not sure"
+msgstr "No estoy seguro"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Not using Odoo yet"
+msgstr "Aún no uso Odoo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Odoo 16"
+msgstr "Odoo 16"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Odoo 17"
+msgstr "Odoo 17"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Odoo 18"
+msgstr "Odoo 18"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Odoo 19"
+msgstr "Odoo 19"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Odoo 20"
+msgstr "Odoo 20"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Older than Odoo 16"
+msgstr "Anterior a Odoo 16"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Other"
+msgstr "Otro"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Project"
+msgstr "Proyecto"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/onboarding_panel.js:0
+msgid "Purchase"
+msgstr "Compras"

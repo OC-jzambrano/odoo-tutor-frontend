@@ -561,6 +561,7 @@ class AiChatController(http.Controller):
             "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-User-Name": self._safe_header_value(request.env.user.name),
             "X-Odoo-Version": current_odoo_major_version(),
+            "X-Odoo-Lang": self._get_user_lang_info()[0],
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/recording-drafts"
         return None, (base_path, headers)
@@ -1126,6 +1127,7 @@ class AiChatController(http.Controller):
         if not self._is_valid_installation_credential(credential):
             return {"error": "Tutor service installation is not active", "status": 401}, None
 
+        user_lang, _odoo_lang = self._get_user_lang_info()
         headers = {
             "Authorization": "Bearer " + credential,
             "X-Odoo-Database": request.env.cr.dbname,
@@ -1133,6 +1135,7 @@ class AiChatController(http.Controller):
             "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-Origin": origin,
             "X-Odoo-Version": odoo_version,
+            "X-Odoo-Lang": user_lang,
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/onboarding"
         return None, (base_path, headers, origin)
@@ -1239,8 +1242,10 @@ class AiChatController(http.Controller):
         if safe_visitor_id:
             headers = {**headers, "X-Odoo-Visitor-Id": safe_visitor_id}
         try:
+            user_lang, _odoo_lang = self._get_user_lang_info()
             response = requests.get(
                 f"{base_path}/status",
+                params={"lang": user_lang},
                 headers=headers,
                 timeout=(3, 6),
                 allow_redirects=False,

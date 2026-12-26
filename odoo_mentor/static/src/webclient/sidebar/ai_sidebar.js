@@ -112,6 +112,7 @@ import {
     loadFeatureQuestState,
     markFeatureQuestCompleted,
 } from "../../core/feature_quest";
+import { detectOdooUserLang } from "../../core/user_lang";
 import {
     recordCompletedExercise,
     trackTutorEvent,
@@ -3267,7 +3268,7 @@ export class AiSidebar extends Component {
                 this.state.onboardingCanSkip = status.canSkip;
                 this.state.onboardingCatalog = resolveOnboardingTopicCatalog(
                     status.availableExercises
-                );
+                , { lang: this.aiWs?.userLang || detectOdooUserLang() });
                 if (status.profile) {
                     this.state.onboardingProfile = status.profile;
                 }
