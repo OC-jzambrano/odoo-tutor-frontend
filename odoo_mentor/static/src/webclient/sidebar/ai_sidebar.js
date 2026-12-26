@@ -4253,6 +4253,11 @@ export class AiSidebar extends Component {
                 return;
             }
             if (result?.error) {
+                if ((this.state.recorderSteps || []).length > 20 && !this.state.recorderMissionSplit) {
+                    this.state.recorderMissionSplit = this._buildFallbackMissionSplit(
+                        this.state.recorderSteps
+                    );
+                }
                 this.notification.add(
                     trigger === "finish"
                         ? _t("Capture finished. AI polish unavailable — kept instant step labels.")
@@ -6221,12 +6226,6 @@ export class AiSidebar extends Component {
                 this.notification.add(result.error, { type: "danger" });
                 return;
             }
-            markFeatureQuestCompleted("record");
-            trackTutorEvent("exercise_recording_saved", {
-                recording_id: result?.recording_id || draft?.recording_id || null,
-                module: draft?.module || null,
-                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
-            });
             const queue = Array.isArray(result?.data) ? result.data : [];
             this.state.reviewQueue = queue;
             const openId = this.state.reviewDetail?.draft?.recording_id;
