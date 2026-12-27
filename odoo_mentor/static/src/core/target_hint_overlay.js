@@ -39,10 +39,13 @@ export function showTargetHintOverlay(target, options = {}) {
     el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   } catch {}
 
+  const safeOptions = options && typeof options === "object" ? options : {};
+  const explicitCaption = String(safeOptions.caption ?? "").trim();
   const caption =
-    options.caption ||
+    explicitCaption ||
     buildTargetHintCaption(target instanceof Element ? null : target, el, _t);
-  const durationMs = Number(options.durationMs) > 0 ? Number(options.durationMs) : DEFAULT_AUTO_DISMISS_MS;
+  const durationMs =
+    Number(safeOptions.durationMs) > 0 ? Number(safeOptions.durationMs) : DEFAULT_AUTO_DISMISS_MS;
 
   const layer = document.createElement("div");
   layer.className = "ai-target-spotlight-layer";

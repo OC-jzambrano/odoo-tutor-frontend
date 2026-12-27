@@ -129,75 +129,204 @@ export function shouldAutoShowTargetHint({ reinforceCount = 0, threshold = REINF
 }
 
 // Build a short action caption for the floating target pointer bubble.
-function cleanDomCaption(raw) {
+function cleanDomCaption(raw, maxLength = 96) {
   const cleaned = String(raw || "")
     .replace(/\s+/g, " ")
-    .replace(/[?:*]+$/g, "")
+    .trim()
+    .replace(/\s*[?:*]+$/g, "")
     .trim();
-  if (!cleaned || cleaned.length > 48) return "";
+  if (!cleaned || cleaned.length > maxLength) return "";
+  if (!/[\p{L}\p{N}]/u.test(cleaned)) return "";
   return cleaned;
+}
+
+function isIgnoredCaptionNode(node) {
+  if (!node || node.nodeType !== 1) return false;
+  const tag = String(node.tagName || "").toUpperCase();
+  if (tag === "SUP" || tag === "SCRIPT" || tag === "STYLE") return true;
+  if (typeof node.getAttribute === "function" && node.getAttribute("aria-hidden") === "true") {
+    return true;
+  }
+  const cls = node.classList;
+  if (cls && typeof cls.contains === "function") {
+    if (
+      cls.contains("visually-hidden") ||
+      cls.contains("sr-only") ||
+      cls.contains("d-none") ||
+      cls.contains("o_invisible_modifier") ||
+      cls.contains("dropdown-menu")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractVisibleText(node) {
+  if (!node) return "";
+  if (node.childNodes && typeof node.childNodes.length === "number" && node.childNodes.length > 0) {
+    const parts = [];
+    for (const child of Array.from(node.childNodes)) {
+      if (!child) continue;
+      if (child.nodeType === 3) {
+        parts.push(child.nodeValue ?? child.textContent ?? "");
+      } else if (child.nodeType === 1 && !isIgnoredCaptionNode(child)) {
+        parts.push(extractVisibleText(child));
+      }
+    }
+    return parts.join(" ");
+  }
+  return node.innerText || node.textContent || "";
+}
+
+function escapeCssId(id) {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(id);
+  }
+  return escapeAttr(id).replace(/[\r\n]/g, " ");
+}
+
+function findScopedForLabel(el, inputId, doc) {
+  if (!inputId) return null;
+  const escaped = escapeCssId(inputId);
+  const selector = `label[for="${escaped}"]`;
+  const scope = el.closest?.(".modal, .o_dialog, .o_form_view, form") || doc;
+  const roots = scope && scope !== doc ? [scope, doc] : [doc];
+  for (const root of roots) {
+    if (!root || typeof root.querySelectorAll !== "function") continue;
+    let matches = [];
+    try {
+      matches = Array.from(root.querySelectorAll(selector));
+    } catch {
+      matches = [];
+    }
+    const filtered = matches.filter((lbl) => !lbl?.closest?.(".o_radio_item"));
+    if (filtered.length) {
+      return filtered.find(isVisibleElement) || filtered[0];
+    }
+  }
+  return null;
 }
 
 export function extractLocalizedDomLabel(el) {
   if (!el || typeof el.getAttribute !== "function") return "";
   const doc = el.ownerDocument || (typeof document !== "undefined" ? document : null);
+  const tag = String(el.tagName || "").toUpperCase();
+  const role = String(el.getAttribute("role") || "").toLowerCase();
 
-  // 1. Explicit data attribute on the element or its field wrapper
-  const fieldWidget = el.closest?.(".o_field_widget, [data-odoo-field-label]");
-  const dataLabel = cleanDomCaption(
-    el.getAttribute("data-odoo-field-label") ||
-      fieldWidget?.getAttribute?.("data-odoo-field-label")
-  );
-  if (dataLabel) return dataLabel;
+  // 1. Action/navigation controls (even when nested inside .o_field_widget like One2Many or statusbar)
+  const isActionControl =
+    tag === "BUTTON" ||
+    tag === "A" ||
+    role === "button" ||
+    role === "tab" ||
+    role === "menuitem" ||
+    Boolean(
+      el.classList?.contains?.("nav-link") ||
+        el.classList?.contains?.("dropdown-item") ||
+        el.classList?.contains?.("o-dropdown-item")
+    );
+  if (isActionControl) {
+    const directText = cleanDomCaption(extractVisibleText(el), 72);
+    if (directText) return directText;
+    return cleanDomCaption(
+      el.getAttribute("aria-label") ||
+        el.getAttribute("data-tooltip") ||
+        el.getAttribute("title"),
+      96
+    );
+  }
 
   // 2. Form field inputs / widgets -> prefer the rendered Odoo <label> (already in user's UI language)
+  const fieldWidget = el.closest?.(".o_field_widget, [data-odoo-field-label]");
+  const isNativeInput = /^(INPUT|SELECT|TEXTAREA)$/.test(tag);
   const isFieldLike =
     Boolean(fieldWidget) ||
-    /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName || "");
+    isNativeInput ||
+    el.getAttribute("contenteditable") === "true";
+
   if (isFieldLike) {
-    const inputEl = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName || "")
-      ? el
-      : el.querySelector?.("input, select, textarea");
+    const inputEl = isNativeInput ? el : el.querySelector?.("input, select, textarea");
+    const isRadio = String(inputEl?.getAttribute?.("type") || "").toLowerCase() === "radio";
     const inputId = inputEl?.getAttribute?.("id");
-    if (inputId && doc) {
-      const escaped = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(inputId) : inputId.replace(/"/g, '\\"');
-      const forLabel = doc.querySelector(`label[for="${escaped}"]`);
-      const text = cleanDomCaption(forLabel?.textContent);
+
+    // 2a. Scoped visible <label for="..."> (reflects XML view string overrides)
+    if (inputId && !isRadio) {
+      const forLabel = findScopedForLabel(el, inputId, doc);
+      const text = cleanDomCaption(extractVisibleText(forLabel), 96);
       if (text) return text;
     }
-    const wrapField = el.closest?.(".o_wrap_field");
-    if (wrapField) {
-      const wrapLabel = wrapField.querySelector?.(".o_wrap_label label, label.o_form_label");
-      const text = cleanDomCaption(wrapLabel?.textContent);
-      if (text) return text;
+
+    // 2b. Explicit data-odoo-field-label (prefer non-technical localized label; keep technical as last fallback)
+    const rawDataLabel = cleanDomCaption(
+      el.getAttribute("data-odoo-field-label") ||
+        fieldWidget?.getAttribute?.("data-odoo-field-label"),
+      96
+    );
+    const techFieldName = clean(
+      el.getAttribute("data-odoo-field") || fieldWidget?.getAttribute?.("data-odoo-field")
+    );
+    const isTechnicalFallback = Boolean(rawDataLabel && techFieldName && rawDataLabel === techFieldName);
+    if (rawDataLabel && !isTechnicalFallback) return rawDataLabel;
+
+    // 2c. Enclosing .o_wrap_field or .o_setting_box label (skip inside One2Many table cells)
+    const inTableCell = Boolean(el.closest?.("td.o_data_cell, tr.o_data_row"));
+    if (!inTableCell) {
+      const wrapField = el.closest?.(".o_wrap_field");
+      if (wrapField) {
+        const wrapLabel = wrapField.querySelector?.(".o_wrap_label label, label.o_form_label");
+        const text = cleanDomCaption(extractVisibleText(wrapLabel), 96);
+        if (text) return text;
+      }
+      const settingBox = el.closest?.(".o_setting_box");
+      if (settingBox) {
+        const settingLabel = settingBox.querySelector?.(
+          ".o_setting_right_pane label.o_form_label, .o_setting_right_pane label"
+        );
+        const text = cleanDomCaption(extractVisibleText(settingLabel), 96);
+        if (text) return text;
+      }
     }
+
+    // 2d. Accessible label / tooltip / title
     const ariaOrTitle = cleanDomCaption(
       inputEl?.getAttribute?.("aria-label") ||
         el.getAttribute("aria-label") ||
-        el.getAttribute("title")
+        inputEl?.getAttribute?.("data-tooltip") ||
+        el.getAttribute("data-tooltip") ||
+        inputEl?.getAttribute?.("title") ||
+        el.getAttribute("title"),
+      96
     );
     if (ariaOrTitle) return ariaOrTitle;
-    return "";
+
+    return isTechnicalFallback ? rawDataLabel : "";
   }
 
-  // 3. Buttons, tabs, menu items, links -> prefer visible localized text or aria-label/title
-  const directText = cleanDomCaption(el.innerText || el.textContent);
+  // 3. Fallback for generic non-field elements
+  const directText = cleanDomCaption(extractVisibleText(el), 72);
   if (directText) return directText;
-  return cleanDomCaption(el.getAttribute("aria-label") || el.getAttribute("title"));
+  return cleanDomCaption(
+    el.getAttribute("aria-label") ||
+      el.getAttribute("data-tooltip") ||
+      el.getAttribute("title"),
+    96
+  );
 }
 
 export function buildTargetHintCaption(target, el = null, translate = (s) => s) {
-  const tr = typeof translate === "function" ? translate : (s) => s;
-  if (target?.actionLabel) return target.actionLabel;
+  const _t = typeof translate === "function" ? translate : (s) => s;
+  const actionLabel = String(target?.actionLabel ?? "").trim();
+  if (actionLabel) return actionLabel;
   const domLabel = extractLocalizedDomLabel(el);
   if (domLabel) return domLabel;
-  if (!target) return tr("Look here");
+  if (!target) return _t("Look here");
   if (target.label) return target.label;
-  if (target.kind === "button") return tr("Click here");
-  if (target.kind === "tab") return tr("Open this tab");
-  if (target.kind === "menu") return tr("Open this menu");
+  if (target.kind === "button") return _t("Click here");
+  if (target.kind === "tab") return _t("Open this tab");
+  if (target.kind === "menu") return _t("Open this menu");
   if (target.field) return target.field;
-  return tr("Look here");
+  return _t("Look here");
 }
 
 function findFirstVisible(root, selectors) {

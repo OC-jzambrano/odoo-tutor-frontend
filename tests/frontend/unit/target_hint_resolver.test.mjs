@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTargetHintCaption,
+  extractLocalizedDomLabel,
   extractTargetHint,
   REINFORCE_AUTO_HINT_THRESHOLD,
   resolveTargetElement,
@@ -143,5 +144,212 @@ describe("target_hint_resolver", () => {
     expect(resolveTargetElement({ kind: "menu", label: "Quotations" }, fakeDoc)).toBe(quotationsMenu);
     expect(resolveTargetElement({ kind: "button", name: "nuevo" }, fakeDoc)).toBe(createBtn);
     expect(resolveTargetElement({ kind: "button", label: "Validate" }, fakeDoc)).toBeNull();
+  });
+
+  it("extracts localized DOM labels for fields, actions inside field widgets, modals, and tooltips", () => {
+    const makeDomNode = ({
+      tagName = "DIV",
+      attrs = {},
+      classes = [],
+      text = "",
+      rect = { width: 120, height: 32 },
+      childNodes = [],
+      closestMap = {},
+      queryMap = {},
+      queryAllMap = {},
+      ownerDocument = null,
+    } = {}) => ({
+      nodeType: 1,
+      tagName,
+      textContent: text,
+      innerText: text,
+      childNodes,
+      classList: { contains: (c) => classes.includes(c) },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      getBoundingClientRect: () => rect,
+      closest: (sel) => closestMap[sel] ?? null,
+      querySelector: (sel) => queryMap[sel] ?? null,
+      querySelectorAll: (sel) => queryAllMap[sel] || [],
+      ownerDocument,
+    });
+
+    const textNode = (value) => ({ nodeType: 3, nodeValue: value, textContent: value });
+
+    // P1-1: Button/link inside .o_field_widget (e.g. One2Many "Añadir un producto" or statusbar button)
+    const o2mWrapper = makeDomNode({
+      classes: ["o_field_widget"],
+      attrs: { "data-odoo-field-label": "Líneas del pedido", "data-odoo-field": "order_line" },
+    });
+    const addProductLink = makeDomNode({
+      tagName: "A",
+      attrs: { role: "button" },
+      text: "Añadir un producto",
+      closestMap: { ".o_field_widget, [data-odoo-field-label]": o2mWrapper },
+    });
+    expect(extractLocalizedDomLabel(addProductLink)).toBe("Añadir un producto");
+
+    const statusBtn = makeDomNode({
+      tagName: "BUTTON",
+      attrs: { role: "radio" },
+      text: "Confirmado",
+      closestMap: { ".o_field_widget, [data-odoo-field-label]": o2mWrapper },
+    });
+    expect(extractLocalizedDomLabel(statusBtn)).toBe("Confirmado");
+
+    // P1-2: Odoo <label> with trailing <sup>?</sup> and whitespace
+    const helpSup = makeDomNode({ tagName: "SUP", text: "?" });
+    const customerLabel = makeDomNode({
+      tagName: "LABEL",
+      text: "\n  Cliente\n  ?\n",
+      childNodes: [textNode("\n  Cliente\n  "), helpSup, textNode("\n")],
+    });
+    const formDoc = {
+      querySelectorAll: (sel) => (sel === 'label[for="partner_id_0"]' ? [customerLabel] : []),
+    };
+    const partnerInput = makeDomNode({
+      tagName: "input", // P3-1: lowercase tagName
+      attrs: { id: "partner_id_0" },
+      ownerDocument: formDoc,
+    });
+    expect(extractLocalizedDomLabel(partnerInput)).toBe("Cliente");
+
+    // P1-3: Unsafe ID with backslash/quote/newline without CSS.escape and no doc.querySelector
+    const weirdInput = makeDomNode({
+      tagName: "INPUT",
+      attrs: { id: 'weird\\"id\n0' },
+      ownerDocument: {
+        querySelectorAll: () => {
+          throw new Error("SyntaxError");
+        },
+      },
+    });
+    expect(extractLocalizedDomLabel(weirdInput)).toBe("");
+
+    // P1-4: Modal duplicate IDs & hidden conditional <label>
+    const bgLabel = makeDomNode({ tagName: "LABEL", text: "Cliente fondo" });
+    const hiddenModalLabel = makeDomNode({
+      tagName: "LABEL",
+      text: "Fecha oculta",
+      rect: { width: 0, height: 0 },
+    });
+    const visibleModalLabel = makeDomNode({
+      tagName: "LABEL",
+      text: "Nombre del contacto",
+      rect: { width: 140, height: 20 },
+    });
+    const modalEl = makeDomNode({
+      classes: ["modal"],
+      queryAllMap: {
+        'label[for="name_0"]': [hiddenModalLabel, visibleModalLabel],
+      },
+    });
+    const modalInput = makeDomNode({
+      tagName: "INPUT",
+      attrs: { id: "name_0" },
+      closestMap: { ".modal, .o_dialog, .o_form_view, form": modalEl },
+      ownerDocument: {
+        querySelectorAll: (sel) => (sel === 'label[for="name_0"]' ? [bgLabel] : []),
+      },
+    });
+    expect(extractLocalizedDomLabel(modalInput)).toBe("Nombre del contacto");
+
+    // P2-1: Long Spanish Odoo label (>48 chars) preserved instead of reverting to English
+    const longSpanish = "Direcciones de entrega y facturación independientes";
+    const settingLabel = makeDomNode({ tagName: "LABEL", text: longSpanish });
+    const settingBox = makeDomNode({
+      classes: ["o_setting_box"],
+      queryMap: { ".o_setting_right_pane label.o_form_label, .o_setting_right_pane label": settingLabel },
+    });
+    const settingCheckbox = makeDomNode({
+      tagName: "INPUT",
+      attrs: { type: "checkbox" },
+      closestMap: { ".o_setting_box": settingBox },
+    });
+    expect(extractLocalizedDomLabel(settingCheckbox)).toBe(longSpanish);
+
+    // P2-2: Icon-only button with data-tooltip, close glyph '×' with aria-label, and .visually-hidden
+    const saveIconBtn = makeDomNode({
+      tagName: "BUTTON",
+      attrs: { "data-tooltip": "Guardar manualmente" },
+      text: "",
+    });
+    expect(extractLocalizedDomLabel(saveIconBtn)).toBe("Guardar manualmente");
+
+    const closeBtn = makeDomNode({
+      tagName: "BUTTON",
+      attrs: { "aria-label": "Cerrar" },
+      text: "×",
+    });
+    expect(extractLocalizedDomLabel(closeBtn)).toBe("Cerrar");
+
+    const dropdownBtn = makeDomNode({
+      tagName: "BUTTON",
+      childNodes: [
+        textNode("Acciones"),
+        makeDomNode({ tagName: "SPAN", classes: ["visually-hidden"], text: "Toggle Dropdown" }),
+      ],
+    });
+    expect(extractLocalizedDomLabel(dropdownBtn)).toBe("Acciones");
+
+    // P2-3: Technical snake_case data-odoo-field-label falls through to visible .o_wrap_field label
+    const wrapLabel = makeDomNode({ tagName: "LABEL", text: "Proveedor" });
+    const wrapField = makeDomNode({
+      classes: ["o_wrap_field"],
+      queryMap: { ".o_wrap_label label, label.o_form_label": wrapLabel },
+    });
+    const techWrapper = makeDomNode({
+      classes: ["o_field_widget"],
+      attrs: { "data-odoo-field": "partner_id", "data-odoo-field-label": "partner_id" },
+    });
+    const vendorInput = makeDomNode({
+      tagName: "INPUT",
+      closestMap: {
+        ".o_field_widget, [data-odoo-field-label]": techWrapper,
+        ".o_wrap_field": wrapField,
+      },
+    });
+    expect(extractLocalizedDomLabel(vendorInput)).toBe("Proveedor");
+
+    // P2-3: Radio input skips option label[for] and uses .o_wrap_field label
+    const radioOptionLabel = makeDomNode({ tagName: "LABEL", text: "Individual" });
+    const radioFieldLabel = makeDomNode({ tagName: "LABEL", text: "Tipo de empresa" });
+    const radioWrap = makeDomNode({
+      classes: ["o_wrap_field"],
+      queryMap: { ".o_wrap_label label, label.o_form_label": radioFieldLabel },
+    });
+    const radioInput = makeDomNode({
+      tagName: "INPUT",
+      attrs: { type: "radio", id: "company_type_0_person" },
+      closestMap: { ".o_wrap_field": radioWrap },
+      ownerDocument: {
+        querySelectorAll: (sel) => (sel === 'label[for="company_type_0_person"]' ? [radioOptionLabel] : []),
+      },
+    });
+    expect(extractLocalizedDomLabel(radioInput)).toBe("Tipo de empresa");
+
+    // P3-1: Standalone contenteditable does not leak user-typed text into badge
+    const editableDiv = makeDomNode({
+      tagName: "DIV",
+      attrs: { contenteditable: "true" },
+      text: "Texto escrito por el usuario",
+    });
+    expect(extractLocalizedDomLabel(editableDiv)).toBe("");
+
+    // P2-4 & P3-2: buildTargetHintCaption precedence, whitespace actionLabel, and translator
+    const esDict = {
+      "Look here": "Mira aquí",
+      "Click here": "Haz clic aquí",
+      "Open this tab": "Abre esta pestaña",
+      "Open this menu": "Abre este menú",
+    };
+    const fakeT = (s) => esDict[s] || s;
+    expect(
+      buildTargetHintCaption({ kind: "field", field: "partner_id", label: "Customer", actionLabel: "   " }, partnerInput, fakeT),
+    ).toBe("Cliente");
+    expect(buildTargetHintCaption({ kind: "button" }, null, fakeT)).toBe("Haz clic aquí");
+    expect(buildTargetHintCaption({ kind: "tab" }, null, fakeT)).toBe("Abre esta pestaña");
+    expect(buildTargetHintCaption({ kind: "menu" }, null, fakeT)).toBe("Abre este menú");
+    expect(buildTargetHintCaption(null, null, fakeT)).toBe("Mira aquí");
+    expect(buildTargetHintCaption({ kind: "button" }, null, null)).toBe("Click here");
   });
 });
