@@ -1890,11 +1890,6 @@ msgstr "Ir a la pantalla del paso anterior"
 msgid "Nice work completing an exercise! Record 1 workflow for your team and unlock"
 msgstr "¡Buen trabajo completando un ejercicio! Graba 1 flujo para tu equipo y desbloquea"
 
-#. module: odoo_mentor
-#. odoo-javascript
-#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
-msgid "No"
-msgstr "No"
 
 #. module: odoo_mentor
 #. odoo-javascript
