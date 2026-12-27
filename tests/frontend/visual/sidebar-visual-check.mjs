@@ -123,7 +123,7 @@ function buildFixtureHtml({ theme = "light", sidebarWidth = "420px" } = {}) {
                           </div>
                         </div>
                         <div class="nlux-comp-message">
-                          <div class="nlux-markdown-container"><p>Welcome back. Do you want to practice creating a sales quotation?</p><div class="ai-exercise-actions"><div class="ai-exercise-actions-buttons"><button type="button" class="ai-exercise-choice ai-exercise-choice-yes">Yes</button><button type="button" class="ai-exercise-choice ai-exercise-choice-cancel">No</button></div></div></div>
+                          <div class="nlux-markdown-container"><p>Welcome back. Do you want to practice creating a sales quotation?</p><div class="ai-exercise-actions"><div class="ai-exercise-actions-buttons"><button type="button" class="ai-exercise-choice ai-exercise-choice-yes">Yes</button><button type="button" class="ai-exercise-choice ai-exercise-choice-cancel">Not now</button></div></div></div>
                         </div>
                       </div>
 
