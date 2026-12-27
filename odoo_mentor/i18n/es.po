@@ -2925,3 +2925,27 @@ msgstr "Proyecto"
 #: code:odoo_mentor/static/src/core/onboarding_panel.js:0
 msgid "Purchase"
 msgstr "Compras"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/target_hint_resolver.js:0
+msgid "Look here"
+msgstr "Mira aquí"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/target_hint_resolver.js:0
+msgid "Click here"
+msgstr "Haz clic aquí"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/target_hint_resolver.js:0
+msgid "Open this tab"
+msgstr "Abre esta pestaña"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/target_hint_resolver.js:0
+msgid "Open this menu"
+msgstr "Abre este menú"
