@@ -262,31 +262,97 @@ class AiChatController(http.Controller):
         user_lang = "es" if primary == "es" else "en"
         return user_lang, clean_raw or "en_US"
 
-    def _get_sample_records(self):
-        """Return lightweight real sample records from the user's DB (company + 2 simple non-variant products)."""
-        samples = {}
-        try:
-            Partner = request.env["res.partner"].sudo()
+    def _resolve_sample_lang(self, odoo_lang=None):
+        """Return a validated installed Odoo language code, falling back to request.env.lang."""
+        if isinstance(odoo_lang, str):
+            candidate = odoo_lang.strip().replace("-", "_")
+            if candidate:
+                try:
+                    if "res.lang" not in request.env:
+                        return candidate
+                    installed = {
+                        code for code, _ in request.env["res.lang"].sudo().get_installed()
+                    }
+                    if candidate in installed:
+                        return candidate
+                except Exception:
+                    _logger.debug(
+                        "Could not validate installed Odoo language %r", candidate, exc_info=True
+                    )
+        return getattr(request.env, "lang", None)
+
+    def _run_in_savepoint(self, fn):
+        cr = getattr(request.env, "cr", None)
+        savepoint = getattr(cr, "savepoint", None)
+        if callable(savepoint):
+            with savepoint():
+                return fn()
+        return fn()
+
+    def _fetch_sample_customer(self, lang_ctx):
+        Partner = request.env["res.partner"]
+        if lang_ctx:
+            Partner = Partner.with_context(**lang_ctx)
+        company_partner = getattr(getattr(request.env, "company", None), "partner_id", None)
+        company_pid = getattr(company_partner, "id", None)
+        partner = None
+        if company_pid:
+            partner = Partner.search(
+                [("is_company", "=", True), ("active", "=", True), ("id", "!=", company_pid)],
+                limit=1,
+            )
+        if not partner:
             partner = Partner.search([("is_company", "=", True), ("active", "=", True)], limit=1)
-            if not partner:
-                partner = Partner.search([("active", "=", True)], limit=1)
-            if partner and partner.name:
-                samples["customer"] = str(partner.name).strip()
-        except Exception:
-            pass
+        if not partner:
+            partner = Partner.search([("active", "=", True)], limit=1)
+        return str(partner.name).strip() if partner and partner.name else None
+
+    def _fetch_sample_products(self, lang_ctx):
+        if "product.template" not in request.env:
+            return []
+        Product = request.env["product.template"]
+        if lang_ctx:
+            Product = Product.with_context(**lang_ctx)
+        # Prefer simple products without variant attributes or combo configurators.
+        simple_products = Product.search(
+            [
+                ("sale_ok", "=", True),
+                ("active", "=", True),
+                ("attribute_line_ids", "=", False),
+                ("type", "!=", "combo"),
+            ],
+            limit=2,
+        )
+        return [str(p.name).strip() for p in simple_products if p and p.name]
+
+    def _get_sample_records(self, odoo_lang=None):
+        """Return lightweight real sample records from the user's DB in their active Odoo language."""
         try:
-            if "product.template" in request.env:
-                Product = request.env["product.template"].sudo()
-                simple_products = Product.search(
-                    [("sale_ok", "=", True), ("active", "=", True), ("attribute_line_ids", "=", False)],
-                    limit=2,
-                )
-                if len(simple_products) >= 1 and simple_products[0].name:
-                    samples["product_1"] = str(simple_products[0].name).strip()
-                if len(simple_products) >= 2 and simple_products[1].name:
-                    samples["product_2"] = str(simple_products[1].name).strip()
+            if not request.env.user.has_group("base.group_user"):
+                return {}
         except Exception:
-            pass
+            return {}
+
+        samples = {}
+        resolved_lang = self._resolve_sample_lang(odoo_lang)
+        lang_ctx = {"lang": resolved_lang} if resolved_lang else {}
+
+        try:
+            customer = self._run_in_savepoint(lambda: self._fetch_sample_customer(lang_ctx))
+            if customer:
+                samples["customer"] = customer
+        except Exception:
+            _logger.debug("Could not fetch sample customer record", exc_info=True)
+
+        try:
+            products = self._run_in_savepoint(lambda: self._fetch_sample_products(lang_ctx))
+            if len(products) >= 1:
+                samples["product_1"] = products[0]
+            if len(products) >= 2:
+                samples["product_2"] = products[1]
+        except Exception:
+            _logger.debug("Could not fetch sample product records", exc_info=True)
+
         return samples
 
     @http.route("/ai_chat/ws_config", type="jsonrpc", auth="user")
@@ -301,7 +367,7 @@ class AiChatController(http.Controller):
             "plans_url": default_tutor_plans_url(),
             "user_lang": user_lang,
             "odoo_lang": odoo_lang,
-            "sample_records": self._get_sample_records(),
+            "sample_records": self._get_sample_records(odoo_lang=odoo_lang),
         }
 
     @http.route("/ai_chat/ws_ticket", type="jsonrpc", auth="user", methods=["POST"])
