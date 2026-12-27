@@ -2413,7 +2413,7 @@ export class AiSidebar extends Component {
                     data-action="cancel"
                     aria-label="${this._escapeHtml(_t("No, not now"))}"
                 >
-                    ${this._escapeHtml(_t("No"))}
+                    ${this._escapeHtml(_t("Not now"))}
                 </button>
             </div>
         `;
