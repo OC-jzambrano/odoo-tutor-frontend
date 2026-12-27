@@ -2949,3 +2949,9 @@ msgstr "Abre esta pestaña"
 #: code:odoo_mentor/static/src/core/target_hint_resolver.js:0
 msgid "Open this menu"
 msgstr "Abre este menú"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Not now"
+msgstr "Ahora no"
