@@ -244,6 +244,69 @@ class AiChatController(http.Controller):
             return fresh
         return None
 
+    def _resolve_sample_lang(self, odoo_lang=None):
+        """Return a validated installed Odoo language code, falling back to request.env.lang."""
+        if isinstance(odoo_lang, str):
+            candidate = odoo_lang.strip().replace("-", "_")
+            if candidate:
+                try:
+                    if "res.lang" not in request.env:
+                        return candidate
+                    installed = {
+                        code for code, _ in request.env["res.lang"].sudo().get_installed()
+                    }
+                    if candidate in installed:
+                        return candidate
+                except Exception:
+                    _logger.debug(
+                        "Could not validate installed Odoo language %r", candidate, exc_info=True
+                    )
+        return getattr(request.env, "lang", None)
+
+    def _run_in_savepoint(self, fn):
+        cr = getattr(request.env, "cr", None)
+        savepoint = getattr(cr, "savepoint", None)
+        if callable(savepoint):
+            with savepoint():
+                return fn()
+        return fn()
+
+    def _fetch_sample_customer(self, lang_ctx):
+        Partner = request.env["res.partner"]
+        if lang_ctx:
+            Partner = Partner.with_context(**lang_ctx)
+        company_partner = getattr(getattr(request.env, "company", None), "partner_id", None)
+        company_pid = getattr(company_partner, "id", None)
+        partner = None
+        if company_pid:
+            partner = Partner.search(
+                [("is_company", "=", True), ("active", "=", True), ("id", "!=", company_pid)],
+                limit=1,
+            )
+        if not partner:
+            partner = Partner.search([("is_company", "=", True), ("active", "=", True)], limit=1)
+        if not partner:
+            partner = Partner.search([("active", "=", True)], limit=1)
+        return str(partner.name).strip() if partner and partner.name else None
+
+    def _fetch_sample_products(self, lang_ctx):
+        if "product.template" not in request.env:
+            return []
+        Product = request.env["product.template"]
+        if lang_ctx:
+            Product = Product.with_context(**lang_ctx)
+        # Prefer simple products without variant attributes or combo configurators.
+        simple_products = Product.search(
+            [
+                ("sale_ok", "=", True),
+                ("active", "=", True),
+                ("attribute_line_ids", "=", False),
+                ("type", "!=", "combo"),
+            ],
+            limit=2,
+        )
+        return [str(p.name).strip() for p in simple_products if p and p.name]
+
     def _get_sample_records(self, odoo_lang=None):
         """Return lightweight real sample records from the user's DB in their active Odoo language."""
         try:
@@ -253,80 +316,22 @@ class AiChatController(http.Controller):
             return {}
 
         samples = {}
-        resolved_lang = None
-        if isinstance(odoo_lang, str):
-            candidate = odoo_lang.strip().replace("-", "_")
-            if candidate:
-                try:
-                    if "res.lang" in request.env:
-                        installed = {
-                            code for code, _ in request.env["res.lang"].sudo().get_installed()
-                        }
-                        if candidate in installed:
-                            resolved_lang = candidate
-                    else:
-                        resolved_lang = candidate
-                except Exception:
-                    _logger.debug("Could not validate installed Odoo language %r", candidate, exc_info=True)
-        if not resolved_lang:
-            resolved_lang = getattr(request.env, "lang", None)
+        resolved_lang = self._resolve_sample_lang(odoo_lang)
         lang_ctx = {"lang": resolved_lang} if resolved_lang else {}
 
-        cr = getattr(request.env, "cr", None)
-        savepoint = getattr(cr, "savepoint", None)
-
-        def _run_in_savepoint(fn):
-            if callable(savepoint):
-                with savepoint():
-                    return fn()
-            return fn()
-
         try:
-            def _fetch_partner():
-                Partner = request.env["res.partner"]
-                if lang_ctx:
-                    Partner = Partner.with_context(**lang_ctx)
-                company_partner_id = getattr(getattr(request.env, "company", None), "partner_id", None)
-                company_pid = getattr(company_partner_id, "id", None)
-                partner = None
-                if company_pid:
-                    partner = Partner.search(
-                        [("is_company", "=", True), ("active", "=", True), ("id", "!=", company_pid)],
-                        limit=1,
-                    )
-                if not partner:
-                    partner = Partner.search([("is_company", "=", True), ("active", "=", True)], limit=1)
-                if not partner:
-                    partner = Partner.search([("active", "=", True)], limit=1)
-                if partner and partner.name:
-                    samples["customer"] = str(partner.name).strip()
-
-            _run_in_savepoint(_fetch_partner)
+            customer = self._run_in_savepoint(lambda: self._fetch_sample_customer(lang_ctx))
+            if customer:
+                samples["customer"] = customer
         except Exception:
             _logger.debug("Could not fetch sample customer record", exc_info=True)
 
         try:
-            def _fetch_products():
-                if "product.template" in request.env:
-                    Product = request.env["product.template"]
-                    if lang_ctx:
-                        Product = Product.with_context(**lang_ctx)
-                    # Prefer simple products without variant attributes or combo configurators.
-                    simple_products = Product.search(
-                        [
-                            ("sale_ok", "=", True),
-                            ("active", "=", True),
-                            ("attribute_line_ids", "=", False),
-                            ("type", "!=", "combo"),
-                        ],
-                        limit=2,
-                    )
-                    if len(simple_products) >= 1 and simple_products[0].name:
-                        samples["product_1"] = str(simple_products[0].name).strip()
-                    if len(simple_products) >= 2 and simple_products[1].name:
-                        samples["product_2"] = str(simple_products[1].name).strip()
-
-            _run_in_savepoint(_fetch_products)
+            products = self._run_in_savepoint(lambda: self._fetch_sample_products(lang_ctx))
+            if len(products) >= 1:
+                samples["product_1"] = products[0]
+            if len(products) >= 2:
+                samples["product_2"] = products[1]
         except Exception:
             _logger.debug("Could not fetch sample product records", exc_info=True)
 
