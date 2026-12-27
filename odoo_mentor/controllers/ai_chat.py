@@ -262,11 +262,14 @@ class AiChatController(http.Controller):
         user_lang = "es" if primary == "es" else "en"
         return user_lang, clean_raw or "en_US"
 
-    def _get_sample_records(self):
-        """Return lightweight real sample records from the user's DB (company + 2 simple non-variant products)."""
+    def _get_sample_records(self, odoo_lang=None):
+        """Return lightweight real sample records from the user's DB in their active Odoo language."""
         samples = {}
+        lang_ctx = {"lang": odoo_lang} if odoo_lang else {}
         try:
             Partner = request.env["res.partner"].sudo()
+            if lang_ctx:
+                Partner = Partner.with_context(**lang_ctx)
             partner = Partner.search([("is_company", "=", True), ("active", "=", True)], limit=1)
             if not partner:
                 partner = Partner.search([("active", "=", True)], limit=1)
@@ -277,6 +280,8 @@ class AiChatController(http.Controller):
         try:
             if "product.template" in request.env:
                 Product = request.env["product.template"].sudo()
+                if lang_ctx:
+                    Product = Product.with_context(**lang_ctx)
                 simple_products = Product.search(
                     [("sale_ok", "=", True), ("active", "=", True), ("attribute_line_ids", "=", False)],
                     limit=2,
@@ -301,7 +306,7 @@ class AiChatController(http.Controller):
             "plans_url": default_tutor_plans_url(),
             "user_lang": user_lang,
             "odoo_lang": odoo_lang,
-            "sample_records": self._get_sample_records(),
+            "sample_records": self._get_sample_records(odoo_lang=odoo_lang),
         }
 
     @http.route("/ai_chat/ws_ticket", type="jsonrpc", auth="user", methods=["POST"])
