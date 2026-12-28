@@ -388,6 +388,7 @@ export class AiSidebar extends Component {
             showResultModal: false,
             exerciseId: null,
             exerciseChoicePending: false,
+            proactiveLaunchActive: false,
             contextualSuggestion: window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null,
             exerciseCtaStatus: "",
             exerciseCancelLoading: false,
@@ -1638,6 +1639,7 @@ export class AiSidebar extends Component {
             showRecorderPanel: this.state.showRecorderPanel,
             dryRunActive: this.state.dryRunActive,
             processActive: this.state.processActive,
+            proactiveLaunchActive: this.state.proactiveLaunchActive,
         });
     }
 
@@ -1648,6 +1650,7 @@ export class AiSidebar extends Component {
             showRecorderPanel: this.state.showRecorderPanel,
             dryRunActive: this.state.dryRunActive,
             processActive: this.state.processActive,
+            proactiveLaunchActive: this.state.proactiveLaunchActive,
         });
     }
 
@@ -3334,8 +3337,10 @@ export class AiSidebar extends Component {
                     this.state.onboardingProfile = status.profile;
                 }
                 if (status.needsProfile) {
-                    this.state.onboardingActive = true;
-                    this.state.onboardingPhase = "form";
+                    if (!this.state.proactiveLaunchActive) {
+                        this.state.onboardingActive = true;
+                        this.state.onboardingPhase = "form";
+                    }
                     if (status.autoOpen && !this.isOnboardingDeferred && !this._isSidebarOpen?.()) {
                         this.showSidebar?.();
                     }
@@ -3860,8 +3865,15 @@ export class AiSidebar extends Component {
 
     async _launchProactiveExercise(suggestion) {
         const prompt = String(suggestion?.prompt || suggestion?.title || "").trim();
-        if (!prompt || this.state.processActive || this.showOnboardingOverlay) {
+        if (!prompt || this.state.processActive) {
             return;
+        }
+        // Defer onboarding so a user who explicitly clicked "Practice now" on a proactive
+        // or contextual suggestion is never blocked or hijacked by the onboarding form.
+        this.state.proactiveLaunchActive = true;
+        if (this.state.onboardingActive) {
+            this.state.onboardingActive = false;
+            this.state.onboardingPhase = "idle";
         }
         if (this.state.showRecorderPanel) {
             this.state.showRecorderPanel = false;
@@ -3875,10 +3887,14 @@ export class AiSidebar extends Component {
         } catch {
             // Let batchText handle connection fallback/errors cleanly.
         }
-        await this._launchOnboardingExercise({
-            prompt,
-            title: suggestion?.title || prompt,
-        });
+        try {
+            await this._launchOnboardingExercise({
+                prompt,
+                title: suggestion?.title || prompt,
+            });
+        } catch {
+            this.state.proactiveLaunchActive = false;
+        }
     }
 
     async _launchOnboardingExercise(previewExercise) {
@@ -7583,6 +7599,7 @@ export class AiSidebar extends Component {
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
+        this.state.proactiveLaunchActive = false;
         this._clearTargetHintState?.();
         this.aiChatStore?.markRead?.();
         this.aiChatStore?.clearTutorPushes?.();
@@ -8015,6 +8032,7 @@ export class AiSidebar extends Component {
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
+        this.state.proactiveLaunchActive = false;
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
@@ -8074,6 +8092,7 @@ export class AiSidebar extends Component {
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
+        this.state.proactiveLaunchActive = false;
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
