@@ -147,6 +147,25 @@ describe("friction_detector", () => {
         const hesitate = tracker.checkHesitation({ viewType: "form" });
         expect(hesitate).toBeTruthy();
         expect(hesitate.friction_type).toBe("form_hesitation");
+
+        // Editing an existing form + syncForm poll must preserve dirty=true and fire hesitation
+        tracker.recordFormAction("save");
+        const existingCtx = {
+            model: "sale.order",
+            viewType: "form",
+            route: "Sales / S0002",
+            menuXmlId: "sale.sale_menu_root",
+            isNew: false,
+        };
+        tracker.recordFormAction("edit", existingCtx);
+        t += 10_000;
+        tracker.syncForm(existingCtx);
+        expect(tracker.checkHesitation(existingCtx)).toBeNull();
+        t += 25_000;
+        tracker.syncForm(existingCtx);
+        const editHesitate = tracker.checkHesitation(existingCtx);
+        expect(editHesitate).toBeTruthy();
+        expect(editHesitate.friction_type).toBe("form_hesitation");
     });
 
     it("Signal 4: empty_search ignores 2 non-empty searches and triggers on 2 empty searches", () => {
