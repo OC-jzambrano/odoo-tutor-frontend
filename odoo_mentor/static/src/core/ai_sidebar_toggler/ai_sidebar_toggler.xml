@@ -11,7 +11,7 @@
                     'is-open': this.state.chatOpen,
                     'is-recording': this.state.recorderStatus === 'recording',
                     'is-recording-paused': this.state.recorderStatus === 'paused',
-                    'has-preview': (this.dryRunBubbleVisible || this.recordingBubbleVisible || this.creatorNudgeVisible || (this.state.recorderStatus !== 'recording' &amp;&amp; this.state.previewVisible &amp;&amp; this.state.previewMessage)) &amp;&amp; !this.state.chatOpen &amp;&amp; !this.state.dragging,
+                    'has-preview': (this.dryRunBubbleVisible || this.recordingBubbleVisible || this.proactiveSuggestionVisible || this.creatorNudgeVisible || (this.state.recorderStatus !== 'recording' &amp;&amp; this.state.previewVisible &amp;&amp; this.state.previewMessage)) &amp;&amp; !this.state.chatOpen &amp;&amp; !this.state.dragging,
                     'has-exercise-cta': this.launcherExerciseCtaVisible,
                     'has-attention': this.launcherHasAttention,
                     'is-fresh': this.isPreviewFresh,
@@ -42,6 +42,43 @@
                             <t t-out="this.translate('New hint')"/>
                         </div>
                         <div t-if="this.state.hintPreviewText" class="ai-owl-hint-hover-text" t-out="this.state.hintPreviewText"/>
+                    </div>
+                </t>
+
+                <t t-if="this.proactiveSuggestionVisible">
+                    <div
+                        class="ai-owl-preview ai-owl-proactive-nudge"
+                        role="status"
+                        data-ai-tutor-ignore-event="true"
+                        t-on-mousedown.stop="this.noop"
+                        t-on-touchstart.stop="this.noop"
+                        t-on-click.stop="this.noop"
+                    >
+                        <button
+                            type="button"
+                            class="ai-owl-preview-close ai-owl-proactive-nudge-close"
+                            t-on-mousedown.stop.prevent="this.noop"
+                            t-on-touchstart.stop.prevent="this.noop"
+                            t-on-click.stop.prevent="this.onDismissProactiveSuggestion"
+                            t-att-aria-label="this.translate('Dismiss suggestion')"
+                        >×</button>
+                        <div class="ai-owl-proactive-nudge-body">
+                            <div class="ai-owl-proactive-nudge-reason" t-out="this.state.proactiveSuggestion.reason"/>
+                            <strong class="ai-owl-proactive-nudge-title" t-out="this.state.proactiveSuggestion.title"/>
+                            <div class="ai-owl-proactive-nudge-actions">
+                                <button
+                                    type="button"
+                                    class="ai-owl-proactive-nudge-btn"
+                                    t-on-mousedown.stop.prevent="this.noop"
+                                    t-on-touchstart.stop.prevent="this.noop"
+                                    t-on-click.stop.prevent="this.onAcceptProactiveSuggestion"
+                                >
+                                    <t t-out="this.translate('Practice now')"/>
+                                    <span aria-hidden="true"> →</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="ai-owl-preview-tail ai-owl-proactive-nudge-tail"/>
                     </div>
                 </t>
 

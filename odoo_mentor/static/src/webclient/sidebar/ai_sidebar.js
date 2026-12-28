@@ -116,6 +116,7 @@ import {
     recordCompletedExercise,
     trackTutorEvent,
 } from "../../core/tutor_analytics";
+import { PROACTIVE_EXERCISE_LAUNCH_EVENT } from "../../core/friction_detector";
 import { detectOdooUserLang } from "../../core/user_lang";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
@@ -916,6 +917,17 @@ export class AiSidebar extends Component {
             };
             window.addEventListener(OPEN_RECORDER_PANEL_EVENT, this._onOpenRecorderPanelEvent);
 
+            this._onProactiveExerciseLaunchEvent = (e) => {
+                const suggestion = e?.detail?.suggestion;
+                const prompt = (suggestion?.prompt || suggestion?.title || "").trim();
+                if (!prompt) return;
+                this.sendMessage(prompt)?.catch?.(() => {});
+            };
+            window.addEventListener(
+                PROACTIVE_EXERCISE_LAUNCH_EVENT,
+                this._onProactiveExerciseLaunchEvent
+            );
+
             this._onFeatureQuestUpdatedEvent = () => {
                 this._ensureEmptyChatSuggestion?.({ refresh: true });
             };
@@ -1023,6 +1035,14 @@ export class AiSidebar extends Component {
             if (this._onOpenRecorderPanelEvent) {
                 window.removeEventListener(OPEN_RECORDER_PANEL_EVENT, this._onOpenRecorderPanelEvent);
                 this._onOpenRecorderPanelEvent = null;
+            }
+
+            if (this._onProactiveExerciseLaunchEvent) {
+                window.removeEventListener(
+                    PROACTIVE_EXERCISE_LAUNCH_EVENT,
+                    this._onProactiveExerciseLaunchEvent
+                );
+                this._onProactiveExerciseLaunchEvent = null;
             }
 
             if (this._onFeatureQuestUpdatedEvent) {

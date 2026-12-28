@@ -2948,3 +2948,9 @@ msgstr "Abre este menú"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Not now"
 msgstr "Ahora no"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:addons/odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
+msgid "Practice now"
+msgstr "Practicar ahora"

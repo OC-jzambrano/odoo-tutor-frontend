@@ -33,6 +33,11 @@ import {
     loadFeatureQuestState,
     shouldShowCreatorNudgeHint,
 } from "../feature_quest";
+import {
+    PROACTIVE_EXERCISE_LAUNCH_EVENT,
+    PROACTIVE_SUGGESTION_EVENT,
+    shouldShowProactiveSuggestion,
+} from "../friction_detector";
 import { trackTutorEvent } from "../tutor_analytics";
 // Helpers
 const TUTOR_PUSH_TYPES = new Set([
@@ -494,6 +499,7 @@ class AiFloatingButton extends Component {
             creatorNudgeReady: false,
             creatorNudgeDismissed: false,
             featureQuestState: loadFeatureQuestState(),
+            proactiveSuggestion: null,
         });
 
         const previewState = getOwlPreviewState();
@@ -834,6 +840,44 @@ class AiFloatingButton extends Component {
             window.dispatchEvent(new CustomEvent(OPEN_RECORDER_PANEL_EVENT));
         };
 
+        this._onProactiveSuggestion = (e) => {
+            const suggestion = e?.detail?.suggestion || null;
+            if (!suggestion?.exercise_code) return;
+            this.state.proactiveSuggestion = suggestion;
+            trackTutorEvent("proactive_suggestion_shown", {
+                exercise_id: suggestion.exercise_code,
+                friction_type: suggestion.friction_type,
+            });
+        };
+
+        this.onDismissProactiveSuggestion = () => {
+            const current = this.state.proactiveSuggestion;
+            this.state.proactiveSuggestion = null;
+            if (current?.exercise_code) {
+                window.__AI_TUTOR_FRICTION_TRACKER__?.dismissExercise?.(current.exercise_code);
+                trackTutorEvent("proactive_suggestion_dismissed", {
+                    exercise_id: current.exercise_code,
+                    friction_type: current.friction_type,
+                });
+            }
+        };
+
+        this.onAcceptProactiveSuggestion = () => {
+            const current = this.state.proactiveSuggestion;
+            this.state.proactiveSuggestion = null;
+            if (!current) return;
+            trackTutorEvent("proactive_suggestion_accepted", {
+                exercise_id: current.exercise_code,
+                friction_type: current.friction_type,
+            });
+            this.toggleChat();
+            window.dispatchEvent(
+                new CustomEvent(PROACTIVE_EXERCISE_LAUNCH_EVENT, {
+                    detail: { suggestion: current },
+                })
+            );
+        };
+
         // Delegate skip requests to the sidebar so chat history and preview state stay synchronized.
         this.onSkipOptionalStep = () => {
             if (
@@ -954,6 +998,7 @@ class AiFloatingButton extends Component {
             window.addEventListener("ai:tutor_hint", this._onTutorHintEventForBadge);
             window.addEventListener(RECORDER_CAPABILITY_EVENT, this._onRecorderCapabilityUpdate);
             window.addEventListener(FEATURE_QUEST_UPDATED_EVENT, this._onFeatureQuestUpdated);
+            window.addEventListener(PROACTIVE_SUGGESTION_EVENT, this._onProactiveSuggestion);
             this._creatorNudgeTimer = setTimeout(() => {
                 this._creatorNudgeTimer = null;
                 this.state.creatorNudgeReady = true;
@@ -1513,6 +1558,10 @@ class AiFloatingButton extends Component {
         if (this.state.chatOpen !== isOpen) {
             const wasOpen = this.state.chatOpen;
             this.state.chatOpen = isOpen;
+            window.__AI_TUTOR_CHAT_OPEN__ = isOpen;
+            if (isOpen && this.state.proactiveSuggestion) {
+                this.state.proactiveSuggestion = null;
+            }
             if (wasOpen && !isOpen) {
                 this._restorePreviewAfterChatClose();
             }
@@ -2062,7 +2111,25 @@ class AiFloatingButton extends Component {
         this.state.recorderBubbleDismissed = true;
     }
 
+    get proactiveSuggestionVisible() {
+        return shouldShowProactiveSuggestion({
+            suggestion: this.state.proactiveSuggestion,
+            chatOpen: this.state.chatOpen,
+            dragging: this.state.dragging,
+            dryRunVisible: this.dryRunBubbleVisible,
+            recordingVisible: this.recordingBubbleVisible,
+            previewVisible:
+                this.state.recorderStatus !== "recording" &&
+                Boolean(this.state.previewVisible && this.state.previewMessage),
+            exerciseActive: Boolean(this.state.exerciseCtaVisible),
+            hintHoverVisible: this.hintHoverCardVisible,
+        });
+    }
+
     get creatorNudgeVisible() {
+        if (this.proactiveSuggestionVisible) {
+            return false;
+        }
         if (!this.state.creatorNudgeReady || this.state.creatorNudgeDismissed) {
             return false;
         }
@@ -2445,6 +2512,10 @@ class AiFloatingButton extends Component {
         if (this._onFeatureQuestUpdated) {
             window.removeEventListener(FEATURE_QUEST_UPDATED_EVENT, this._onFeatureQuestUpdated);
             this._onFeatureQuestUpdated = null;
+        }
+        if (this._onProactiveSuggestion) {
+            window.removeEventListener(PROACTIVE_SUGGESTION_EVENT, this._onProactiveSuggestion);
+            this._onProactiveSuggestion = null;
         }
 
         try {

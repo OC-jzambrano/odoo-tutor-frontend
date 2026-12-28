@@ -1385,6 +1385,73 @@ class AiChatController(http.Controller):
                 }
             return {"error": "Onboarding service is unavailable", "status": 503}
 
+    @http.route("/ai_chat/proactive/suggestion", type="jsonrpc", auth="user", methods=["POST"])
+    def proactive_suggestion_proxy(
+        self,
+        friction_type=None,
+        model=None,
+        route=None,
+        view_type=None,
+        action_xml_id=None,
+        menu_xml_id=None,
+        error_message=None,
+        recent_labels=None,
+        dismissed_exercise_ids=None,
+        lang=None,
+        **kwargs,
+    ):
+        """Proxy zero-LLM proactive friction suggestion requests; fail silently on backend errors."""
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return {"ok": True, "suggestion": None}
+        base_path, headers, _origin = ctx
+        proactive_url = base_path.removesuffix("/onboarding") + "/proactive-suggestion"
+        user_lang, _odoo_lang = self._get_user_lang_info()
+        resolved_lang = lang or user_lang
+
+        installed_modules = None
+        try:
+            mods = (
+                request.env["ir.module.module"]
+                .sudo()
+                .search_read([("state", "=", "installed")], ["name"], limit=500)
+            )
+            installed_modules = [m["name"] for m in mods if m.get("name")]
+        except Exception:
+            installed_modules = None
+
+        payload = {
+            "friction_type": friction_type,
+            "model": model,
+            "route": route,
+            "view_type": view_type,
+            "action_xml_id": action_xml_id,
+            "menu_xml_id": menu_xml_id,
+            "error_message": error_message,
+            "recent_labels": recent_labels if isinstance(recent_labels, list) else [],
+            "dismissed_exercise_ids": (
+                dismissed_exercise_ids if isinstance(dismissed_exercise_ids, list) else []
+            ),
+            "installed_modules": installed_modules,
+            "lang": resolved_lang,
+        }
+        try:
+            response = requests.post(
+                proactive_url,
+                json=payload,
+                params={"lang": resolved_lang},
+                headers=headers,
+                timeout=(2, 4),
+                allow_redirects=False,
+            )
+            if response.status_code >= 400:
+                return {"ok": True, "suggestion": None}
+            body = response.json() if response.content else {}
+            suggestion = body.get("suggestion") if isinstance(body, dict) else None
+            return {"ok": True, "suggestion": suggestion}
+        except (requests.RequestException, ValueError, TypeError):
+            return {"ok": True, "suggestion": None}
+
     @http.route("/ai_chat/exercises/progress", type="jsonrpc", auth="user", methods=["POST"])
     def exercise_progress_proxy(self, **kwargs):
         err, ctx = self._onboarding_proxy_context()

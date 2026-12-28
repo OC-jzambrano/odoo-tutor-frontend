@@ -1,0 +1,350 @@
+/** @odoo-module **/
+
+export const PROACTIVE_SUGGESTION_EVENT = "ai:proactive_suggestion";
+export const PROACTIVE_EXERCISE_LAUNCH_EVENT = "ai:proactive_exercise_launch";
+export const FRICTION_STORAGE_KEY = "odoo_tutor.friction_state_v1";
+
+export const FRICTION_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes between proactive suggestions
+export const FRICTION_MAX_PER_SESSION = 3;
+export const FRICTION_SNOOZE_MS = 24 * 60 * 60 * 1000; // 24 hours per dismissed exercise
+export const FRICTION_WINDOW_MS = 45 * 1000; // 45s rolling window
+export const FRICTION_HESITATION_MS = 35 * 1000; // 35s stuck on an unsaved/new form
+export const FRICTION_NAV_THRASH_COUNT = 4;
+export const FRICTION_DISCARD_COUNT = 2;
+export const FRICTION_EMPTY_SEARCH_COUNT = 2;
+
+const TRANSIENT_ERROR_RE =
+    /\b(connection lost|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
+
+function cleanText(value, maxLen = 240) {
+    return String(value || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, maxLen);
+}
+
+function resolveAppBucket(model, menuXmlId, route) {
+    const m = cleanText(model, 80).toLowerCase();
+    if (m && m !== "res.partner" && m !== "res.config.settings" && m !== "ir.ui.menu") {
+        return m.split(".")[0];
+    }
+    const xml = cleanText(menuXmlId, 120).toLowerCase();
+    if (xml && xml.includes(".")) {
+        return xml.split(".")[0];
+    }
+    const firstCrumb = cleanText(route, 80).split("/")[0]?.trim().toLowerCase();
+    return firstCrumb || "global";
+}
+
+function readPersistedState(storage) {
+    if (!storage) {
+        return { muted: false, snoozed: {}, lastSuggestedAt: 0 };
+    }
+    try {
+        const raw = storage.getItem(FRICTION_STORAGE_KEY);
+        if (!raw) {
+            return { muted: false, snoozed: {}, lastSuggestedAt: 0 };
+        }
+        const parsed = JSON.parse(raw);
+        return {
+            muted: Boolean(parsed?.muted),
+            snoozed: parsed?.snoozed && typeof parsed.snoozed === "object" ? parsed.snoozed : {},
+            lastSuggestedAt: Number(parsed?.lastSuggestedAt) || 0,
+        };
+    } catch {
+        return { muted: false, snoozed: {}, lastSuggestedAt: 0 };
+    }
+}
+
+function writePersistedState(storage, state) {
+    if (!storage) return;
+    try {
+        storage.setItem(FRICTION_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+        // Ignore quota/private-mode storage errors.
+    }
+}
+
+export function shouldShowProactiveSuggestion({
+    suggestion,
+    chatOpen = false,
+    dragging = false,
+    dryRunVisible = false,
+    recordingVisible = false,
+    previewVisible = false,
+    exerciseActive = false,
+    hintHoverVisible = false,
+} = {}) {
+    if (!suggestion || !suggestion.exercise_code || !suggestion.title) {
+        return false;
+    }
+    if (
+        chatOpen ||
+        dragging ||
+        dryRunVisible ||
+        recordingVisible ||
+        previewVisible ||
+        exerciseActive ||
+        hintHoverVisible
+    ) {
+        return false;
+    }
+    return true;
+}
+
+export function createFrictionTracker({
+    now = () => Date.now(),
+    storage = null,
+    cooldownMs = FRICTION_COOLDOWN_MS,
+    maxPerSession = FRICTION_MAX_PER_SESSION,
+    snoozeMs = FRICTION_SNOOZE_MS,
+    windowMs = FRICTION_WINDOW_MS,
+    hesitationMs = FRICTION_HESITATION_MS,
+} = {}) {
+    let persisted = readPersistedState(storage);
+    let sessionSuggestions = 0;
+    let inFlight = false;
+
+    let navEvents = [];
+    let discardEvents = [];
+    let searchEvents = [];
+    let recentLabels = [];
+    let currentForm = null; // { model, route, viewType, actionXmlId, menuXmlId, startedAt, dirty }
+    let hesitationFiredForKey = null;
+
+    const pruneSnoozed = (ts) => {
+        let changed = false;
+        const next = {};
+        for (const [code, until] of Object.entries(persisted.snoozed || {})) {
+            if (Number(until) > ts) {
+                next[code] = Number(until);
+            } else {
+                changed = true;
+            }
+        }
+        if (changed) {
+            persisted = { ...persisted, snoozed: next };
+            writePersistedState(storage, persisted);
+        }
+        return next;
+    };
+
+    const pushLabel = (label) => {
+        const cleaned = cleanText(label, 80);
+        if (!cleaned) return;
+        recentLabels = [cleaned, ...recentLabels.filter((l) => l !== cleaned)].slice(0, 6);
+    };
+
+    const canSuggest = () => {
+        const ts = now();
+        if (persisted.muted || inFlight) return false;
+        if (sessionSuggestions >= maxPerSession) return false;
+        if (persisted.lastSuggestedAt && ts - persisted.lastSuggestedAt < cooldownMs) {
+            return false;
+        }
+        return true;
+    };
+
+    const buildTrigger = (frictionType, ctx = {}, extra = {}) => ({
+        friction_type: frictionType,
+        model: cleanText(ctx.model, 128) || null,
+        route: cleanText(ctx.route, 240) || null,
+        view_type: cleanText(ctx.viewType || ctx.view_type, 32) || null,
+        action_xml_id: cleanText(ctx.actionXmlId || ctx.action_xml_id, 128) || null,
+        menu_xml_id: cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128) || null,
+        error_message: cleanText(extra.errorMessage, 240) || null,
+        recent_labels: [...recentLabels],
+        dismissed_exercise_ids: Object.keys(pruneSnoozed(now())),
+    });
+
+    const resetSessionActivity = () => {
+        navEvents = [];
+        discardEvents = [];
+        searchEvents = [];
+        currentForm = null;
+        hesitationFiredForKey = null;
+    };
+
+    return {
+        canSuggest,
+        setInFlight(value) {
+            inFlight = Boolean(value);
+        },
+        isMuted() {
+            return Boolean(persisted.muted);
+        },
+        setMuted(value) {
+            persisted = { ...persisted, muted: Boolean(value) };
+            writePersistedState(storage, persisted);
+        },
+        getDismissedExerciseIds() {
+            return Object.keys(pruneSnoozed(now()));
+        },
+        dismissExercise(exerciseCode) {
+            const code = cleanText(exerciseCode, 160);
+            if (!code) return;
+            const ts = now();
+            const snoozed = { ...pruneSnoozed(ts), [code]: ts + snoozeMs };
+            persisted = { ...persisted, snoozed };
+            writePersistedState(storage, persisted);
+        },
+        markSuggested(exerciseCode) {
+            const ts = now();
+            sessionSuggestions += 1;
+            persisted = { ...persisted, lastSuggestedAt: ts };
+            writePersistedState(storage, persisted);
+            resetSessionActivity();
+            if (exerciseCode) {
+                hesitationFiredForKey = null;
+            }
+        },
+        recordLabel(label) {
+            pushLabel(label);
+        },
+
+        // Signal 1: Odoo UserError / ValidationError / Danger notification
+        recordError(ctx = {}) {
+            const errorMessage = cleanText(ctx.errorMessage || ctx.message, 240);
+            if (!errorMessage || errorMessage.length < 4) return null;
+            if (TRANSIENT_ERROR_RE.test(errorMessage)) return null;
+            if (!canSuggest()) return null;
+            return buildTrigger("error_dialog", ctx, { errorMessage });
+        },
+
+        // Signal 2: Back-and-forth navigation thrashing in the same app
+        recordNavigation(ctx = {}) {
+            const ts = now();
+            const model = cleanText(ctx.model, 128);
+            const route = cleanText(ctx.route, 240);
+            const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
+            const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128);
+            const actionXmlId = cleanText(ctx.actionXmlId || ctx.action_xml_id, 128);
+            const key = `${model}|${viewType}|${route}|${menuXmlId}`;
+            const bucket = resolveAppBucket(model, menuXmlId, route);
+
+            // Track form entry for hesitation detection
+            if (viewType === "form") {
+                const isNew = Boolean(ctx.isNew);
+                if (!currentForm || currentForm.key !== key) {
+                    currentForm = {
+                        key,
+                        model,
+                        route,
+                        viewType,
+                        actionXmlId,
+                        menuXmlId,
+                        startedAt: ts,
+                        dirty: isNew,
+                    };
+                }
+            } else {
+                currentForm = null;
+            }
+
+            if (navEvents.length && navEvents[navEvents.length - 1].key === key) {
+                return null;
+            }
+            navEvents = [
+                ...navEvents.filter((e) => ts - e.ts <= windowMs),
+                { ts, key, bucket },
+            ];
+
+            const sameBucket = navEvents.filter((e) => e.bucket === bucket);
+            if (sameBucket.length < FRICTION_NAV_THRASH_COUNT) {
+                return null;
+            }
+            // Detect oscillation (revisiting an earlier screen) or rapid multi-view hopping
+            const uniqueKeys = new Set(sameBucket.map((e) => e.key));
+            const oscillated = uniqueKeys.size < sameBucket.length || sameBucket.length >= 5;
+            if (!oscillated || !canSuggest()) {
+                return null;
+            }
+            navEvents = [];
+            return buildTrigger("nav_thrashing", ctx);
+        },
+
+        // Signal 3: Form abandonment (repeated Discard) + Form hesitation (stuck >35s unsaved)
+        recordFormAction(kind, ctx = {}) {
+            const ts = now();
+            if (ctx.label) pushLabel(ctx.label);
+
+            if (kind === "save") {
+                resetSessionActivity();
+                return null;
+            }
+            if (kind === "edit") {
+                if (currentForm) {
+                    currentForm.dirty = true;
+                } else {
+                    currentForm = {
+                        key: `${cleanText(ctx.model, 128)}|form|${cleanText(ctx.route, 240)}`,
+                        model: cleanText(ctx.model, 128),
+                        route: cleanText(ctx.route, 240),
+                        viewType: "form",
+                        actionXmlId: cleanText(ctx.actionXmlId, 128),
+                        menuXmlId: cleanText(ctx.menuXmlId, 128),
+                        startedAt: ts,
+                        dirty: true,
+                    };
+                }
+                return null;
+            }
+            if (kind === "discard") {
+                currentForm = null;
+                const bucket = resolveAppBucket(ctx.model, ctx.menuXmlId, ctx.route);
+                discardEvents = [
+                    ...discardEvents.filter((e) => ts - e.ts <= windowMs),
+                    { ts, bucket },
+                ];
+                const sameBucket = discardEvents.filter((e) => e.bucket === bucket);
+                if (sameBucket.length >= FRICTION_DISCARD_COUNT && canSuggest()) {
+                    discardEvents = [];
+                    return buildTrigger("form_abandonment", ctx);
+                }
+            }
+            return null;
+        },
+
+        checkHesitation(ctx = {}) {
+            const ts = now();
+            if (!currentForm || !currentForm.dirty) return null;
+            if (ts - currentForm.startedAt < hesitationMs) return null;
+            if (hesitationFiredForKey === currentForm.key) return null;
+            if (!canSuggest()) return null;
+            hesitationFiredForKey = currentForm.key;
+            return buildTrigger("form_hesitation", {
+                ...currentForm,
+                ...ctx,
+            });
+        },
+
+        // Signal 4: Repeated empty/unfruitful searches
+        recordSearch(ctx = {}) {
+            const ts = now();
+            const query = cleanText(ctx.query, 80);
+            if (!query || query.length < 2) return null;
+            pushLabel(query);
+
+            searchEvents = [
+                ...searchEvents.filter((e) => ts - e.ts <= windowMs),
+                { ts, query: query.toLowerCase(), resultCount: ctx.resultCount },
+            ];
+
+            const distinctQueries = new Set(searchEvents.map((e) => e.query));
+            const hasEmpty = searchEvents.some((e) => e.resultCount === 0);
+            if (
+                (distinctQueries.size >= FRICTION_EMPTY_SEARCH_COUNT ||
+                    (hasEmpty && searchEvents.length >= FRICTION_EMPTY_SEARCH_COUNT)) &&
+                canSuggest()
+            ) {
+                searchEvents = [];
+                return buildTrigger("empty_search", ctx);
+            }
+            return null;
+        },
+
+        recordRecordOpened() {
+            searchEvents = [];
+        },
+    };
+}
