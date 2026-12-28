@@ -1049,6 +1049,7 @@ class AiFloatingButton extends Component {
                 CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
                 this._onContextualSuggestionClear
             );
+            this.state.contextualSuggestion = window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null;
             this._creatorNudgeTimer = setTimeout(() => {
                 this._creatorNudgeTimer = null;
                 this.state.creatorNudgeReady = true;
@@ -2081,6 +2082,9 @@ class AiFloatingButton extends Component {
         if (this.state.recorderStatus === "paused") {
             return _t("Recording paused - open Odoo Tutor recorder");
         }
+        if (this.contextualBadgeVisible) {
+            return `${_t("Open Odoo Tutor")} - ${_t("Guided exercise available")}: ${this.state.contextualSuggestion.title}`;
+        }
         return _t("Open Odoo Tutor");
     }
 
@@ -2090,6 +2094,9 @@ class AiFloatingButton extends Component {
         }
         if (this.state.recorderStatus === "paused") {
             return _t("Recording paused - click to open recorder");
+        }
+        if (this.contextualBadgeVisible) {
+            return `${_t("Guided exercise available")}: ${this.state.contextualSuggestion.title}`;
         }
         return this.launcherHasAttention
             ? _t("Open Odoo Tutor - new guidance available")
@@ -2170,8 +2177,11 @@ class AiFloatingButton extends Component {
             chatOpen: this.state.chatOpen,
             dragging: this.state.dragging,
             proactiveVisible: this.proactiveSuggestionVisible,
-            dryRunVisible: this.dryRunBubbleVisible,
-            recordingVisible: this.recordingBubbleVisible,
+            dryRunVisible: this.dryRunBubbleVisible || Boolean(this.state.dryRun?.active),
+            recordingVisible:
+                this.recordingBubbleVisible ||
+                this.state.recorderStatus === "recording" ||
+                this.state.recorderStatus === "paused",
             exerciseActive: Boolean(
                 this.state.exerciseCtaVisible || window.__AI_TUTOR_PROCESS_ACTIVE__
             ),

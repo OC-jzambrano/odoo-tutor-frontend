@@ -798,7 +798,8 @@
     overflow: hidden;
 }
 
-#offcanvasAiSidebar .ai-chat-panel.has-dry-run #chat-ui-container {
+#offcanvasAiSidebar .ai-chat-panel.has-dry-run #chat-ui-container,
+#offcanvasAiSidebar .ai-chat-panel.has-contextual-card #chat-ui-container {
     flex: 1 1 auto;
     height: auto !important;
     min-height: 0;
@@ -4584,7 +4585,7 @@
     gap: 5px;
     font-size: 11px;
     font-weight: 600;
-    color: #059669;
+    color: #047857;
     line-height: 1.2;
 }
 
@@ -4622,6 +4623,12 @@
 
 #offcanvasAiSidebar .ai-chat-contextual-btn:hover {
     filter: brightness(1.08);
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-btn:focus-visible,
+#offcanvasAiSidebar .ai-chat-contextual-close:focus-visible {
+    outline: 2px solid #714b67;
+    outline-offset: 2px;
 }
 
 #offcanvasAiSidebar .ai-chat-contextual-close {
