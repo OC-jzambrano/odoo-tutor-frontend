@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    buildContextualScreenKey,
     createFrictionTracker,
+    sanitizeContextualRoute,
+    shouldShowContextualBadge,
     shouldShowProactiveSuggestion,
 } from "../../../odoo_mentor/static/src/core/friction_detector.js";
 
@@ -250,5 +253,60 @@ describe("friction_detector", () => {
         expect(shouldShowProactiveSuggestion({ suggestion, recordingVisible: true })).toBe(false);
         expect(shouldShowProactiveSuggestion({ suggestion, exerciseActive: true })).toBe(false);
         expect(shouldShowProactiveSuggestion({ suggestion: null })).toBe(false);
+    });
+
+    it("buildContextualScreenKey skips universal/discuss/contacts screens and normalizes form record names", () => {
+        expect(buildContextualScreenKey({ model: "res.partner", route: "" })).toBe("");
+        expect(
+            buildContextualScreenKey({
+                model: "res.partner",
+                menuXmlId: "contacts.menu_contacts",
+                route: "Contacts",
+            })
+        ).toBe("");
+        expect(
+            buildContextualScreenKey({
+                model: "res.partner",
+                route: "Contactos",
+            })
+        ).toBe("");
+        expect(buildContextualScreenKey({ model: "mail.channel", route: "Discuss" })).toBe("");
+
+        expect(
+            sanitizeContextualRoute("Requests for Quotation / P00042", "form", "purchase.order")
+        ).toBe("Requests for Quotation");
+        expect(
+            sanitizeContextualRoute("Settings / Purchase", "form", "res.config.settings")
+        ).toBe("Settings / Purchase");
+
+        const keyRecordA = buildContextualScreenKey({
+            model: "purchase.order",
+            viewType: "form",
+            menuXmlId: "purchase.menu_purchase_rfq",
+            route: "Requests for Quotation / P00001",
+        });
+        const keyRecordB = buildContextualScreenKey({
+            model: "purchase.order",
+            viewType: "form",
+            menuXmlId: "purchase.menu_purchase_rfq",
+            route: "Requests for Quotation / P00002",
+        });
+        expect(keyRecordA).toBe("purchase|purchase.order|form|purchase.menu_purchase_rfq");
+        expect(keyRecordA).toBe(keyRecordB);
+    });
+
+    it("shouldShowContextualBadge suppresses dot when chat is open or proactive/exercise/recording/dry-run/dragging active", () => {
+        const suggestion = {
+            exercise_code: "ex-inventory-scrap",
+            title: "Scrap a Product",
+        };
+        expect(shouldShowContextualBadge({ suggestion })).toBe(true);
+        expect(shouldShowContextualBadge({ suggestion, chatOpen: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, dragging: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, proactiveVisible: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, dryRunVisible: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, recordingVisible: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, exerciseActive: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion: null })).toBe(false);
     });
 });

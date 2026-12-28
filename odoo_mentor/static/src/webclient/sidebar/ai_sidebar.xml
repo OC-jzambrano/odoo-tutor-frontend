@@ -1375,6 +1375,7 @@
                         'ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative': true,
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
+                        'has-contextual-card': this.contextualCardVisible,
                         'is-onboarding-revealed': this.state.onboardingJustCompleted,
                     }"
                          t-ref="this.chatPanelRef">
@@ -1478,6 +1479,32 @@
                                         t-att-title="this.translate('Toggle optional')">
                                     <t t-out="this.translate('Optional')"/>
                                 </button>
+                            </div>
+                        </div>
+
+                        <div t-if="this.contextualCardVisible"
+                             class="ai-chat-contextual-card"
+                             role="region"
+                             t-att-aria-label="this.translate('Guided exercise for this screen')"
+                             data-ai-tutor-ignore-event="true">
+                            <div class="ai-chat-contextual-copy">
+                                <span class="ai-chat-contextual-eyebrow">
+                                    <i class="oi" data-icon="school"/>
+                                    <t t-out="this.state.contextualSuggestion.reason || this.translate('Guided exercise for this screen')"/>
+                                </span>
+                                <strong class="ai-chat-contextual-title" t-out="this.state.contextualSuggestion.title"/>
+                            </div>
+                            <div class="ai-chat-contextual-actions">
+                                <button type="button"
+                                        class="ai-chat-contextual-btn"
+                                        t-on-click.stop.prevent="this.onAcceptContextualSuggestion">
+                                    <t t-out="this.translate('Practice now')"/>
+                                    <span aria-hidden="true"> →</span>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-contextual-close"
+                                        t-on-click.stop.prevent="this.onDismissContextualSuggestion"
+                                        t-att-aria-label="this.translate('Dismiss suggestion')">×</button>
                             </div>
                         </div>
 

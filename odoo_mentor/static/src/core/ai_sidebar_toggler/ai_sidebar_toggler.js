@@ -34,9 +34,13 @@ import {
     shouldShowCreatorNudgeHint,
 } from "../feature_quest";
 import {
+    CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+    CONTEXTUAL_SUGGESTION_EVENT,
+    CONTEXTUAL_SUGGESTION_STATE_KEY,
     PROACTIVE_EXERCISE_LAUNCH_EVENT,
     PROACTIVE_SUGGESTION_CLEAR_EVENT,
     PROACTIVE_SUGGESTION_EVENT,
+    shouldShowContextualBadge,
     shouldShowProactiveSuggestion,
 } from "../friction_detector";
 import { trackTutorEvent } from "../tutor_analytics";
@@ -501,6 +505,7 @@ class AiFloatingButton extends Component {
             creatorNudgeDismissed: false,
             featureQuestState: loadFeatureQuestState(),
             proactiveSuggestion: null,
+            contextualSuggestion: window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null,
         });
 
         const previewState = getOwlPreviewState();
@@ -876,6 +881,16 @@ class AiFloatingButton extends Component {
             this._clearProactiveSuggestion();
         };
 
+        this._onContextualSuggestion = (e) => {
+            const suggestion = e?.detail?.suggestion || null;
+            this.state.contextualSuggestion =
+                suggestion?.exercise_code && suggestion?.title ? suggestion : null;
+        };
+
+        this._onContextualSuggestionClear = () => {
+            this.state.contextualSuggestion = null;
+        };
+
         this.onDismissProactiveSuggestion = () => {
             const current = this.state.proactiveSuggestion;
             this._clearProactiveSuggestion();
@@ -1029,6 +1044,12 @@ class AiFloatingButton extends Component {
                 PROACTIVE_SUGGESTION_CLEAR_EVENT,
                 this._onProactiveSuggestionClear
             );
+            window.addEventListener(CONTEXTUAL_SUGGESTION_EVENT, this._onContextualSuggestion);
+            window.addEventListener(
+                CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+                this._onContextualSuggestionClear
+            );
+            this.state.contextualSuggestion = window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null;
             this._creatorNudgeTimer = setTimeout(() => {
                 this._creatorNudgeTimer = null;
                 this.state.creatorNudgeReady = true;
@@ -2061,6 +2082,9 @@ class AiFloatingButton extends Component {
         if (this.state.recorderStatus === "paused") {
             return _t("Recording paused - open Odoo Tutor recorder");
         }
+        if (this.contextualBadgeVisible) {
+            return `${_t("Open Odoo Tutor")} - ${_t("Guided exercise available")}: ${this.state.contextualSuggestion.title}`;
+        }
         return _t("Open Odoo Tutor");
     }
 
@@ -2070,6 +2094,9 @@ class AiFloatingButton extends Component {
         }
         if (this.state.recorderStatus === "paused") {
             return _t("Recording paused - click to open recorder");
+        }
+        if (this.contextualBadgeVisible) {
+            return `${_t("Guided exercise available")}: ${this.state.contextualSuggestion.title}`;
         }
         return this.launcherHasAttention
             ? _t("Open Odoo Tutor - new guidance available")
@@ -2142,6 +2169,23 @@ class AiFloatingButton extends Component {
 
     closeRecordingBubble() {
         this.state.recorderBubbleDismissed = true;
+    }
+
+    get contextualBadgeVisible() {
+        return shouldShowContextualBadge({
+            suggestion: this.state.contextualSuggestion,
+            chatOpen: this.state.chatOpen,
+            dragging: this.state.dragging,
+            proactiveVisible: this.proactiveSuggestionVisible,
+            dryRunVisible: this.dryRunBubbleVisible || Boolean(this.state.dryRun?.active),
+            recordingVisible:
+                this.recordingBubbleVisible ||
+                this.state.recorderStatus === "recording" ||
+                this.state.recorderStatus === "paused",
+            exerciseActive: Boolean(
+                this.state.exerciseCtaVisible || window.__AI_TUTOR_PROCESS_ACTIVE__
+            ),
+        });
     }
 
     get proactiveSuggestionVisible() {
@@ -2563,6 +2607,20 @@ class AiFloatingButton extends Component {
                 this._onProactiveSuggestionClear
             );
             this._onProactiveSuggestionClear = null;
+        }
+        if (this._onContextualSuggestion) {
+            window.removeEventListener(
+                CONTEXTUAL_SUGGESTION_EVENT,
+                this._onContextualSuggestion
+            );
+            this._onContextualSuggestion = null;
+        }
+        if (this._onContextualSuggestionClear) {
+            window.removeEventListener(
+                CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+                this._onContextualSuggestionClear
+            );
+            this._onContextualSuggestionClear = null;
         }
 
         try {

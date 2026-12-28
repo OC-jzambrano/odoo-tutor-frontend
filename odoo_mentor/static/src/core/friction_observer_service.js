@@ -6,16 +6,25 @@ import { rpc, rpcBus } from "@web/core/network/rpc";
 import { user } from "@web/core/user";
 import { session } from "@web/session";
 import {
+    CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+    CONTEXTUAL_SUGGESTION_EVENT,
+    CONTEXTUAL_SUGGESTION_STATE_KEY,
     FRICTION_STORAGE_KEY,
     PROACTIVE_SUGGESTION_CLEAR_EVENT,
     PROACTIVE_SUGGESTION_EVENT,
+    buildContextualScreenKey,
     createFrictionTracker,
     resolveAppBucket,
+    sanitizeContextualRoute,
 } from "./friction_detector";
 import { extractScreenSignatureFromRuntime } from "./screen_signature";
+import { EXERCISE_COMPLETED_RECORDED_EVENT } from "./tutor_analytics";
 import { detectOdooUserLang } from "./user_lang";
 
 const HESITATION_POLL_MS = 10000;
+const CONTEXTUAL_DEBOUNCE_MS = 1200;
+const CONTEXTUAL_CACHE_TTL_MS = 5 * 60 * 1000;
+const CONTEXTUAL_CACHE_MAX_ENTRIES = 40;
 const MAX_PENDING_RPC_URLS = 200;
 const ERROR_DIALOG_SELECTOR =
     ".o_dialog .o_error_dialog, .modal .o_error_dialog, .o_warning_dialog, .modal-dialog .o_dialog_warning";
@@ -124,19 +133,28 @@ function getScopedStorageKey() {
     return FRICTION_STORAGE_KEY;
 }
 
-function isTutorBusy(env) {
+function isExerciseOrRecorderBusy(env) {
     try {
-        if (window.__AI_TUTOR_CHAT_OPEN__ || window.__AI_TUTOR_PROCESS_ACTIVE__) return true;
-        if (document.getElementById("offcanvasAiSidebar")?.classList?.contains("show")) {
-            return true;
-        }
-        if (window.__AI_TUTOR_OWL_PREVIEW__?.quotaCtaVisible) return true;
+        if (window.__AI_TUTOR_PROCESS_ACTIVE__) return true;
         const cta = window.__AI_TUTOR_EXERCISE_CTA__;
         if (cta?.visible) return true;
         const dryRun = window.__AI_TUTOR_DRY_RUN_STATE__;
         if (dryRun?.active) return true;
         const recStatus = env?.services?.ai_recorder?.status || window.aiRecorder?.status;
         if (recStatus === "recording" || recStatus === "paused") return true;
+    } catch {
+        // Ignore guard read errors.
+    }
+    return false;
+}
+
+function isTutorBusy(env) {
+    try {
+        if (window.__AI_TUTOR_CHAT_OPEN__ || isExerciseOrRecorderBusy(env)) return true;
+        if (document.getElementById("offcanvasAiSidebar")?.classList?.contains("show")) {
+            return true;
+        }
+        if (window.__AI_TUTOR_OWL_PREVIEW__?.quotaCtaVisible) return true;
     } catch {
         // Ignore guard read errors.
     }
@@ -247,7 +265,117 @@ export const frictionObserverService = {
         window.__AI_TUTOR_FRICTION_TRACKER__ = tracker;
 
         let lastAppBucket = null;
+        let lastContextualScreenKey = "";
+        let contextualTimer = null;
+        let contextualReqSeq = 0;
+        const contextualCache = new Map();
         const pendingRpcUrls = new Map();
+
+        const emitContextualSuggestion = (suggestion) => {
+            if (suggestion && suggestion.exercise_code && suggestion.title) {
+                window[CONTEXTUAL_SUGGESTION_STATE_KEY] = suggestion;
+                window.dispatchEvent(
+                    new CustomEvent(CONTEXTUAL_SUGGESTION_EVENT, {
+                        detail: { suggestion },
+                    })
+                );
+            } else {
+                window[CONTEXTUAL_SUGGESTION_STATE_KEY] = null;
+                window.dispatchEvent(new CustomEvent(CONTEXTUAL_SUGGESTION_CLEAR_EVENT));
+            }
+        };
+
+        const clearContextualState = () => {
+            if (contextualTimer) {
+                clearTimeout(contextualTimer);
+                contextualTimer = null;
+            }
+            contextualReqSeq += 1;
+            lastContextualScreenKey = "";
+            emitContextualSuggestion(null);
+        };
+
+        const scheduleContextualLookup = (ctx) => {
+            const screenKey = buildContextualScreenKey(ctx);
+            if (!screenKey) {
+                clearContextualState();
+                return;
+            }
+            if (screenKey === lastContextualScreenKey) return;
+            lastContextualScreenKey = screenKey;
+            if (contextualTimer) {
+                clearTimeout(contextualTimer);
+                contextualTimer = null;
+            }
+            const reqSeq = ++contextualReqSeq;
+
+            const cached = contextualCache.get(screenKey);
+            if (cached && Date.now() - cached.ts < CONTEXTUAL_CACHE_TTL_MS) {
+                const dismissed = new Set(tracker.getDismissedExerciseIds());
+                const cachedCode = cached.suggestion?.exercise_code;
+                if (!cachedCode || !dismissed.has(cachedCode)) {
+                    if (!isExerciseOrRecorderBusy(env)) {
+                        emitContextualSuggestion(cached.suggestion);
+                    }
+                    return;
+                }
+                contextualCache.delete(screenKey);
+            }
+
+            // Clear stale suggestion from the previous screen immediately on cache miss.
+            emitContextualSuggestion(null);
+
+            contextualTimer = setTimeout(async () => {
+                contextualTimer = null;
+                if (reqSeq !== contextualReqSeq || isExerciseOrRecorderBusy(env)) {
+                    lastContextualScreenKey = "";
+                    return;
+                }
+                const liveCtx = readContext();
+                const liveKey = buildContextualScreenKey(liveCtx);
+                if (!liveKey || liveKey !== screenKey) {
+                    lastContextualScreenKey = "";
+                    return;
+                }
+                try {
+                    const lang = detectOdooUserLang?.() || "en";
+                    const safeRoute = sanitizeContextualRoute(
+                        liveCtx.route,
+                        liveCtx.viewType,
+                        liveCtx.model
+                    );
+                    const response = await rpc("/ai_chat/proactive/suggestion", {
+                        friction_type: "screen_visit",
+                        model: liveCtx.model || null,
+                        route: safeRoute || null,
+                        view_type: liveCtx.viewType || null,
+                        action_xml_id: liveCtx.actionXmlId || null,
+                        menu_xml_id: liveCtx.menuXmlId || null,
+                        recent_labels: [],
+                        dismissed_exercise_ids: tracker.getDismissedExerciseIds(),
+                        lang,
+                    });
+                    if (reqSeq !== contextualReqSeq || isExerciseOrRecorderBusy(env)) {
+                        lastContextualScreenKey = "";
+                        return;
+                    }
+                    const suggestion = response?.suggestion || null;
+                    const enriched =
+                        suggestion && suggestion.exercise_code && suggestion.title
+                            ? { ...suggestion, screenKey }
+                            : null;
+                    if (contextualCache.size >= CONTEXTUAL_CACHE_MAX_ENTRIES) {
+                        const oldestKey = contextualCache.keys().next().value;
+                        contextualCache.delete(oldestKey);
+                    }
+                    contextualCache.set(screenKey, { ts: Date.now(), suggestion: enriched });
+                    emitContextualSuggestion(enriched);
+                } catch {
+                    lastContextualScreenKey = "";
+                    emitContextualSuggestion(null);
+                }
+            }, CONTEXTUAL_DEBOUNCE_MS);
+        };
 
         const readContext = () => {
             const controller = env.services.action?.currentController;
@@ -314,6 +442,12 @@ export const frictionObserverService = {
                 window.dispatchEvent(new CustomEvent(PROACTIVE_SUGGESTION_CLEAR_EVENT));
             }
             lastAppBucket = nextBucket;
+
+            if (isExerciseOrRecorderBusy(env)) {
+                clearContextualState();
+            } else {
+                scheduleContextualLookup(ctx);
+            }
 
             if (isTutorBusy(env)) return;
             const trigger = tracker.recordNavigation(ctx);
@@ -511,6 +645,15 @@ export const frictionObserverService = {
             if (trigger) dispatchTrigger(trigger);
         }, HESITATION_POLL_MS);
 
+        const onExerciseCompleted = () => {
+            contextualCache.clear();
+            clearContextualState();
+            if (!isExerciseOrRecorderBusy(env)) {
+                scheduleContextualLookup(readContext());
+            }
+        };
+        window.addEventListener(EXERCISE_COMPLETED_RECORDED_EVENT, onExerciseCompleted);
+
         return {
             tracker,
             stop() {
@@ -518,6 +661,7 @@ export const frictionObserverService = {
                     env.bus?.removeEventListener?.("ACTION_MANAGER:UI-UPDATED", onNavigate);
                 } catch {}
                 window.removeEventListener("popstate", onNavigate, true);
+                window.removeEventListener(EXERCISE_COMPLETED_RECORDED_EVENT, onExerciseCompleted);
                 try {
                     rpcBus?.removeEventListener?.("RPC:REQUEST", onRpcRequest);
                     rpcBus?.removeEventListener?.("RPC:RESPONSE", onRpcResponse);
@@ -530,6 +674,8 @@ export const frictionObserverService = {
                 document.removeEventListener("keydown", onSearchKeydown, true);
                 clearInterval(hesitationTimer);
                 if (searchTimer) clearTimeout(searchTimer);
+                clearContextualState();
+                contextualCache.clear();
                 window.__AI_TUTOR_FRICTION_OBSERVER_INSTALLED = false;
                 window.__AI_TUTOR_FRICTION_TRACKER__ = null;
             },
