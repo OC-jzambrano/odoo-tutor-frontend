@@ -887,11 +887,8 @@ async function main() {
         }
       }
 
-      const skipAvailable = await page
-        .locator(".ai-owl-trigger-skip")
-        .first()
-        .isVisible({ timeout: 300 })
-        .catch(() => false);
+      const skipLocator = page.locator(".ai-owl-trigger-skip:not([disabled])").first();
+      const skipAvailable = await skipLocator.isVisible({ timeout: 300 }).catch(() => false);
       const domSnapshot = await extractInteractiveDom(page);
       const decision = await decideTutorStepWithOpenAI({
         tutorMessage: latestMsg,
@@ -902,17 +899,60 @@ async function main() {
       });
 
       if (decision.action === "skip") {
-        const floatingSkip = page.locator(".ai-owl-trigger-skip").first();
-        if (await floatingSkip.isVisible({ timeout: 1000 }).catch(() => false)) {
-          console.log(`[tutor-e2e] Turn ${turn} -> skip optional already-selected step (${decision.reason || "already set"})`);
-          await showClickIndicator(page, floatingSkip, "skip");
+        if (await skipLocator.isVisible({ timeout: 1000 }).catch(() => false)) {
+          console.log(
+            `[tutor-e2e] Turn ${turn} -> skip optional already-selected step (${decision.reason || "already set"})`
+          );
           const stateBeforeSkip = tutorState;
-          await floatingSkip.click();
-          history.push({ turn, instruction: latestMsg, action: "skip", target: "bubble.skip", value: null });
-          tutorState = await waitForTutorUpdate(page, stateBeforeSkip, 10000);
-          stuckCount = 0;
-          consecutiveActionErrors = 0;
-          lastInstruction = "";
+          try {
+            await showClickIndicator(page, skipLocator, "skip");
+            await skipLocator.click({ timeout: 10000 });
+            history.push({
+              turn,
+              tutor_instruction: latestMsg,
+              action: "skip",
+              target: "bubble.skip",
+              value: null,
+            });
+            tutorState = await waitForTutorUpdate(page, stateBeforeSkip, 10000);
+            stuckCount = 0;
+            consecutiveActionErrors = 0;
+            lastInstruction = "";
+            continue;
+          } catch (err) {
+            const msg = String(err?.message || err).slice(0, 200);
+            consecutiveActionErrors += 1;
+            console.warn(
+              `[tutor-e2e] Turn ${turn} skip click error (${consecutiveActionErrors}/${MAX_CONSECUTIVE_ACTION_ERRORS}): ${msg}`
+            );
+            history.push({
+              turn,
+              tutor_instruction: latestMsg,
+              action: "skip",
+              target: "bubble.skip",
+              action_error: msg,
+            });
+            if (consecutiveActionErrors >= MAX_CONSECUTIVE_ACTION_ERRORS) {
+              throw new Error(`Circuit breaker: ${consecutiveActionErrors} consecutive action errors (${msg})`);
+            }
+            continue;
+          }
+        } else {
+          const msg = "Skip requested but skip button is not visible; choose a DOM action";
+          consecutiveActionErrors += 1;
+          console.warn(
+            `[tutor-e2e] Turn ${turn} action error (${consecutiveActionErrors}/${MAX_CONSECUTIVE_ACTION_ERRORS}): ${msg}`
+          );
+          history.push({
+            turn,
+            tutor_instruction: latestMsg,
+            action: "skip",
+            target: null,
+            action_error: msg,
+          });
+          if (consecutiveActionErrors >= MAX_CONSECUTIVE_ACTION_ERRORS) {
+            throw new Error(`Circuit breaker: ${consecutiveActionErrors} consecutive action errors (${msg})`);
+          }
           continue;
         }
       }
