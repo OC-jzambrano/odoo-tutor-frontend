@@ -7,7 +7,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
 
-from odoo import http, release
+from odoo import http
 from odoo.http import request
 
 from ..constants import (
@@ -1190,15 +1190,20 @@ class AiChatController(http.Controller):
         if not self._is_valid_installation_credential(credential):
             return {"error": "Tutor service installation is not active", "status": 401}, None
 
+        try:
+            from odoo import release as odoo_release
+        except ImportError:
+            odoo_release = None
+
         user_lang, _odoo_lang = self._get_user_lang_info()
         headers = {
             "Authorization": "Bearer " + credential,
             "X-Odoo-Database": request.env.cr.dbname,
             "X-Odoo-User-Id": str(request.env.user.id),
-            "X-Odoo-User-Login": self._safe_header_value(request.env.user.login or ""),
+            "X-Odoo-User-Login": str(request.env.user.login or ""),
             "X-Odoo-Origin": origin,
             "X-Odoo-Lang": user_lang,
-            "X-Odoo-Version": self._safe_header_value(getattr(release, "version", "")),
+            "X-Odoo-Version": self._safe_header_value(getattr(odoo_release, "version", "")),
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/onboarding"
         return None, (base_path, headers, origin)
