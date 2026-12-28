@@ -117,6 +117,7 @@ import {
     recordCompletedExercise,
     trackTutorEvent,
 } from "../../core/tutor_analytics";
+import { PROACTIVE_EXERCISE_LAUNCH_EVENT } from "../../core/friction_detector";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -911,6 +912,16 @@ export class AiSidebar extends Component {
             };
             window.addEventListener(OPEN_RECORDER_PANEL_EVENT, this._onOpenRecorderPanelEvent);
 
+            this._onProactiveExerciseLaunchEvent = (e) => {
+                const suggestion = e?.detail?.suggestion;
+                if (!suggestion) return;
+                this._launchProactiveExercise(suggestion);
+            };
+            window.addEventListener(
+                PROACTIVE_EXERCISE_LAUNCH_EVENT,
+                this._onProactiveExerciseLaunchEvent
+            );
+
             this._onFeatureQuestUpdatedEvent = () => {
                 this._ensureEmptyChatSuggestion?.({ refresh: true });
             };
@@ -1018,6 +1029,14 @@ export class AiSidebar extends Component {
             if (this._onOpenRecorderPanelEvent) {
                 window.removeEventListener(OPEN_RECORDER_PANEL_EVENT, this._onOpenRecorderPanelEvent);
                 this._onOpenRecorderPanelEvent = null;
+            }
+
+            if (this._onProactiveExerciseLaunchEvent) {
+                window.removeEventListener(
+                    PROACTIVE_EXERCISE_LAUNCH_EVENT,
+                    this._onProactiveExerciseLaunchEvent
+                );
+                this._onProactiveExerciseLaunchEvent = null;
             }
 
             if (this._onFeatureQuestUpdatedEvent) {
@@ -3751,6 +3770,29 @@ export class AiSidebar extends Component {
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingJustCompleted = false;
         }, ONBOARDING_TRANSITION_TIMING.chatRevealResetMs);
+    }
+
+    async _launchProactiveExercise(suggestion) {
+        const prompt = String(suggestion?.prompt || suggestion?.title || "").trim();
+        if (!prompt || this.state.processActive || this.showOnboardingOverlay) {
+            return;
+        }
+        if (this.state.showRecorderPanel) {
+            this.state.showRecorderPanel = false;
+        }
+        if (!this.state.isChatInitialized && this.chatUiRef?.el) {
+            this.createAiChat();
+            this.state.isChatInitialized = true;
+        }
+        try {
+            await this.aiWs?.ensureConnected?.();
+        } catch {
+            // Let batchText handle connection fallback/errors cleanly.
+        }
+        await this._launchOnboardingExercise({
+            prompt,
+            title: suggestion?.title || prompt,
+        });
     }
 
     async _launchOnboardingExercise(previewExercise) {
@@ -7466,6 +7508,7 @@ export class AiSidebar extends Component {
         this.state.isLoading = false;
         this.state.showButtons = false;
         this.state.processActive = false;
+        window.__AI_TUTOR_PROCESS_ACTIVE__ = false;
         this.state.exerciseId = null;
         this.state.exerciseChoicePending = false;
         this.state.exerciseCancelLoading = false;
@@ -7835,6 +7878,7 @@ export class AiSidebar extends Component {
         this.state.exerciseId = stored.exerciseId;
         this.state.showButtons = false;
         this.state.processActive = true;
+        window.__AI_TUTOR_PROCESS_ACTIVE__ = true;
         this.state.exerciseChoicePending = false;
         this._syncComposerDisabledState();
         if (stored.paused) {
@@ -7858,6 +7902,7 @@ export class AiSidebar extends Component {
         }
         this.state.showButtons = false;
         this.state.processActive = true;
+        window.__AI_TUTOR_PROCESS_ACTIVE__ = true;
         this.state.exerciseChoicePending = false;
         this.state.timerPaused = false;
         this.state.timerPausedReason = "";
@@ -7887,6 +7932,7 @@ export class AiSidebar extends Component {
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
+        window.__AI_TUTOR_PROCESS_ACTIVE__ = false;
         this.state.exerciseId = null;
         this.state.exerciseCancelLoading = false;
         this.state.timerInterval = null;
@@ -7945,6 +7991,7 @@ export class AiSidebar extends Component {
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
+        window.__AI_TUTOR_PROCESS_ACTIVE__ = false;
         this.state.exerciseChoicePending = false;
         this.state.exerciseCancelLoading = false;
         this.state.timerInterval = null;

@@ -1418,6 +1418,103 @@ class AiChatController(http.Controller):
                 }
             return {"error": "Onboarding service is unavailable", "status": 503}
 
+    @http.route("/ai_chat/proactive/suggestion", type="jsonrpc", auth="user", methods=["POST"])
+    def proactive_suggestion_proxy(
+        self,
+        friction_type=None,
+        model=None,
+        route=None,
+        view_type=None,
+        action_xml_id=None,
+        menu_xml_id=None,
+        error_message=None,
+        recent_labels=None,
+        dismissed_exercise_ids=None,
+        lang=None,
+        **kwargs,
+    ):
+        """Proxy zero-LLM proactive friction suggestion requests; fail silently on backend errors."""
+        if not request.env.user.has_group("base.group_user"):
+            return {"ok": True, "suggestion": None}
+
+        allowed_friction_types = {
+            "error_dialog",
+            "nav_thrashing",
+            "form_abandonment",
+            "form_hesitation",
+            "empty_search",
+        }
+        if not isinstance(friction_type, str) or friction_type not in allowed_friction_types:
+            return {"ok": True, "suggestion": None}
+
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return {"ok": True, "suggestion": None}
+        base_path, headers, _origin = ctx
+        proactive_url = base_path.removesuffix("/onboarding") + "/proactive-suggestion"
+        user_lang, _odoo_lang = self._get_user_lang_info()
+        resolved_lang = user_lang if user_lang in {"en", "es"} else (
+            lang if isinstance(lang, str) and lang in {"en", "es"} else "en"
+        )
+
+        def _clamp_str(val, max_len):
+            if not isinstance(val, str):
+                return None
+            cleaned = "".join(ch for ch in val if ord(ch) >= 32 or ch in "\t\n\r").strip()
+            return cleaned[:max_len] if cleaned else None
+
+        def _clamp_list(val, max_items, max_item_len):
+            if not isinstance(val, list):
+                return []
+            out = []
+            for item in val[:max_items]:
+                cleaned = _clamp_str(item, max_item_len)
+                if cleaned:
+                    out.append(cleaned)
+            return out
+
+        installed_modules = None
+        try:
+            mods = self._run_in_savepoint(
+                lambda: request.env["ir.module.module"]
+                .sudo()
+                .search_read([("state", "=", "installed")], ["name"])
+            )
+            installed_modules = [m["name"] for m in mods if m.get("name")]
+        except Exception:
+            installed_modules = None
+
+        payload = {
+            "friction_type": friction_type,
+            "model": _clamp_str(model, 128),
+            "route": _clamp_str(route, 240),
+            "view_type": _clamp_str(view_type, 32),
+            "action_xml_id": _clamp_str(action_xml_id, 128),
+            "menu_xml_id": _clamp_str(menu_xml_id, 128),
+            "error_message": _clamp_str(error_message, 240),
+            "recent_labels": _clamp_list(recent_labels, 8, 80),
+            "dismissed_exercise_ids": _clamp_list(dismissed_exercise_ids, 100, 160),
+            "installed_modules": installed_modules,
+            "lang": resolved_lang,
+        }
+        try:
+            response = requests.post(
+                proactive_url,
+                json=payload,
+                params={"lang": resolved_lang},
+                headers=headers,
+                timeout=(2, 4),
+                allow_redirects=False,
+            )
+            if response.status_code != 200:
+                return {"ok": True, "suggestion": None}
+            body = response.json() if response.content else {}
+            raw_suggestion = body.get("suggestion") if isinstance(body, dict) else None
+            suggestion = raw_suggestion if isinstance(raw_suggestion, dict) else None
+            return {"ok": True, "suggestion": suggestion}
+        except (requests.RequestException, ValueError, TypeError):
+            return {"ok": True, "suggestion": None}
+
     @http.route("/ai_chat/exercises/progress", type="jsonrpc", auth="user", methods=["POST"])
     def exercise_progress_proxy(self, **kwargs):
         err, ctx = self._onboarding_proxy_context()
