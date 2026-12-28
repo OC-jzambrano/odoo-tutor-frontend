@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
 export const PROACTIVE_SUGGESTION_EVENT = "ai:proactive_suggestion";
+export const PROACTIVE_SUGGESTION_CLEAR_EVENT = "ai:proactive_suggestion_clear";
 export const PROACTIVE_EXERCISE_LAUNCH_EVENT = "ai:proactive_exercise_launch";
 export const FRICTION_STORAGE_KEY = "odoo_tutor.friction_state_v1";
 
@@ -12,9 +13,11 @@ export const FRICTION_HESITATION_MS = 35 * 1000; // 35s stuck on an unsaved/new 
 export const FRICTION_NAV_THRASH_COUNT = 4;
 export const FRICTION_DISCARD_COUNT = 2;
 export const FRICTION_EMPTY_SEARCH_COUNT = 2;
+export const FRICTION_UNOPENED_SEARCH_COUNT = 3;
+export const FRICTION_ERROR_DEDUPE_MS = 5 * 1000;
 
 const TRANSIENT_ERROR_RE =
-    /\b(connection lost|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
+    /\b(connection lost|connectionabortederror|xmlhttprequesterror abort|aborted|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
 
 function cleanText(value, maxLen = 240) {
     return String(value || "")
@@ -23,7 +26,7 @@ function cleanText(value, maxLen = 240) {
         .slice(0, maxLen);
 }
 
-function resolveAppBucket(model, menuXmlId, route) {
+export function resolveAppBucket(model, menuXmlId, route) {
     const m = cleanText(model, 80).toLowerCase();
     if (m && m !== "res.partner" && m !== "res.config.settings" && m !== "ir.ui.menu") {
         return m.split(".")[0];
@@ -36,12 +39,12 @@ function resolveAppBucket(model, menuXmlId, route) {
     return firstCrumb || "global";
 }
 
-function readPersistedState(storage) {
+function readPersistedState(storage, storageKey) {
     if (!storage) {
         return { muted: false, snoozed: {}, lastSuggestedAt: 0 };
     }
     try {
-        const raw = storage.getItem(FRICTION_STORAGE_KEY);
+        const raw = storage.getItem(storageKey);
         if (!raw) {
             return { muted: false, snoozed: {}, lastSuggestedAt: 0 };
         }
@@ -56,10 +59,10 @@ function readPersistedState(storage) {
     }
 }
 
-function writePersistedState(storage, state) {
+function writePersistedState(storage, storageKey, state) {
     if (!storage) return;
     try {
-        storage.setItem(FRICTION_STORAGE_KEY, JSON.stringify(state));
+        storage.setItem(storageKey, JSON.stringify(state));
     } catch {
         // Ignore quota/private-mode storage errors.
     }
@@ -95,13 +98,14 @@ export function shouldShowProactiveSuggestion({
 export function createFrictionTracker({
     now = () => Date.now(),
     storage = null,
+    storageKey = FRICTION_STORAGE_KEY,
     cooldownMs = FRICTION_COOLDOWN_MS,
     maxPerSession = FRICTION_MAX_PER_SESSION,
     snoozeMs = FRICTION_SNOOZE_MS,
     windowMs = FRICTION_WINDOW_MS,
     hesitationMs = FRICTION_HESITATION_MS,
 } = {}) {
-    let persisted = readPersistedState(storage);
+    let persisted = readPersistedState(storage, storageKey);
     let sessionSuggestions = 0;
     let inFlight = false;
 
@@ -109,10 +113,32 @@ export function createFrictionTracker({
     let discardEvents = [];
     let searchEvents = [];
     let recentLabels = [];
-    let currentForm = null; // { model, route, viewType, actionXmlId, menuXmlId, startedAt, dirty }
+    let currentForm = null;
     let hesitationFiredForKey = null;
+    let lastErrorFingerprint = "";
+    let lastErrorAt = 0;
+
+    // Re-read & merge localStorage so concurrent browser tabs share cooldowns & snoozes.
+    const syncFromStorage = () => {
+        if (!storage) return persisted;
+        const latest = readPersistedState(storage, storageKey);
+        const mergedSnoozed = { ...persisted.snoozed };
+        for (const [code, until] of Object.entries(latest.snoozed || {})) {
+            const num = Number(until) || 0;
+            if (num > (mergedSnoozed[code] || 0)) {
+                mergedSnoozed[code] = num;
+            }
+        }
+        persisted = {
+            muted: Boolean(latest.muted),
+            snoozed: mergedSnoozed,
+            lastSuggestedAt: Math.max(persisted.lastSuggestedAt || 0, latest.lastSuggestedAt || 0),
+        };
+        return persisted;
+    };
 
     const pruneSnoozed = (ts) => {
+        syncFromStorage();
         let changed = false;
         const next = {};
         for (const [code, until] of Object.entries(persisted.snoozed || {})) {
@@ -124,7 +150,7 @@ export function createFrictionTracker({
         }
         if (changed) {
             persisted = { ...persisted, snoozed: next };
-            writePersistedState(storage, persisted);
+            writePersistedState(storage, storageKey, persisted);
         }
         return next;
     };
@@ -137,6 +163,7 @@ export function createFrictionTracker({
 
     const canSuggest = () => {
         const ts = now();
+        syncFromStorage();
         if (persisted.muted || inFlight) return false;
         if (sessionSuggestions >= maxPerSession) return false;
         if (persisted.lastSuggestedAt && ts - persisted.lastSuggestedAt < cooldownMs) {
@@ -171,11 +198,13 @@ export function createFrictionTracker({
             inFlight = Boolean(value);
         },
         isMuted() {
+            syncFromStorage();
             return Boolean(persisted.muted);
         },
         setMuted(value) {
+            syncFromStorage();
             persisted = { ...persisted, muted: Boolean(value) };
-            writePersistedState(storage, persisted);
+            writePersistedState(storage, storageKey, persisted);
         },
         getDismissedExerciseIds() {
             return Object.keys(pruneSnoozed(now()));
@@ -186,13 +215,14 @@ export function createFrictionTracker({
             const ts = now();
             const snoozed = { ...pruneSnoozed(ts), [code]: ts + snoozeMs };
             persisted = { ...persisted, snoozed };
-            writePersistedState(storage, persisted);
+            writePersistedState(storage, storageKey, persisted);
         },
         markSuggested(exerciseCode) {
             const ts = now();
+            syncFromStorage();
             sessionSuggestions += 1;
-            persisted = { ...persisted, lastSuggestedAt: ts };
-            writePersistedState(storage, persisted);
+            persisted = { ...persisted, lastSuggestedAt: Math.max(persisted.lastSuggestedAt || 0, ts) };
+            writePersistedState(storage, storageKey, persisted);
             resetSessionActivity();
             if (exerciseCode) {
                 hesitationFiredForKey = null;
@@ -204,9 +234,18 @@ export function createFrictionTracker({
 
         // Signal 1: Odoo UserError / ValidationError / Danger notification
         recordError(ctx = {}) {
+            const ts = now();
             const errorMessage = cleanText(ctx.errorMessage || ctx.message, 240);
             if (!errorMessage || errorMessage.length < 4) return null;
             if (TRANSIENT_ERROR_RE.test(errorMessage)) return null;
+
+            const fingerprint = `${cleanText(ctx.model, 80)}|${errorMessage.toLowerCase()}`;
+            if (fingerprint === lastErrorFingerprint && ts - lastErrorAt < FRICTION_ERROR_DEDUPE_MS) {
+                return null;
+            }
+            lastErrorFingerprint = fingerprint;
+            lastErrorAt = ts;
+
             if (!canSuggest()) return null;
             return buildTrigger("error_dialog", ctx, { errorMessage });
         },
@@ -222,7 +261,7 @@ export function createFrictionTracker({
             const key = `${model}|${viewType}|${route}|${menuXmlId}`;
             const bucket = resolveAppBucket(model, menuXmlId, route);
 
-            // Track form entry for hesitation detection
+            // Track form entry for hesitation detection (only truly new records start dirty).
             if (viewType === "form") {
                 const isNew = Boolean(ctx.isNew);
                 if (!currentForm || currentForm.key !== key) {
@@ -241,6 +280,9 @@ export function createFrictionTracker({
                 currentForm = null;
             }
 
+            if (bucket === "global") {
+                return null;
+            }
             if (navEvents.length && navEvents[navEvents.length - 1].key === key) {
                 return null;
             }
@@ -253,10 +295,9 @@ export function createFrictionTracker({
             if (sameBucket.length < FRICTION_NAV_THRASH_COUNT) {
                 return null;
             }
-            // Detect oscillation (revisiting an earlier screen) or rapid multi-view hopping
+            // Require actual oscillation (revisiting an earlier screen) so linear browsing never triggers.
             const uniqueKeys = new Set(sameBucket.map((e) => e.key));
-            const oscillated = uniqueKeys.size < sameBucket.length || sameBucket.length >= 5;
-            if (!oscillated || !canSuggest()) {
+            if (uniqueKeys.size >= sameBucket.length || !canSuggest()) {
                 return null;
             }
             navEvents = [];
@@ -274,7 +315,10 @@ export function createFrictionTracker({
             }
             if (kind === "edit") {
                 if (currentForm) {
-                    currentForm.dirty = true;
+                    if (!currentForm.dirty) {
+                        currentForm.dirty = true;
+                        currentForm.startedAt = ts;
+                    }
                 } else {
                     currentForm = {
                         key: `${cleanText(ctx.model, 128)}|form|${cleanText(ctx.route, 240)}`,
@@ -307,6 +351,11 @@ export function createFrictionTracker({
 
         checkHesitation(ctx = {}) {
             const ts = now();
+            const liveViewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
+            if (liveViewType && liveViewType !== "form") {
+                currentForm = null;
+                return null;
+            }
             if (!currentForm || !currentForm.dirty) return null;
             if (ts - currentForm.startedAt < hesitationMs) return null;
             if (hesitationFiredForKey === currentForm.key) return null;
@@ -318,25 +367,30 @@ export function createFrictionTracker({
             });
         },
 
-        // Signal 4: Repeated empty/unfruitful searches
+        // Signal 4: Repeated empty or unfruitful searches
         recordSearch(ctx = {}) {
             const ts = now();
             const query = cleanText(ctx.query, 80);
             if (!query || query.length < 2) return null;
             pushLabel(query);
 
+            const resultCount =
+                typeof ctx.resultCount === "number" && Number.isFinite(ctx.resultCount)
+                    ? ctx.resultCount
+                    : null;
+
             searchEvents = [
                 ...searchEvents.filter((e) => ts - e.ts <= windowMs),
-                { ts, query: query.toLowerCase(), resultCount: ctx.resultCount },
+                { ts, query: query.toLowerCase(), resultCount },
             ];
 
+            const emptySearches = searchEvents.filter((e) => e.resultCount === 0);
             const distinctQueries = new Set(searchEvents.map((e) => e.query));
-            const hasEmpty = searchEvents.some((e) => e.resultCount === 0);
-            if (
-                (distinctQueries.size >= FRICTION_EMPTY_SEARCH_COUNT ||
-                    (hasEmpty && searchEvents.length >= FRICTION_EMPTY_SEARCH_COUNT)) &&
-                canSuggest()
-            ) {
+            const shouldTrigger =
+                emptySearches.length >= FRICTION_EMPTY_SEARCH_COUNT ||
+                distinctQueries.size >= FRICTION_UNOPENED_SEARCH_COUNT;
+
+            if (shouldTrigger && canSuggest()) {
                 searchEvents = [];
                 return buildTrigger("empty_search", ctx);
             }

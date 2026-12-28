@@ -2951,6 +2951,12 @@ msgstr "Ahora no"
 
 #. module: odoo_mentor
 #. odoo-javascript
-#: code:addons/odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
+#: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
 msgid "Practice now"
 msgstr "Practicar ahora"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
+msgid "Exercise suggestion"
+msgstr "Sugerencia de ejercicio"

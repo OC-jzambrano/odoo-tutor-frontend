@@ -48,7 +48,9 @@
                 <t t-if="this.proactiveSuggestionVisible">
                     <div
                         class="ai-owl-preview ai-owl-proactive-nudge"
-                        role="status"
+                        role="region"
+                        aria-live="polite"
+                        t-att-aria-label="this.translate('Exercise suggestion')"
                         data-ai-tutor-ignore-event="true"
                         t-on-mousedown.stop="this.noop"
                         t-on-touchstart.stop="this.noop"
@@ -63,7 +65,11 @@
                             t-att-aria-label="this.translate('Dismiss suggestion')"
                         >×</button>
                         <div class="ai-owl-proactive-nudge-body">
-                            <div class="ai-owl-proactive-nudge-reason" t-out="this.state.proactiveSuggestion.reason"/>
+                            <div
+                                t-if="this.state.proactiveSuggestion.reason"
+                                class="ai-owl-proactive-nudge-reason"
+                                t-out="this.state.proactiveSuggestion.reason"
+                            />
                             <strong class="ai-owl-proactive-nudge-title" t-out="this.state.proactiveSuggestion.title"/>
                             <div class="ai-owl-proactive-nudge-actions">
                                 <button
