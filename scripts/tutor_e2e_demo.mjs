@@ -574,6 +574,7 @@ async function main() {
     throw new Error("OPENAI_API_KEY is required for tutor_e2e_demo.mjs");
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.rmSync(path.join(OUT_DIR, "trim_start_sec.txt"), { force: true });
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport: { width: 1600, height: 900 },
@@ -590,7 +591,7 @@ async function main() {
       : {}),
   });
   const page = await context.newPage();
-  const videoStartMs = Date.now();
+  const videoStartMs = performance.now();
   const pageVideo = page.video();
   const history = [];
   let completed = false;
@@ -685,8 +686,8 @@ async function main() {
       (await yesBtn.isVisible({ timeout: 1500 }).catch(() => false)) ||
       /(open products|abre productos|click products|haz clic en productos)/i.test(tutorState.activeText);
 
-    // Record trim offset right before sending the exercise prompt so the final MP4 skips login & onboarding
-    const trimStartSec = Math.max(0, (Date.now() - videoStartMs) / 1000 - 0.5).toFixed(2);
+    // Record monotonic trim offset right before sending the exercise prompt (1.5s pre-roll absorbs Playwright first-frame startup latency)
+    const trimStartSec = Math.max(0, (performance.now() - videoStartMs) / 1000 - 1.5).toFixed(2);
     try {
       fs.writeFileSync(path.join(OUT_DIR, "trim_start_sec.txt"), `${trimStartSec}\n`, "utf8");
       console.log(`[tutor-e2e] Video trim start: ${trimStartSec}s (skipping login & onboarding)`);
