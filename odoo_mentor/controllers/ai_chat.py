@@ -295,26 +295,35 @@ class AiChatController(http.Controller):
         Product = request.env["product.template"]
         if lang_ctx:
             Product = Product.with_context(**lang_ctx)
-        # Prefer simple products usable in both Sales and Purchase (without variant
-        # attributes or combo configurators) so Purchase exercises never receive a
-        # sale-only service product that purchase.order.line filters out.
+        # Prefer simple physical goods usable in both Sales and Purchase (without
+        # variant attributes or combo configurators) and belonging to the active
+        # company so Purchase/Inventory exercises never pick sale-only services
+        # or another company's products.
+        fields = getattr(Product, "_fields", None)
+        field_names = fields if isinstance(fields, (dict, set, frozenset, tuple, list)) else ()
         base_domain = [
             ("sale_ok", "=", True),
             ("active", "=", True),
             ("attribute_line_ids", "=", False),
             ("type", "!=", "combo"),
         ]
-        simple_products = (
-            Product.search(base_domain + [("purchase_ok", "=", True)], limit=2)
-            if "purchase_ok" in Product._fields
-            else Product.browse()
+        company_id = getattr(getattr(request.env, "company", None), "id", None)
+        if "company_id" in field_names and isinstance(company_id, int):
+            base_domain.append(("company_id", "in", [False, company_id]))
+
+        tier_extras = (
+            [[("purchase_ok", "=", True), ("type", "=", "consu")], [("purchase_ok", "=", True)], []]
+            if "purchase_ok" in field_names
+            else [[]]
         )
-        if len(simple_products) < 2:
-            fallback = Product.search(
-                base_domain + ([("id", "not in", simple_products.ids)] if simple_products else []),
-                limit=2 - len(simple_products),
-            )
-            simple_products |= fallback
+        simple_products = []
+        for extra in tier_extras:
+            remaining = 2 - len(simple_products)
+            if remaining <= 0:
+                break
+            exclude_ids = [p.id for p in simple_products if isinstance(getattr(p, "id", None), int)]
+            domain = base_domain + extra + ([("id", "not in", exclude_ids)] if exclude_ids else [])
+            simple_products.extend(Product.search(domain, limit=remaining))
         return [str(p.name).strip() for p in simple_products if p and p.name]
 
     def _get_sample_records(self, odoo_lang=None):

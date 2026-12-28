@@ -248,7 +248,17 @@ async function extractInteractiveDom(page) {
         "";
 
       let labelText = "";
-      if (el.id) {
+      if (el.closest("td.o_list_record_selector")) {
+        const row = el.closest("tr.o_data_row");
+        if (row) {
+          const cells = Array.from(row.querySelectorAll("td.o_data_cell"))
+            .map((td) => cleanText(td.textContent).slice(0, 40))
+            .filter(Boolean)
+            .slice(0, 10);
+          if (cells.length) labelText = `Row checkbox: ${cells.join(" | ")}`.slice(0, 200);
+        }
+      }
+      if (!labelText && el.id) {
         const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
         if (lbl) labelText = cleanText(lbl.textContent);
       }
@@ -263,16 +273,6 @@ async function extractInteractiveDom(page) {
         const prev = cell?.previousElementSibling;
         if (prev?.classList?.contains("o_td_label")) {
           labelText = cleanText(prev.textContent);
-        }
-      }
-      if (!labelText && el.closest("td.o_list_record_selector")) {
-        const row = el.closest("tr.o_data_row");
-        if (row) {
-          const cells = Array.from(row.querySelectorAll("td.o_data_cell"))
-            .map((td) => cleanText(td.textContent))
-            .filter(Boolean)
-            .slice(0, 10);
-          if (cells.length) labelText = `Row checkbox: ${cells.join(" | ")}`;
         }
       }
 
@@ -968,8 +968,9 @@ async function main() {
       }
 
       const targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
+      const targetDesc = targetEl?.field || targetEl?.xmlid || targetEl?.text || targetEl?.label || "";
       console.log(
-        `[tutor-e2e] Turn ${turn} -> ${decision.action} idx=${decision.idx} (${targetEl?.field || targetEl?.xmlid || targetEl?.text || ""}) value=${decision.value ?? ""}`
+        `[tutor-e2e] Turn ${turn} -> ${decision.action} idx=${decision.idx} (${targetDesc}) value=${decision.value ?? ""}`
       );
 
       const stateBeforeAction = tutorState;
