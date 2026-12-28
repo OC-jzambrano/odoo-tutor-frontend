@@ -2960,3 +2960,15 @@ msgstr "Practicar ahora"
 #: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
 msgid "Exercise suggestion"
 msgstr "Sugerencia de ejercicio"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/ai_sidebar_toggler/ai_sidebar_toggler.xml:0
+msgid "Guided exercise available"
+msgstr "Ejercicio guiado disponible"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Guided exercise for this screen"
+msgstr "Ejercicio guiado para esta pantalla"

@@ -3,6 +3,9 @@
 export const PROACTIVE_SUGGESTION_EVENT = "ai:proactive_suggestion";
 export const PROACTIVE_SUGGESTION_CLEAR_EVENT = "ai:proactive_suggestion_clear";
 export const PROACTIVE_EXERCISE_LAUNCH_EVENT = "ai:proactive_exercise_launch";
+export const CONTEXTUAL_SUGGESTION_EVENT = "ai:contextual_suggestion";
+export const CONTEXTUAL_SUGGESTION_CLEAR_EVENT = "ai:contextual_suggestion_clear";
+export const CONTEXTUAL_SUGGESTION_STATE_KEY = "__AI_TUTOR_CONTEXTUAL_SUGGESTION__";
 export const FRICTION_STORAGE_KEY = "odoo_tutor.friction_state_v1";
 
 export const FRICTION_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes between proactive suggestions
@@ -24,6 +27,35 @@ function cleanText(value, maxLen = 240) {
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, maxLen);
+}
+
+export function buildContextualScreenKey(ctx = {}) {
+    const model = cleanText(ctx.model, 80).toLowerCase();
+    const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 120).toLowerCase();
+    const actionXmlId = cleanText(ctx.actionXmlId || ctx.action_xml_id, 120).toLowerCase();
+    const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
+    const route = cleanText(ctx.route, 120).toLowerCase();
+    const appBucket = resolveAppBucket(model, menuXmlId, route);
+    if (!appBucket || appBucket === "global" || appBucket === "mail" || appBucket === "discuss") {
+        return "";
+    }
+    return `${appBucket}|${model}|${viewType}|${actionXmlId || menuXmlId}|${route}`;
+}
+
+export function shouldShowContextualBadge({
+    suggestion = null,
+    chatOpen = false,
+    dragging = false,
+    proactiveVisible = false,
+    dryRunVisible = false,
+    recordingVisible = false,
+    exerciseActive = false,
+} = {}) {
+    if (!suggestion || !suggestion.exercise_code || !suggestion.title) return false;
+    if (chatOpen || dragging || proactiveVisible || dryRunVisible || recordingVisible || exerciseActive) {
+        return false;
+    }
+    return true;
 }
 
 export function resolveAppBucket(model, menuXmlId, route) {

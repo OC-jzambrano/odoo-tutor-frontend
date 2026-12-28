@@ -1481,6 +1481,32 @@
                             </div>
                         </div>
 
+                        <div t-if="this.contextualCardVisible"
+                             class="ai-chat-contextual-card"
+                             role="region"
+                             t-att-aria-label="this.translate('Guided exercise for this screen')"
+                             data-ai-tutor-ignore-event="true">
+                            <div class="ai-chat-contextual-copy">
+                                <span class="ai-chat-contextual-eyebrow">
+                                    <i class="oi" data-icon="school"/>
+                                    <t t-out="this.state.contextualSuggestion.reason || this.translate('Guided exercise for this screen')"/>
+                                </span>
+                                <strong class="ai-chat-contextual-title" t-out="this.state.contextualSuggestion.title"/>
+                            </div>
+                            <div class="ai-chat-contextual-actions">
+                                <button type="button"
+                                        class="ai-chat-contextual-btn"
+                                        t-on-click.stop.prevent="this.onAcceptContextualSuggestion">
+                                    <t t-out="this.translate('Practice now')"/>
+                                    <span aria-hidden="true"> →</span>
+                                </button>
+                                <button type="button"
+                                        class="ai-chat-contextual-close"
+                                        t-on-click.stop.prevent="this.onDismissContextualSuggestion"
+                                        t-att-aria-label="this.translate('Dismiss suggestion')">×</button>
+                            </div>
+                        </div>
+
                         <!-- Keep this as a normal element so libraries can mount into it. -->
                         <div t-ref="this.chatUiRef"
                              id="chat-ui-container"
