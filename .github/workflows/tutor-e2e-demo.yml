@@ -210,11 +210,31 @@ jobs:
           OUT_DIR: ${{ github.workspace }}/test-results/tutor-e2e-demo
         run: |
           set -euo pipefail
-          node scripts/tutor_e2e_demo.mjs
-          WEBM=$(find test-results/tutor-e2e-demo -name "*.webm" | head -n1 || true)
+          DEMO_EXIT=0
+          node scripts/tutor_e2e_demo.mjs || DEMO_EXIT=$?
+          WEBM=$(find "$OUT_DIR" -name "*.webm" | head -n1 || true)
           if [ -n "$WEBM" ]; then
-            ffmpeg -y -i "$WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart test-results/tutor-e2e-demo/demo.mp4
+            TRIM_START="0"
+            if [ "$DEMO_EXIT" -eq 0 ] && [ -f "$OUT_DIR/trim_start_sec.txt" ]; then
+              RAW_TRIM="$(tr -d '[:space:]' < "$OUT_DIR/trim_start_sec.txt")"
+              if [[ "$RAW_TRIM" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+                WEBM_DUR="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$WEBM" 2>/dev/null || true)"
+                if [[ "$WEBM_DUR" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+                  if awk -v t="$RAW_TRIM" -v d="$WEBM_DUR" 'BEGIN { exit !(t < d - 1.0) }'; then
+                    TRIM_START="$RAW_TRIM"
+                  fi
+                else
+                  TRIM_START="$RAW_TRIM"
+                fi
+              fi
+            fi
+            echo "Encoding demo video starting at ${TRIM_START}s (demo_exit=${DEMO_EXIT})"
+            if ! ffmpeg -y -i "$WEBM" -ss "$TRIM_START" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT_DIR/demo.mp4" || [ ! -s "$OUT_DIR/demo.mp4" ]; then
+              echo "Trimmed encode failed or empty; falling back to untrimmed video"
+              ffmpeg -y -i "$WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT_DIR/demo.mp4"
+            fi
           fi
+          exit "$DEMO_EXIT"
 
       - name: Upload Tutor E2E Demo Video
         if: always()
