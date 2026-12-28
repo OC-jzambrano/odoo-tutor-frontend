@@ -326,14 +326,15 @@ async function fetchOdooDocsContext(query) {
   }
 }
 
-async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, docsContext = "" }) {
+async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, docsContext = "", skipAvailable = false }) {
   const systemPrompt = [
     `You are a learner following an interactive Odoo ${ODOO_VERSION} AI Tutor step by step.`,
     "Given the latest Tutor instruction message, optional official Odoo docs for this version, and the visible Odoo DOM elements (indexed by `idx`),",
     "choose the single best UI action in Odoo to satisfy the Tutor's current step.",
     "Reply ONLY with valid JSON:",
-    '{"action": "click" | "fill" | "check" | "select", "idx": <integer>, "value": <string or null>, "reason": "<short reason>"}',
+    '{"action": "click" | "fill" | "check" | "select" | "skip", "idx": <integer or null>, "value": <string or null>, "reason": "<short reason>"}',
     "Rules:",
+    "- CRITICAL (OPTIONAL ALREADY-SELECTED FIELDS): If `skip_available` is true AND the instruction asks to select/enable a radio button or checkbox (such as Goods/Bienes, Track Inventory/Rastrear inventario, or any default-selected option) that ALREADY has `checked: true` in `elements`, IMMEDIATELY return `{\"action\": \"skip\", \"idx\": null, \"value\": null, \"reason\": \"optional field already selected\"}` on the first turn instead of clicking the already-checked control.",
     "- If asked to enter a product name without a specific name, use 'Industrial Sensor X100'.",
     "- If asked to enter a sales price without a specific number, use '250'.",
     "- If asked to enter a cost without a specific number, use '120'.",
@@ -342,7 +343,7 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, d
     "- If asked to click New/Nuevo, click the button with hint='create_button' or text New/Nuevo.",
     "- If asked to select a field (e.g. 'Select the Name field' / 'Selecciona el campo Nombre'), click the matching input/textarea.",
     "- If asked to enter/type a value in a field, use action='fill' on the matching input/textarea.",
-    "- If asked to select Goods / Bienes / Product Type / Tipo de producto, click the radio label or radio input for Goods/Bienes.",
+    "- If asked to select Goods / Bienes / Product Type / Tipo de producto and it is NOT already checked, click the radio label or radio input for Goods/Bienes.",
     "- If asked to click Save / Guardar, click the button with hint='save_button' or aria-label/text Save/Guardar.",
   ].join("\n");
 
@@ -355,6 +356,7 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, d
         role: "user",
         content: JSON.stringify({
           tutor_instruction: tutorMessage,
+          skip_available: Boolean(skipAvailable),
           ...(docsContext ? { official_odoo_docs: docsContext } : {}),
           recent_actions: history.slice(-4),
           elements: domSnapshot.items,
@@ -885,13 +887,76 @@ async function main() {
         }
       }
 
+      const skipLocator = page.locator(".ai-owl-trigger-skip:not([disabled])").first();
+      const skipAvailable = await skipLocator.isVisible({ timeout: 300 }).catch(() => false);
       const domSnapshot = await extractInteractiveDom(page);
       const decision = await decideTutorStepWithOpenAI({
         tutorMessage: latestMsg,
         domSnapshot,
         history,
         docsContext,
+        skipAvailable,
       });
+
+      if (decision.action === "skip") {
+        if (await skipLocator.isVisible({ timeout: 1000 }).catch(() => false)) {
+          console.log(
+            `[tutor-e2e] Turn ${turn} -> skip optional already-selected step (${decision.reason || "already set"})`
+          );
+          const stateBeforeSkip = tutorState;
+          try {
+            await showClickIndicator(page, skipLocator, "skip");
+            await skipLocator.click({ timeout: 10000 });
+            history.push({
+              turn,
+              tutor_instruction: latestMsg,
+              action: "skip",
+              target: "bubble.skip",
+              value: null,
+            });
+            tutorState = await waitForTutorUpdate(page, stateBeforeSkip, 10000);
+            stuckCount = 0;
+            consecutiveActionErrors = 0;
+            lastInstruction = "";
+            continue;
+          } catch (err) {
+            const msg = String(err?.message || err).slice(0, 200);
+            consecutiveActionErrors += 1;
+            console.warn(
+              `[tutor-e2e] Turn ${turn} skip click error (${consecutiveActionErrors}/${MAX_CONSECUTIVE_ACTION_ERRORS}): ${msg}`
+            );
+            history.push({
+              turn,
+              tutor_instruction: latestMsg,
+              action: "skip",
+              target: "bubble.skip",
+              action_error: msg,
+            });
+            if (consecutiveActionErrors >= MAX_CONSECUTIVE_ACTION_ERRORS) {
+              throw new Error(`Circuit breaker: ${consecutiveActionErrors} consecutive action errors (${msg})`);
+            }
+            continue;
+          }
+        } else {
+          const msg = "Skip requested but skip button is not visible; choose a DOM action";
+          consecutiveActionErrors += 1;
+          console.warn(
+            `[tutor-e2e] Turn ${turn} action error (${consecutiveActionErrors}/${MAX_CONSECUTIVE_ACTION_ERRORS}): ${msg}`
+          );
+          history.push({
+            turn,
+            tutor_instruction: latestMsg,
+            action: "skip",
+            target: null,
+            action_error: msg,
+          });
+          if (consecutiveActionErrors >= MAX_CONSECUTIVE_ACTION_ERRORS) {
+            throw new Error(`Circuit breaker: ${consecutiveActionErrors} consecutive action errors (${msg})`);
+          }
+          continue;
+        }
+      }
+
       const targetEl = domSnapshot.items.find((it) => it.idx === decision.idx) || null;
       console.log(
         `[tutor-e2e] Turn ${turn} -> ${decision.action} idx=${decision.idx} (${targetEl?.field || targetEl?.xmlid || targetEl?.text || ""}) value=${decision.value ?? ""}`
