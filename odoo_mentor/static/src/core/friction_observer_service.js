@@ -3,6 +3,7 @@
 
 import { registry } from "@web/core/registry";
 import { rpc, rpcBus } from "@web/core/network/rpc";
+import { session } from "@web/session";
 import {
     FRICTION_STORAGE_KEY,
     PROACTIVE_SUGGESTION_CLEAR_EVENT,
@@ -14,6 +15,7 @@ import { extractScreenSignatureFromRuntime } from "./screen_signature";
 import { detectOdooUserLang } from "./user_lang";
 
 const HESITATION_POLL_MS = 10000;
+const MAX_PENDING_RPC_URLS = 200;
 const ERROR_DIALOG_SELECTOR =
     ".o_dialog .o_error_dialog, .modal .o_error_dialog, .o_warning_dialog, .modal-dialog .o_dialog_warning";
 const DANGER_NOTIFICATION_SELECTOR =
@@ -61,7 +63,7 @@ function getCurrentRouteFromDom() {
 
 function getScopedStorageKey() {
     try {
-        const info = window.odoo?.session_info || {};
+        const info = session || window.odoo?.session_info || {};
         const db = cleanText(info.db, 64);
         const uid = info.uid ?? info.user_id;
         if (db && uid) {
@@ -93,13 +95,19 @@ function isTutorBusy(env) {
     return false;
 }
 
-function isAbortedRpcError(err) {
+function isAbortedOrLostRpcError(err) {
     if (!err) return false;
+    const ctorName = String(err.constructor?.name || "");
     const name = String(err.name || "");
     const message = String(err.message || "");
     return (
+        ctorName === "ConnectionAbortedError" ||
+        ctorName === "ConnectionLostError" ||
         name === "ConnectionAbortedError" ||
-        /ConnectionAbortedError|XmlHttpRequestError abort/i.test(message)
+        name === "ConnectionLostError" ||
+        /ConnectionAbortedError|ConnectionLostError|XmlHttpRequestError abort|couldn't be established or was interrupted/i.test(
+            message
+        )
     );
 }
 
@@ -107,10 +115,15 @@ function extractRpcErrorMessage(detail) {
     if (!detail || typeof detail !== "object") return "";
     if (detail.error != null) {
         const err = detail.error;
-        if (isAbortedRpcError(err)) return "";
+        if (isAbortedOrLostRpcError(err)) return "";
         if (typeof err === "string") return cleanText(err, 240);
         return cleanText(
-            err?.data?.message || err?.message || err?.subtype || err?.exceptionName || "",
+            err?.data?.message ||
+                err?.message ||
+                err?.subType ||
+                err?.subtype ||
+                err?.exceptionName ||
+                "",
             240
         );
     }
@@ -135,6 +148,8 @@ function resolveFormIsNew(controller, contextService, viewType) {
             return root.isNew;
         }
         const resId =
+            controller?.currentState?.resId ??
+            controller?.state?.resId ??
             controller?.props?.resId ??
             root?.resId ??
             contextService?.getContext?.()?.resId ??
@@ -142,12 +157,19 @@ function resolveFormIsNew(controller, contextService, viewType) {
         if (resId && Number(resId) > 0) {
             return false;
         }
-        // Fallback: Odoo 18-20 record URLs end with /<numeric_id>
-        if (/\/\d+(\?|$)/.test(window.location.pathname || "")) {
+        const pathname = window.location.pathname || "";
+        if (/\/\d+(\?|$)/.test(pathname)) {
             return false;
         }
-        const formEl = document.querySelector(".o_form_view");
-        return Boolean(formEl && formEl.classList.contains("o_form_editable"));
+        if (/\/new(\?|$)/.test(pathname)) {
+            return true;
+        }
+        if (document.querySelector(".o_form_status_indicator_new_record")) {
+            return true;
+        }
+        return Boolean(
+            document.querySelector(".o_form_view .o_form_renderer.o_form_editable:not(.o_form_saved)")
+        );
     } catch {
         return false;
     }
@@ -177,6 +199,7 @@ export const frictionObserverService = {
         window.__AI_TUTOR_FRICTION_TRACKER__ = tracker;
 
         let lastAppBucket = null;
+        const pendingRpcUrls = new Map();
 
         const readContext = () => {
             const controller = env.services.action?.currentController;
@@ -245,12 +268,30 @@ export const frictionObserverService = {
         } catch {}
         window.addEventListener("popstate", onNavigate, true);
 
-        // 2. RPC error bus listener (UserError / ValidationError / danger display_notification)
-        const onRpcResponse = (ev) => {
-            if (isTutorBusy(env)) return;
+        // 2. RPC error bus listener (track data.id -> url on RPC:REQUEST since RPC:RESPONSE omits url)
+        const onRpcRequest = (ev) => {
             const detail = ev?.detail;
+            const id = detail?.data?.id;
+            const url = typeof detail?.url === "string" ? detail.url : "";
+            if (id != null && url) {
+                if (pendingRpcUrls.size >= MAX_PENDING_RPC_URLS) {
+                    const oldestKey = pendingRpcUrls.keys().next().value;
+                    pendingRpcUrls.delete(oldestKey);
+                }
+                pendingRpcUrls.set(id, url);
+            }
+        };
+
+        const onRpcResponse = (ev) => {
+            const detail = ev?.detail;
+            const id = detail?.data?.id;
+            let url = typeof detail?.url === "string" ? detail.url : "";
+            if (id != null && pendingRpcUrls.has(id)) {
+                url = url || pendingRpcUrls.get(id) || "";
+                pendingRpcUrls.delete(id);
+            }
+            if (isTutorBusy(env)) return;
             if (!detail || detail.settings?.silent) return;
-            const url = String(detail.url || "");
             if (IGNORED_RPC_PREFIXES.some((prefix) => url.includes(prefix))) return;
             const errorMessage = extractRpcErrorMessage(detail);
             if (!errorMessage) return;
@@ -261,6 +302,7 @@ export const frictionObserverService = {
             if (trigger) dispatchTrigger(trigger);
         };
         try {
+            rpcBus?.addEventListener?.("RPC:REQUEST", onRpcRequest);
             rpcBus?.addEventListener?.("RPC:RESPONSE", onRpcResponse);
         } catch {}
 
@@ -288,19 +330,22 @@ export const frictionObserverService = {
                             cls.includes("o-main-components-container"));
                     if (!maybeRelevant) continue;
 
-                    const errEl = node.matches?.(
+                    const matched = node.matches?.(
                         `${ERROR_DIALOG_SELECTOR}, ${DANGER_NOTIFICATION_SELECTOR}`
                     )
                         ? node
                         : node.querySelector?.(
                               `${ERROR_DIALOG_SELECTOR}, ${DANGER_NOTIFICATION_SELECTOR}`
                           );
-                    if (!errEl || seenNodes.has(errEl)) continue;
-                    seenNodes.add(errEl);
+                    if (!matched) continue;
+                    const container =
+                        matched.closest?.(".o_notification, .o_dialog, .modal-dialog") || matched;
+                    if (seenNodes.has(container)) continue;
+                    seenNodes.add(container);
                     const errorMessage = cleanText(
-                        errEl.querySelector?.(
+                        container.querySelector?.(
                             ".o_notification_content, .modal-body, .o_dialog_error_text"
-                        )?.textContent || errEl.textContent,
+                        )?.textContent || container.textContent,
                         240
                     );
                     if (!errorMessage) continue;
@@ -360,7 +405,6 @@ export const frictionObserverService = {
             if (ev.key !== "Enter") return;
             const target = ev.target instanceof Element ? ev.target : null;
             if (!target?.matches?.(".o_searchview_input")) return;
-            // Capture query synchronously BEFORE Odoo converts it to a facet and clears input.value.
             const query = cleanText(target.value, 80);
             if (!query || query.length < 2) return;
             if (searchTimer) clearTimeout(searchTimer);
@@ -399,8 +443,10 @@ export const frictionObserverService = {
                 } catch {}
                 window.removeEventListener("popstate", onNavigate, true);
                 try {
+                    rpcBus?.removeEventListener?.("RPC:REQUEST", onRpcRequest);
                     rpcBus?.removeEventListener?.("RPC:RESPONSE", onRpcResponse);
                 } catch {}
+                pendingRpcUrls.clear();
                 mutationObserver.disconnect();
                 document.removeEventListener("click", onClick, true);
                 document.removeEventListener("change", onFormEdit, true);

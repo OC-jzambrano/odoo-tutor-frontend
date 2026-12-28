@@ -8,7 +8,7 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
 
-from odoo import http, release
+from odoo import http
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
@@ -1227,9 +1227,9 @@ class AiChatController(http.Controller):
             "Authorization": "Bearer " + credential,
             "X-Odoo-Database": request.env.cr.dbname,
             "X-Odoo-User-Id": str(request.env.user.id),
-            "X-Odoo-User-Login": self._safe_header_value(request.env.user.login or ""),
+            "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-Origin": origin,
-            "X-Odoo-Version": odoo_version or self._safe_header_value(getattr(release, "version", "")),
+            "X-Odoo-Version": odoo_version,
             "X-Odoo-Lang": user_lang,
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/onboarding"

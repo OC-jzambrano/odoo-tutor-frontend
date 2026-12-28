@@ -3782,6 +3782,7 @@ export class AiSidebar extends Component {
         }
         if (!this.state.isChatInitialized && this.chatUiRef?.el) {
             this.createAiChat();
+            this.state.isChatInitialized = true;
         }
         try {
             await this.aiWs?.ensureConnected?.();

@@ -1034,7 +1034,7 @@
     color: #ffffff !important;
 }
 
-.ai-owl-proactive-nudge {
+.ai-owl-preview.ai-owl-proactive-nudge {
     background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
     border: 1px solid rgba(148, 163, 184, 0.25) !important;
     color: #ffffff !important;

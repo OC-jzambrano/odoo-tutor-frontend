@@ -1585,7 +1585,7 @@ class AiFloatingButton extends Component {
             this.state.chatOpen = isOpen;
             window.__AI_TUTOR_CHAT_OPEN__ = isOpen;
             if (isOpen && this.state.proactiveSuggestion) {
-                this.state.proactiveSuggestion = null;
+                this._clearProactiveSuggestion?.();
             }
             if (wasOpen && !isOpen) {
                 this._restorePreviewAfterChatClose();
