@@ -32,6 +32,7 @@ export default defineConfig({
       reporter: ["text", "html"],
       reportsDirectory: "coverage/frontend",
       include: [
+        "odoo_mentor/static/src/core/action_outcome_guard.js",
         "odoo_mentor/static/src/core/client_validation_event.js",
         "odoo_mentor/static/src/core/event_types.js",
         "odoo_mentor/static/src/core/interaction_events.js",

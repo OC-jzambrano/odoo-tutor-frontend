@@ -1,8 +1,9 @@
-import test from "node:test";
-import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     createActionOutcomeGuard,
+    isAbortedRpcError,
+    isReadOnlyCallKwUrl,
     isRpcErrorOutcome,
     isTrackedActionRpcUrl,
     shouldGuardClickEvent,
@@ -24,11 +25,19 @@ class FakeEventBus {
             fn({ detail });
         }
     }
+    listenerCount(type) {
+        return this.listeners.get(type)?.size || 0;
+    }
 }
 
-function makeFakeElement(matchedSelectors = []) {
+function makeFakeElement(matchedSelectors = [], scopedRoot = null) {
     return {
         closest(selector) {
+            if (scopedRoot && (selector.includes(".o_dialog") || selector.includes(".o_form_view"))) {
+                if (matchedSelectors.some((sel) => selector.includes(sel))) {
+                    return scopedRoot;
+                }
+            }
             return matchedSelectors.some((sel) => selector.includes(sel)) ? this : null;
         },
     };
@@ -36,12 +45,12 @@ function makeFakeElement(matchedSelectors = []) {
 
 function makeFakeDoc(counts = { dialogs: 0, notifications: 0, invalidFields: 0 }) {
     return {
-        counts,
+        counts: { dialogs: 0, notifications: 0, invalidFields: 0, ...counts },
         querySelectorAll(selector) {
             if (selector.includes("o_error_dialog")) {
                 return new Array(this.counts.dialogs);
             }
-            if (selector.includes("o_notification")) {
+            if (selector.includes("o_notification_bar.bg-danger")) {
                 return new Array(this.counts.notifications);
             }
             if (selector.includes("o_field_invalid")) {
@@ -52,162 +61,285 @@ function makeFakeDoc(counts = { dialogs: 0, notifications: 0, invalidFields: 0 }
     };
 }
 
-test("isTrackedActionRpcUrl matches Odoo server actions and mutations, ignores tutor/read RPCs", () => {
-    assert.equal(isTrackedActionRpcUrl("/web/action/run"), true);
-    assert.equal(isTrackedActionRpcUrl("/web/dataset/call_button"), true);
-    assert.equal(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/web_save"), true);
-    assert.equal(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/action_merge"), true);
-    assert.equal(isTrackedActionRpcUrl("/ai_chat/ws_ticket"), false);
-    assert.equal(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/web_search_read"), false);
-});
+describe("action_outcome_guard", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
 
-test("isRpcErrorOutcome detects RPC errors and danger/warning display_notification", () => {
-    assert.equal(isRpcErrorOutcome({ error: new Error("UserError") }), true);
-    assert.equal(
-        isRpcErrorOutcome({
-            result: {
-                type: "ir.actions.client",
-                tag: "display_notification",
-                params: { type: "danger", message: "Cannot merge" },
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("classifies Odoo action RPCs vs read-only and tutor-internal RPCs", () => {
+        expect(isTrackedActionRpcUrl("/web/action/load")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/action/load_breadcrumbs")).toBe(false);
+        expect(isTrackedActionRpcUrl("/web/action/run")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_button")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/web_save")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/web_save_multi")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/copy")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_kw/res.config.settings/execute")).toBe(true);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/action_merge")).toBe(true);
+        expect(isTrackedActionRpcUrl("/ai_chat/ws_ticket")).toBe(false);
+        expect(isTrackedActionRpcUrl("/web/dataset/call_kw/purchase.order/web_search_read")).toBe(false);
+
+        expect(isReadOnlyCallKwUrl("/web/dataset/call_kw/purchase.order/web_search_read")).toBe(true);
+        expect(isReadOnlyCallKwUrl("/web/dataset/call_kw/purchase.order/onchange")).toBe(true);
+        expect(isReadOnlyCallKwUrl("/web/dataset/call_kw/purchase.order/action_merge")).toBe(false);
+    });
+
+    it("detects RPC errors and danger/warning display_notification while ignoring ConnectionAbortedError", () => {
+        expect(isRpcErrorOutcome({ error: new Error("UserError") })).toBe(true);
+        expect(
+            isAbortedRpcError({ name: "ConnectionAbortedError", message: "XmlHttpRequestError abort" })
+        ).toBe(true);
+        expect(
+            isRpcErrorOutcome({
+                error: { name: "ConnectionAbortedError", message: "XmlHttpRequestError abort" },
+            })
+        ).toBe(false);
+        expect(
+            isRpcErrorOutcome({
+                result: {
+                    type: "ir.actions.client",
+                    tag: "display_notification",
+                    params: { type: "danger", message: "Cannot merge" },
+                },
+            })
+        ).toBe(true);
+        expect(
+            isRpcErrorOutcome({
+                result: {
+                    type: "ir.actions.client",
+                    tag: "display_notification",
+                    params: { type: "warning", message: "Different vendors" },
+                },
+            })
+        ).toBe(true);
+        expect(
+            isRpcErrorOutcome({
+                result: {
+                    type: "ir.actions.client",
+                    tag: "display_notification",
+                    params: { type: "success", message: "Merged" },
+                },
+            })
+        ).toBe(false);
+    });
+
+    it("guards ActionMenus menu_clicked items (Merge RFQs) but skips navbar menu items and dropdown toggles", () => {
+        const mergeDropdownItem = makeFakeElement([".o-dropdown-item"]);
+        const navbarMenuItem = makeFakeElement([".o-dropdown-item", "[data-menu-xmlid]"]);
+        const actionsToggle = makeFakeElement(["button.dropdown-toggle"]);
+        const confirmModalBtn = makeFakeElement([".o_dialog .modal-footer button.btn-primary"]);
+
+        expect(shouldGuardClickEvent({ type: "menu_clicked", label: "Merge RFQs" }, mergeDropdownItem)).toBe(true);
+        expect(shouldGuardClickEvent({ type: "button_clicked", label: "Merge RFQs" }, mergeDropdownItem)).toBe(true);
+        expect(shouldGuardClickEvent({ type: "menu_clicked", label: "Orders" }, navbarMenuItem)).toBe(false);
+        expect(shouldGuardClickEvent({ type: "button_clicked", label: "Actions" }, actionsToggle)).toBe(false);
+        expect(shouldGuardClickEvent({ type: "button_clicked", label: "Delete" }, confirmModalBtn)).toBe(true);
+    });
+
+    it("suppresses chained /web/action/load (> captureWindowMs) -> /web/action/run UserError (Merge RFQs)", () => {
+        const bus = new FakeEventBus();
+        const doc = makeFakeDoc();
+        let emitted = 0;
+        const suppressed = [];
+
+        const guard = createActionOutcomeGuard({
+            rpcBus: bus,
+            doc,
+            captureWindowMs: 120,
+            rpcTimeoutMs: 8000,
+            postRpcSettleMs: 60,
+            onSuppressed: (info) => suppressed.push(info),
+        });
+
+        const mergeItem = makeFakeElement([".o-dropdown-item"]);
+        guard.handleClick({
+            normalized: { type: "menu_clicked", label: "Merge RFQs" },
+            targetEl: mergeItem,
+            emit: () => {
+                emitted += 1;
             },
-        }),
-        true
-    );
-    assert.equal(
-        isRpcErrorOutcome({
-            result: {
-                type: "ir.actions.client",
-                tag: "display_notification",
-                params: { type: "warning", message: "Different vendors" },
+        });
+
+        // Step 1: /web/action/load takes 200ms (> 120ms capture window)
+        bus.trigger("RPC:REQUEST", { url: "/web/action/load", data: { id: 0 } });
+        vi.advanceTimersByTime(200);
+        bus.trigger("RPC:RESPONSE", { data: { id: 0 }, result: { id: 42, type: "ir.actions.server" } });
+
+        // Step 2: 10ms later, Odoo dispatches /web/action/run which fails with UserError
+        vi.advanceTimersByTime(10);
+        bus.trigger("RPC:REQUEST", { url: "/web/action/run", data: { id: 1 } });
+        vi.advanceTimersByTime(150);
+        bus.trigger("RPC:RESPONSE", {
+            data: { id: 1 },
+            error: {
+                message: "Odoo Server Error",
+                data: { message: "In selected purchase order to merge these details must be same" },
             },
-        }),
-        true
-    );
-    assert.equal(
-        isRpcErrorOutcome({
-            result: {
-                type: "ir.actions.client",
-                tag: "display_notification",
-                params: { type: "success", message: "Merged" },
+        });
+
+        vi.advanceTimersByTime(500);
+        expect(emitted).toBe(0);
+        expect(suppressed).toHaveLength(1);
+        expect(suppressed[0].reason).toBe("rpc_error");
+        expect(suppressed[0].errorMessage).toMatch(/must be same/);
+        guard.destroy();
+    });
+
+    it("emits click when chained /web/action/load -> /web/action/run succeeds", () => {
+        const bus = new FakeEventBus();
+        const doc = makeFakeDoc();
+        let emitted = 0;
+
+        const guard = createActionOutcomeGuard({
+            rpcBus: bus,
+            doc,
+            captureWindowMs: 120,
+            postRpcSettleMs: 60,
+        });
+
+        const mergeItem = makeFakeElement([".o-dropdown-item"]);
+        guard.handleClick({
+            normalized: { type: "menu_clicked", label: "Merge RFQs" },
+            targetEl: mergeItem,
+            emit: () => {
+                emitted += 1;
             },
-        }),
-        false
-    );
-    assert.equal(isRpcErrorOutcome({ result: { type: "ir.actions.act_window" } }), false);
-});
+        });
 
-test("shouldGuardClickEvent guards action dropdown items and buttons, skips dropdown toggles and non-buttons", () => {
-    const mergeItem = makeFakeElement([".o-dropdown-item"]);
-    const actionsToggle = makeFakeElement(["button.dropdown-toggle"]);
-    const confirmBtn = makeFakeElement(["button[name]"]);
+        bus.trigger("RPC:REQUEST", { url: "/web/action/load", data: { id: 10 } });
+        vi.advanceTimersByTime(150);
+        bus.trigger("RPC:RESPONSE", { data: { id: 10 }, result: { type: "ir.actions.server" } });
 
-    assert.equal(shouldGuardClickEvent({ type: "button_clicked", label: "Merge RFQs" }, mergeItem), true);
-    assert.equal(shouldGuardClickEvent({ type: "button_clicked", label: "Confirm" }, confirmBtn), true);
-    assert.equal(shouldGuardClickEvent({ type: "button_clicked", label: "Actions" }, actionsToggle), false);
-    assert.equal(shouldGuardClickEvent({ type: "menu_clicked", label: "Orders" }, mergeItem), false);
-});
+        vi.advanceTimersByTime(20);
+        bus.trigger("RPC:REQUEST", { url: "/web/action/run", data: { id: 11 } });
+        vi.advanceTimersByTime(100);
+        bus.trigger("RPC:RESPONSE", { data: { id: 11 }, result: true });
 
-test("suppresses button_clicked when /web/action/run returns a UserError (Merge RFQs false positive)", async () => {
-    const bus = new FakeEventBus();
-    const doc = makeFakeDoc();
-    let emitted = 0;
-    const suppressed = [];
-
-    const guard = createActionOutcomeGuard({
-        rpcBus: bus,
-        doc,
-        captureWindowMs: 50,
-        rpcTimeoutMs: 500,
-        postRpcSettleMs: 10,
-        onSuppressed: (info) => suppressed.push(info),
+        expect(emitted).toBe(0);
+        vi.advanceTimersByTime(60);
+        expect(emitted).toBe(1);
+        guard.destroy();
     });
 
-    const mergeItem = makeFakeElement([".o-dropdown-item"]);
-    guard.handleClick({
-        normalized: { type: "button_clicked", label: "Merge RFQs" },
-        targetEl: mergeItem,
-        emit: () => {
-            emitted += 1;
-        },
+    it("does not suppress valid click on ConnectionAbortedError or silent/read-only RPC failures", () => {
+        const bus = new FakeEventBus();
+        const doc = makeFakeDoc();
+        let emitted = 0;
+
+        const guard = createActionOutcomeGuard({
+            rpcBus: bus,
+            doc,
+            captureWindowMs: 100,
+            postRpcSettleMs: 50,
+        });
+
+        const btn = makeFakeElement(["button[name]"]);
+        guard.handleClick({
+            normalized: { type: "button_clicked", label: "Confirm" },
+            targetEl: btn,
+            emit: () => {
+                emitted += 1;
+            },
+        });
+
+        // Silent background RPC fails + read-only RPC aborted by KeepLast
+        bus.trigger("RPC:REQUEST", { url: "/web/action/run", data: { id: 50 }, settings: { silent: true } });
+        bus.trigger("RPC:RESPONSE", { data: { id: 50 }, error: new Error("Silent fail") });
+        bus.trigger("RPC:REQUEST", { url: "/web/dataset/call_kw/purchase.order/web_search_read", data: { id: 51 } });
+        bus.trigger("RPC:RESPONSE", {
+            data: { id: 51 },
+            error: { name: "ConnectionAbortedError", message: "XmlHttpRequestError abort" },
+        });
+
+        vi.advanceTimersByTime(120);
+        expect(emitted).toBe(1);
+        guard.destroy();
     });
 
-    // Odoo dispatches /web/action/run immediately after click
-    bus.trigger("RPC:REQUEST", { url: "/web/action/run", data: { id: 101 } });
-    // Odoo returns UserError because selected RFQs have different vendors
-    bus.trigger("RPC:RESPONSE", {
-        data: { id: 101 },
-        error: {
-            message: "Odoo Server Error",
-            data: { message: "In selected purchase order to merge these details must be same" },
-        },
+    it("isolates rapid consecutive clicks so Button B failure does not suppress valid Button A", () => {
+        const bus = new FakeEventBus();
+        const doc = makeFakeDoc();
+        const emitted = [];
+        const suppressed = [];
+
+        const guard = createActionOutcomeGuard({
+            rpcBus: bus,
+            doc,
+            captureWindowMs: 120,
+            postRpcSettleMs: 50,
+            onSuppressed: (info) => suppressed.push(info.normalized.label),
+        });
+
+        const btnA = makeFakeElement(["button[name]"]);
+        const btnB = makeFakeElement([".o-dropdown-item"]);
+
+        guard.handleClick({
+            normalized: { type: "button_clicked", label: "Button A" },
+            targetEl: btnA,
+            emit: () => emitted.push("Button A"),
+        });
+
+        vi.advanceTimersByTime(50);
+        guard.handleClick({
+            normalized: { type: "menu_clicked", label: "Button B" },
+            targetEl: btnB,
+            emit: () => emitted.push("Button B"),
+        });
+
+        // Failing RPC belongs to Button B (most recent click)
+        bus.trigger("RPC:REQUEST", { url: "/web/action/run", data: { id: 77 } });
+        bus.trigger("RPC:RESPONSE", { data: { id: 77 }, error: new Error("UserError") });
+
+        vi.advanceTimersByTime(200);
+        expect(emitted).toEqual(["Button A"]);
+        expect(suppressed).toEqual(["Button B"]);
+        guard.destroy();
     });
 
-    await new Promise((r) => setTimeout(r, 80));
-    assert.equal(emitted, 0);
-    assert.equal(suppressed.length, 1);
-    assert.equal(suppressed[0].reason, "rpc_error");
-    assert.match(suppressed[0].errorMessage, /must be same/);
-    guard.destroy();
-});
+    it("suppresses repeated Save clicks when invalid fields already exist and detects Odoo 19/20 danger notifications", () => {
+        const bus = new FakeEventBus();
+        const scopedForm = makeFakeDoc({ invalidFields: 1 });
+        const doc = makeFakeDoc({ notifications: 0 });
+        let saveEmitted = 0;
+        let notifEmitted = 0;
 
-test("emits button_clicked when /web/action/run succeeds without error", async () => {
-    const bus = new FakeEventBus();
-    const doc = makeFakeDoc();
-    let emitted = 0;
+        const guard = createActionOutcomeGuard({
+            rpcBus: bus,
+            doc,
+            captureWindowMs: 80,
+        });
 
-    const guard = createActionOutcomeGuard({
-        rpcBus: bus,
-        doc,
-        captureWindowMs: 50,
-        rpcTimeoutMs: 500,
-        postRpcSettleMs: 10,
+        // Repeated Save click with pre-existing invalid field (no RPC)
+        const saveBtn = makeFakeElement([".o_form_button_save", ".o_form_view"], scopedForm);
+        guard.handleClick({
+            normalized: { type: "button_clicked", label: "Save" },
+            targetEl: saveBtn,
+            emit: () => {
+                saveEmitted += 1;
+            },
+        });
+        vi.advanceTimersByTime(100);
+        expect(saveEmitted).toBe(0);
+
+        // Danger notification rendered in Odoo 19/20 (.o_notification .o_notification_bar.bg-danger)
+        const actionBtn = makeFakeElement(["button[name]"]);
+        guard.handleClick({
+            normalized: { type: "button_clicked", label: "Validate" },
+            targetEl: actionBtn,
+            emit: () => {
+                notifEmitted += 1;
+            },
+        });
+        doc.counts.notifications = 1;
+        vi.advanceTimersByTime(100);
+        expect(notifEmitted).toBe(0);
+
+        guard.destroy();
+        expect(bus.listenerCount("RPC:REQUEST")).toBe(0);
+        expect(bus.listenerCount("RPC:RESPONSE")).toBe(0);
     });
-
-    const mergeItem = makeFakeElement([".o-dropdown-item"]);
-    guard.handleClick({
-        normalized: { type: "button_clicked", label: "Merge RFQs" },
-        targetEl: mergeItem,
-        emit: () => {
-            emitted += 1;
-        },
-    });
-
-    bus.trigger("RPC:REQUEST", { url: "/web/action/run", data: { id: 202 } });
-    bus.trigger("RPC:RESPONSE", { data: { id: 202 }, result: true });
-
-    await new Promise((r) => setTimeout(r, 40));
-    assert.equal(emitted, 1);
-    guard.destroy();
-});
-
-test("suppresses Save button_clicked when client-side invalid fields appear without RPC", async () => {
-    const bus = new FakeEventBus();
-    const doc = makeFakeDoc({ dialogs: 0, notifications: 0, invalidFields: 0 });
-    let emitted = 0;
-    const suppressed = [];
-
-    const guard = createActionOutcomeGuard({
-        rpcBus: bus,
-        doc,
-        captureWindowMs: 30,
-        onSuppressed: (info) => suppressed.push(info),
-    });
-
-    const saveBtn = makeFakeElement([".o_form_button_save"]);
-    guard.handleClick({
-        normalized: { type: "button_clicked", label: "Save" },
-        targetEl: saveBtn,
-        emit: () => {
-            emitted += 1;
-        },
-    });
-
-    // Odoo marks a required field invalid locally without firing an RPC
-    doc.counts.invalidFields = 1;
-
-    await new Promise((r) => setTimeout(r, 60));
-    assert.equal(emitted, 0);
-    assert.equal(suppressed.length, 1);
-    assert.equal(suppressed[0].reason, "dom_error_detected");
-    guard.destroy();
 });

@@ -1206,12 +1206,18 @@ class AiFloatingButton extends Component {
             doc: AI_DOC,
             onSuppressed: ({ normalized, reason, errorMessage }) => {
                 console.info(
-                    "[AI_UI] Suppressed button_clicked after Odoo error:",
+                    "[AI_UI] Suppressed click event after Odoo error:",
                     normalized?.label || normalized?.targetElement || "",
                     reason,
                     errorMessage || ""
                 );
             },
+        });
+        onWillUnmount(() => {
+            if (this._actionOutcomeGuard) {
+                this._actionOutcomeGuard.destroy();
+                this._actionOutcomeGuard = null;
+            }
         });
 
         this._onDocClick = (ev) => {
