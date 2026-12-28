@@ -474,7 +474,6 @@
                     <span
                         t-if="this.contextualBadgeVisible"
                         class="ai-owl-trigger-context-dot"
-                        t-att-title="this.translate('Guided exercise available') + ': ' + this.state.contextualSuggestion.title"
                         aria-hidden="true"
                     />
                 </button>

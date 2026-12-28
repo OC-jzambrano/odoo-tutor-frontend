@@ -1374,6 +1374,7 @@
                         'ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative': true,
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
+                        'has-contextual-card': this.contextualCardVisible,
                         'is-onboarding-revealed': this.state.onboardingJustCompleted,
                     }"
                          t-ref="chatPanelRef">

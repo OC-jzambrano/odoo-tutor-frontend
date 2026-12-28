@@ -29,17 +29,50 @@ function cleanText(value, maxLen = 240) {
         .slice(0, maxLen);
 }
 
+const IGNORED_CONTEXTUAL_BUCKETS = new Set([
+    "global",
+    "mail",
+    "discuss",
+    "conversaciones",
+    "contacts",
+    "contactos",
+]);
+
+export function sanitizeContextualRoute(route, viewType, model) {
+    const cleaned = cleanText(route, 240);
+    if (!cleaned) return "";
+    const normalizedModel = cleanText(model, 80).toLowerCase();
+    const normalizedView = cleanText(viewType, 32).toLowerCase();
+    // On form views (except Settings), strip the trailing record display name so we never
+    // thrash cache per record or send customer/lead/record titles to embeddings on passive visits.
+    if (normalizedView === "form" && normalizedModel !== "res.config.settings") {
+        const parts = cleaned
+            .split("/")
+            .map((p) => p.trim())
+            .filter(Boolean);
+        if (parts.length > 1) {
+            return parts.slice(0, -1).join(" / ");
+        }
+    }
+    return cleaned;
+}
+
 export function buildContextualScreenKey(ctx = {}) {
     const model = cleanText(ctx.model, 80).toLowerCase();
     const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 120).toLowerCase();
     const actionXmlId = cleanText(ctx.actionXmlId || ctx.action_xml_id, 120).toLowerCase();
     const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
-    const route = cleanText(ctx.route, 120).toLowerCase();
-    const appBucket = resolveAppBucket(model, menuXmlId, route);
-    if (!appBucket || appBucket === "global" || appBucket === "mail" || appBucket === "discuss") {
+    const rawRoute = cleanText(ctx.route, 120);
+    const appBucket = resolveAppBucket(model, menuXmlId, rawRoute);
+    if (!appBucket || IGNORED_CONTEXTUAL_BUCKETS.has(appBucket)) {
         return "";
     }
-    return `${appBucket}|${model}|${viewType}|${actionXmlId || menuXmlId}|${route}`;
+    const xmlKey = actionXmlId || menuXmlId;
+    if (model && xmlKey && model !== "res.config.settings") {
+        return `${appBucket}|${model}|${viewType}|${xmlKey}`;
+    }
+    const safeRoute = sanitizeContextualRoute(rawRoute, viewType, model).toLowerCase();
+    return `${appBucket}|${model}|${viewType}|${xmlKey}|${safeRoute}`;
 }
 
 export function shouldShowContextualBadge({

@@ -389,7 +389,6 @@ export class AiSidebar extends Component {
             exerciseId: null,
             exerciseChoicePending: false,
             contextualSuggestion: window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null,
-            contextualDismissedKey: "",
             exerciseCtaStatus: "",
             exerciseCancelLoading: false,
             skipStepEnabled: this.aiWs?.enableSkipStep === true,
@@ -949,6 +948,7 @@ export class AiSidebar extends Component {
                 CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
                 this._onContextualSuggestionClearEvent
             );
+            this.state.contextualSuggestion = window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null;
 
             this._onFeatureQuestUpdatedEvent = () => {
                 this._ensureEmptyChatSuggestion?.({ refresh: true });
@@ -3825,23 +3825,36 @@ export class AiSidebar extends Component {
         ) {
             return false;
         }
-        const key = s.screenKey || s.exercise_code;
-        if (key && this.state.contextualDismissedKey === key) {
-            return false;
-        }
         return true;
     }
 
     onDismissContextualSuggestion() {
         const s = this.state.contextualSuggestion;
         if (!s) return;
-        this.state.contextualDismissedKey = s.screenKey || s.exercise_code || "";
+        if (s.exercise_code) {
+            window.__AI_TUTOR_FRICTION_TRACKER__?.dismissExercise?.(s.exercise_code);
+            trackTutorEvent("contextual_suggestion_dismissed", {
+                exercise_id: s.exercise_code,
+                friction_type: "screen_visit",
+            });
+        }
+        this.state.contextualSuggestion = null;
+        window[CONTEXTUAL_SUGGESTION_STATE_KEY] = null;
+        window.dispatchEvent(new CustomEvent(CONTEXTUAL_SUGGESTION_CLEAR_EVENT));
     }
 
     async onAcceptContextualSuggestion() {
         const s = this.state.contextualSuggestion;
         if (!s) return;
-        this.state.contextualDismissedKey = s.screenKey || s.exercise_code || "";
+        if (s.exercise_code) {
+            trackTutorEvent("contextual_suggestion_accepted", {
+                exercise_id: s.exercise_code,
+                friction_type: "screen_visit",
+            });
+        }
+        this.state.contextualSuggestion = null;
+        window[CONTEXTUAL_SUGGESTION_STATE_KEY] = null;
+        window.dispatchEvent(new CustomEvent(CONTEXTUAL_SUGGESTION_CLEAR_EVENT));
         await this._launchProactiveExercise(s);
     }
 
