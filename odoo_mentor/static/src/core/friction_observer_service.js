@@ -3,6 +3,7 @@
 
 import { registry } from "@web/core/registry";
 import { rpc, rpcBus } from "@web/core/network/rpc";
+import { user } from "@web/core/user";
 import { session } from "@web/session";
 import {
     FRICTION_STORAGE_KEY,
@@ -63,9 +64,13 @@ function getCurrentRouteFromDom() {
 
 function getScopedStorageKey() {
     try {
-        const info = session || window.odoo?.session_info || {};
-        const db = cleanText(info.db, 64);
-        const uid = info.uid ?? info.user_id;
+        const db = cleanText(session?.db || window.odoo?.session_info?.db, 64);
+        const rawUid =
+            user?.userId ??
+            session?.uid ??
+            session?.user_id ??
+            window.odoo?.session_info?.uid;
+        const uid = Array.isArray(rawUid) ? rawUid[0] : rawUid;
         if (db && uid) {
             return `${FRICTION_STORAGE_KEY}:${db}:${uid}`;
         }
@@ -81,6 +86,7 @@ function isTutorBusy(env) {
         if (document.getElementById("offcanvasAiSidebar")?.classList?.contains("show")) {
             return true;
         }
+        if (window.__AI_TUTOR_OWL_PREVIEW__?.quotaCtaVisible) return true;
         const cta = window.__AI_TUTOR_EXERCISE_CTA__;
         if (cta?.visible) return true;
         const dryRun = window.__AI_TUTOR_DRY_RUN_STATE__;
@@ -427,13 +433,11 @@ export const frictionObserverService = {
         document.addEventListener("change", onFormEdit, true);
         document.addEventListener("keydown", onSearchKeydown, true);
 
-        // 5. Hesitation poll (skip when tab is hidden; also sync current form if entered via switchView)
+        // 5. Hesitation poll (skip when tab is hidden; sync current form without mutating navEvents)
         const hesitationTimer = setInterval(() => {
             if (document.hidden || isTutorBusy(env)) return;
             const ctx = readContext();
-            if (ctx.viewType === "form") {
-                tracker.recordNavigation(ctx);
-            }
+            tracker.syncForm(ctx);
             const trigger = tracker.checkHesitation(ctx);
             if (trigger) dispatchTrigger(trigger);
         }, HESITATION_POLL_MS);

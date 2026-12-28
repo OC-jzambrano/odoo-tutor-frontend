@@ -331,7 +331,7 @@
                         <div class="ai-owl-preview-tail"/>
                     </div>
                 </t>
-                <t t-elif="this.state.recorderStatus !== 'recording' and this.state.previewVisible and this.state.previewMessage and !this.state.chatOpen and !this.state.dragging">
+                <t t-elif="this.state.recorderStatus !== 'recording' and this.state.previewVisible and this.state.previewMessage and !this.proactiveSuggestionVisible and !this.state.chatOpen and !this.state.dragging">
                     <div class="ai-owl-preview"
                          t-att-class="{ 'is-completed': this.state.previewCompleted }"
                          role="button"
