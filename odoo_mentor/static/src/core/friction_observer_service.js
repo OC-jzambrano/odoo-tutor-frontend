@@ -81,8 +81,6 @@ function isTutorBusy(env) {
         if (document.getElementById("offcanvasAiSidebar")?.classList?.contains("show")) {
             return true;
         }
-        const preview = window.__AI_TUTOR_OWL_PREVIEW__;
-        if (preview?.visible && preview?.message) return true;
         const cta = window.__AI_TUTOR_EXERCISE_CTA__;
         if (cta?.visible) return true;
         const dryRun = window.__AI_TUTOR_DRY_RUN_STATE__;
@@ -113,8 +111,8 @@ function isAbortedOrLostRpcError(err) {
 
 function extractRpcErrorMessage(detail) {
     if (!detail || typeof detail !== "object") return "";
-    if (detail.error != null) {
-        const err = detail.error;
+    const err = detail.error ?? detail.result?.error ?? null;
+    if (err != null) {
         if (isAbortedOrLostRpcError(err)) return "";
         if (typeof err === "string") return cleanText(err, 240);
         return cleanText(
@@ -322,7 +320,8 @@ export const frictionObserverService = {
                     const cls = node.className;
                     const maybeRelevant =
                         typeof cls === "string" &&
-                        (cls.includes("modal") ||
+                        (cls.includes("o-overlay") ||
+                            cls.includes("modal") ||
                             cls.includes("o_dialog") ||
                             cls.includes("o_notification") ||
                             cls.includes("o_warning_dialog") ||
@@ -428,10 +427,14 @@ export const frictionObserverService = {
         document.addEventListener("change", onFormEdit, true);
         document.addEventListener("keydown", onSearchKeydown, true);
 
-        // 5. Hesitation poll (skip when tab is hidden)
+        // 5. Hesitation poll (skip when tab is hidden; also sync current form if entered via switchView)
         const hesitationTimer = setInterval(() => {
             if (document.hidden || isTutorBusy(env)) return;
-            const trigger = tracker.checkHesitation(readContext());
+            const ctx = readContext();
+            if (ctx.viewType === "form") {
+                tracker.recordNavigation(ctx);
+            }
+            const trigger = tracker.checkHesitation(ctx);
             if (trigger) dispatchTrigger(trigger);
         }, HESITATION_POLL_MS);
 
