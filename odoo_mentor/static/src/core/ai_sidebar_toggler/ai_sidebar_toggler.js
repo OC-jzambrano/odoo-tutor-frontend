@@ -2146,7 +2146,11 @@ class AiFloatingButton extends Component {
             recordingVisible: this.recordingBubbleVisible,
             previewVisible:
                 this.state.recorderStatus !== "recording" &&
-                Boolean(this.state.previewVisible && this.state.previewMessage),
+                Boolean(
+                    this.state.previewVisible &&
+                        this.state.previewMessage &&
+                        this.state.previewQuotaCtaVisible
+                ),
             exerciseActive: Boolean(
                 this.state.exerciseCtaVisible || window.__AI_TUTOR_PROCESS_ACTIVE__
             ),
