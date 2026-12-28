@@ -3,6 +3,9 @@
 export const PROACTIVE_SUGGESTION_EVENT = "ai:proactive_suggestion";
 export const PROACTIVE_SUGGESTION_CLEAR_EVENT = "ai:proactive_suggestion_clear";
 export const PROACTIVE_EXERCISE_LAUNCH_EVENT = "ai:proactive_exercise_launch";
+export const CONTEXTUAL_SUGGESTION_EVENT = "ai:contextual_suggestion";
+export const CONTEXTUAL_SUGGESTION_CLEAR_EVENT = "ai:contextual_suggestion_clear";
+export const CONTEXTUAL_SUGGESTION_STATE_KEY = "__AI_TUTOR_CONTEXTUAL_SUGGESTION__";
 export const FRICTION_STORAGE_KEY = "odoo_tutor.friction_state_v1";
 
 export const FRICTION_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes between proactive suggestions
@@ -24,6 +27,68 @@ function cleanText(value, maxLen = 240) {
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, maxLen);
+}
+
+const IGNORED_CONTEXTUAL_BUCKETS = new Set([
+    "global",
+    "mail",
+    "discuss",
+    "conversaciones",
+    "contacts",
+    "contactos",
+]);
+
+export function sanitizeContextualRoute(route, viewType, model) {
+    const cleaned = cleanText(route, 240);
+    if (!cleaned) return "";
+    const normalizedModel = cleanText(model, 80).toLowerCase();
+    const normalizedView = cleanText(viewType, 32).toLowerCase();
+    // On form views (except Settings), strip the trailing record display name so we never
+    // thrash cache per record or send customer/lead/record titles to embeddings on passive visits.
+    if (normalizedView === "form" && normalizedModel !== "res.config.settings") {
+        const parts = cleaned
+            .split("/")
+            .map((p) => p.trim())
+            .filter(Boolean);
+        if (parts.length > 1) {
+            return parts.slice(0, -1).join(" / ");
+        }
+    }
+    return cleaned;
+}
+
+export function buildContextualScreenKey(ctx = {}) {
+    const model = cleanText(ctx.model, 80).toLowerCase();
+    const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 120).toLowerCase();
+    const actionXmlId = cleanText(ctx.actionXmlId || ctx.action_xml_id, 120).toLowerCase();
+    const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
+    const rawRoute = cleanText(ctx.route, 120);
+    const appBucket = resolveAppBucket(model, menuXmlId, rawRoute);
+    if (!appBucket || IGNORED_CONTEXTUAL_BUCKETS.has(appBucket)) {
+        return "";
+    }
+    const xmlKey = actionXmlId || menuXmlId;
+    if (model && xmlKey && model !== "res.config.settings") {
+        return `${appBucket}|${model}|${viewType}|${xmlKey}`;
+    }
+    const safeRoute = sanitizeContextualRoute(rawRoute, viewType, model).toLowerCase();
+    return `${appBucket}|${model}|${viewType}|${xmlKey}|${safeRoute}`;
+}
+
+export function shouldShowContextualBadge({
+    suggestion = null,
+    chatOpen = false,
+    dragging = false,
+    proactiveVisible = false,
+    dryRunVisible = false,
+    recordingVisible = false,
+    exerciseActive = false,
+} = {}) {
+    if (!suggestion || !suggestion.exercise_code || !suggestion.title) return false;
+    if (chatOpen || dragging || proactiveVisible || dryRunVisible || recordingVisible || exerciseActive) {
+        return false;
+    }
+    return true;
 }
 
 export function resolveAppBucket(model, menuXmlId, route) {

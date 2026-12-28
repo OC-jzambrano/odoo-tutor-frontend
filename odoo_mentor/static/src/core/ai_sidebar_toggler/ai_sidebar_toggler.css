@@ -249,6 +249,19 @@
     animation: tutorLauncherPulse 1.8s ease-in-out infinite;
 }
 
+.ai-owl-trigger-context-dot {
+    position: absolute;
+    top: 5px;
+    left: 6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
+    pointer-events: none;
+}
+
 .ai-owl-trigger-hint {
     position: absolute;
     top: -5px;

@@ -800,7 +800,8 @@
     overflow: hidden;
 }
 
-#offcanvasAiSidebar .ai-chat-panel.has-dry-run #chat-ui-container {
+#offcanvasAiSidebar .ai-chat-panel.has-dry-run #chat-ui-container,
+#offcanvasAiSidebar .ai-chat-panel.has-contextual-card #chat-ui-container {
     flex: 1 1 auto;
     height: auto !important;
     min-height: 0;
@@ -4554,6 +4555,98 @@
     background: rgba(220, 53, 69, 0.16);
     border-color: rgba(248, 113, 113, 0.35);
     color: #fecaca;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 8px 12px 4px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(113, 75, 103, 0.08) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    flex-shrink: 0;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-chat-contextual-card {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(135, 90, 123, 0.16) 100%);
+    border-color: rgba(52, 211, 153, 0.34);
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #047857;
+    line-height: 1.2;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-chat-contextual-eyebrow {
+    color: #34d399;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-btn {
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffffff;
+    background: linear-gradient(135deg, #714b67 0%, #5a3851 100%);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-btn:hover {
+    filter: brightness(1.08);
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-btn:focus-visible,
+#offcanvasAiSidebar .ai-chat-contextual-close:focus-visible {
+    outline: 2px solid #714b67;
+    outline-offset: 2px;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-close {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    opacity: 0.6;
+    font-size: 16px;
+    line-height: 1;
+    padding: 2px 4px;
+    cursor: pointer;
+}
+
+#offcanvasAiSidebar .ai-chat-contextual-close:hover {
+    opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

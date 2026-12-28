@@ -471,6 +471,11 @@
                         </span>
                         <t t-else="">AI</t>
                     </span>
+                    <span
+                        t-if="this.contextualBadgeVisible"
+                        class="ai-owl-trigger-context-dot"
+                        aria-hidden="true"
+                    />
                 </button>
                 <button
                     t-if="this.hintBadgeShown"
