@@ -244,6 +244,22 @@ describe("onboarding_panel", () => {
         expect(shouldDeferOnboardingForActiveSession({ showRecorderPanel: true })).toBe(true);
         expect(shouldDeferOnboardingForActiveSession({ dryRunActive: true })).toBe(true);
         expect(shouldDeferOnboardingForActiveSession({ processActive: true })).toBe(true);
+        expect(shouldDeferOnboardingForActiveSession({ proactiveLaunchActive: true })).toBe(true);
+
+        expect(
+            isOnboardingOverlayVisible({
+                onboardingActive: true,
+                proactiveLaunchActive: true,
+            })
+        ).toBe(false);
+        expect(
+            shouldShowEmptyChatSuggestion({
+                onboardingOverlayVisible: false,
+                showRecorderPanel: false,
+                processActive: false,
+                proactiveLaunchActive: true,
+            })
+        ).toBe(false);
 
         expect(
             isOnboardingOverlayVisible({

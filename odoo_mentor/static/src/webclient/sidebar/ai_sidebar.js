@@ -393,6 +393,7 @@ export class AiSidebar extends Component {
             showResultModal: false,
             exerciseId: null,
             exerciseChoicePending: false,
+            proactiveLaunchActive: false,
             contextualSuggestion: window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null,
             exerciseCtaStatus: "",
             exerciseCancelLoading: false,
@@ -1643,6 +1644,7 @@ export class AiSidebar extends Component {
             showRecorderPanel: this.state.showRecorderPanel,
             dryRunActive: this.state.dryRunActive,
             processActive: this.state.processActive,
+            proactiveLaunchActive: this.state.proactiveLaunchActive,
         });
     }
 
@@ -1653,6 +1655,7 @@ export class AiSidebar extends Component {
             showRecorderPanel: this.state.showRecorderPanel,
             dryRunActive: this.state.dryRunActive,
             processActive: this.state.processActive,
+            proactiveLaunchActive: this.state.proactiveLaunchActive,
         });
     }
 
@@ -3683,6 +3686,7 @@ export class AiSidebar extends Component {
             onboardingOverlayVisible: this.showOnboardingOverlay,
             showRecorderPanel: this.state.showRecorderPanel,
             processActive: this.state.processActive,
+            proactiveLaunchActive: this.state.proactiveLaunchActive,
             hasRealChatMessages: this._hasRealChatMessages(),
             hasPendingHistoryMessages,
             hasPendingTutorMessages: pendingTutorCount > 0,
@@ -3821,6 +3825,7 @@ export class AiSidebar extends Component {
         if (!s || !s.exercise_code || !s.title) return false;
         if (
             this.state.processActive ||
+            this.state.proactiveLaunchActive ||
             this.state.showRecorderPanel ||
             this.showOnboardingOverlay ||
             this.state.dryRunActive
@@ -3862,9 +3867,19 @@ export class AiSidebar extends Component {
 
     async _launchProactiveExercise(suggestion) {
         const prompt = String(suggestion?.prompt || suggestion?.title || "").trim();
-        if (!prompt || this.state.processActive || this.showOnboardingOverlay) {
+        if (
+            !prompt ||
+            this.state.processActive ||
+            this.state.proactiveLaunchActive ||
+            this.state.onboardingSubmitting ||
+            ["folding", "transition", "exiting"].includes(this.state.onboardingPhase)
+        ) {
             return;
         }
+        // Non-destructively defer onboarding via proactiveLaunchActive so the user
+        // immediately enters the guided exercise while preserving onboardingActive for later.
+        this._proactiveLaunchInFlight = true;
+        this.state.proactiveLaunchActive = true;
         if (this.state.showRecorderPanel) {
             this.state.showRecorderPanel = false;
         }
@@ -3873,14 +3888,21 @@ export class AiSidebar extends Component {
             this.state.isChatInitialized = true;
         }
         try {
-            await this.aiWs?.ensureConnected?.();
-        } catch {
-            // Let batchText handle connection fallback/errors cleanly.
+            try {
+                await this.aiWs?.ensureConnected?.();
+            } catch {
+                // Let batchText handle connection fallback/errors cleanly.
+            }
+            await this._launchOnboardingExercise({
+                prompt,
+                title: suggestion?.title || prompt,
+            });
+        } finally {
+            this._proactiveLaunchInFlight = false;
+            if (this.state.processActive || !this._isSidebarOpen?.()) {
+                this.state.proactiveLaunchActive = false;
+            }
         }
-        await this._launchOnboardingExercise({
-            prompt,
-            title: suggestion?.title || prompt,
-        });
     }
 
     async _launchOnboardingExercise(previewExercise) {
@@ -4068,6 +4090,9 @@ export class AiSidebar extends Component {
         this._forceOffcanvasCleanup();
         this._disposeBsOffcanvas();
         this.state.isLoading = false;
+        if (!this._proactiveLaunchInFlight) {
+            this.state.proactiveLaunchActive = false;
+        }
         this.state.wsStatus = this.aiWs?.isOpen?.() ? "online" : "offline";
         this._resetInlineHintState?.({ clearMessage: true });
 
@@ -7539,6 +7564,7 @@ export class AiSidebar extends Component {
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
+        this.state.proactiveLaunchActive = false;
         this._clearTargetHintState?.();
         this.aiChatStore?.markRead?.();
         this.aiChatStore?.clearTutorPushes?.();
@@ -7971,6 +7997,7 @@ export class AiSidebar extends Component {
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
+        this.state.proactiveLaunchActive = false;
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
@@ -8030,6 +8057,7 @@ export class AiSidebar extends Component {
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
+        this.state.proactiveLaunchActive = false;
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
