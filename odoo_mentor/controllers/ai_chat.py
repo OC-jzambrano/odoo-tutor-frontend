@@ -300,7 +300,7 @@ class AiChatController(http.Controller):
         # company so Purchase/Inventory exercises never pick sale-only services
         # or another company's products.
         fields = getattr(Product, "_fields", None)
-        field_names = fields if isinstance(fields, (dict, set, frozenset, tuple, list)) else ()
+        field_names = fields if isinstance(fields, dict | set | frozenset | tuple | list) else ()
         base_domain = [
             ("sale_ok", "=", True),
             ("active", "=", True),
