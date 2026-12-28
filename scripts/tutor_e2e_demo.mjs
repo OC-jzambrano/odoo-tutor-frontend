@@ -265,6 +265,16 @@ async function extractInteractiveDom(page) {
           labelText = cleanText(prev.textContent);
         }
       }
+      if (!labelText && el.closest("td.o_list_record_selector")) {
+        const row = el.closest("tr.o_data_row");
+        if (row) {
+          const cells = Array.from(row.querySelectorAll("td.o_data_cell"))
+            .map((td) => cleanText(td.textContent))
+            .filter(Boolean)
+            .slice(0, 10);
+          if (cells.length) labelText = `Row checkbox: ${cells.join(" | ")}`;
+        }
+      }
 
       const idx = items.length;
       el.setAttribute("data-agent-idx", String(idx));

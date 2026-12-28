@@ -295,16 +295,26 @@ class AiChatController(http.Controller):
         Product = request.env["product.template"]
         if lang_ctx:
             Product = Product.with_context(**lang_ctx)
-        # Prefer simple products without variant attributes or combo configurators.
-        simple_products = Product.search(
-            [
-                ("sale_ok", "=", True),
-                ("active", "=", True),
-                ("attribute_line_ids", "=", False),
-                ("type", "!=", "combo"),
-            ],
-            limit=2,
+        # Prefer simple products usable in both Sales and Purchase (without variant
+        # attributes or combo configurators) so Purchase exercises never receive a
+        # sale-only service product that purchase.order.line filters out.
+        base_domain = [
+            ("sale_ok", "=", True),
+            ("active", "=", True),
+            ("attribute_line_ids", "=", False),
+            ("type", "!=", "combo"),
+        ]
+        simple_products = (
+            Product.search(base_domain + [("purchase_ok", "=", True)], limit=2)
+            if "purchase_ok" in Product._fields
+            else Product.browse()
         )
+        if len(simple_products) < 2:
+            fallback = Product.search(
+                base_domain + ([("id", "not in", simple_products.ids)] if simple_products else []),
+                limit=2 - len(simple_products),
+            )
+            simple_products |= fallback
         return [str(p.name).strip() for p in simple_products if p and p.name]
 
     def _get_sample_records(self, odoo_lang=None):
