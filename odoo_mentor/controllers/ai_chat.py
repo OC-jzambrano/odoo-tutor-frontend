@@ -1443,6 +1443,7 @@ class AiChatController(http.Controller):
             "form_abandonment",
             "form_hesitation",
             "empty_search",
+            "screen_visit",
         }
         if not isinstance(friction_type, str) or friction_type not in allowed_friction_types:
             return {"ok": True, "suggestion": None}

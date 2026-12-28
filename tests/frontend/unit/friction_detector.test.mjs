@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    buildContextualScreenKey,
     createFrictionTracker,
+    shouldShowContextualBadge,
     shouldShowProactiveSuggestion,
 } from "../../../odoo_mentor/static/src/core/friction_detector.js";
 
@@ -250,5 +252,29 @@ describe("friction_detector", () => {
         expect(shouldShowProactiveSuggestion({ suggestion, recordingVisible: true })).toBe(false);
         expect(shouldShowProactiveSuggestion({ suggestion, exerciseActive: true })).toBe(false);
         expect(shouldShowProactiveSuggestion({ suggestion: null })).toBe(false);
+    });
+
+    it("buildContextualScreenKey skips universal/discuss screens and keys app screens", () => {
+        expect(buildContextualScreenKey({ model: "res.partner", route: "" })).toBe("");
+        expect(buildContextualScreenKey({ model: "mail.channel", route: "Discuss" })).toBe("");
+        const key = buildContextualScreenKey({
+            model: "stock.scrap",
+            viewType: "list",
+            menuXmlId: "stock.menu_stock_scrap",
+            route: "Inventory / Scrap Orders",
+        });
+        expect(key).toContain("stock|stock.scrap|list|stock.menu_stock_scrap");
+    });
+
+    it("shouldShowContextualBadge suppresses dot when chat is open or proactive/exercise active", () => {
+        const suggestion = {
+            exercise_code: "ex-inventory-scrap",
+            title: "Scrap a Product",
+        };
+        expect(shouldShowContextualBadge({ suggestion })).toBe(true);
+        expect(shouldShowContextualBadge({ suggestion, chatOpen: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, proactiveVisible: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion, exerciseActive: true })).toBe(false);
+        expect(shouldShowContextualBadge({ suggestion: null })).toBe(false);
     });
 });

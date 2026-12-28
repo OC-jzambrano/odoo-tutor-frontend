@@ -117,7 +117,12 @@ import {
     recordCompletedExercise,
     trackTutorEvent,
 } from "../../core/tutor_analytics";
-import { PROACTIVE_EXERCISE_LAUNCH_EVENT } from "../../core/friction_detector";
+import {
+    CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+    CONTEXTUAL_SUGGESTION_EVENT,
+    CONTEXTUAL_SUGGESTION_STATE_KEY,
+    PROACTIVE_EXERCISE_LAUNCH_EVENT,
+} from "../../core/friction_detector";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -383,6 +388,8 @@ export class AiSidebar extends Component {
             showResultModal: false,
             exerciseId: null,
             exerciseChoicePending: false,
+            contextualSuggestion: window[CONTEXTUAL_SUGGESTION_STATE_KEY] || null,
+            contextualDismissedKey: "",
             exerciseCtaStatus: "",
             exerciseCancelLoading: false,
             skipStepEnabled: this.aiWs?.enableSkipStep === true,
@@ -922,6 +929,27 @@ export class AiSidebar extends Component {
                 this._onProactiveExerciseLaunchEvent
             );
 
+            this._onContextualSuggestionEvent = (e) => {
+                const suggestion = e?.detail?.suggestion || null;
+                if (suggestion?.exercise_code && suggestion?.title) {
+                    this.state.contextualSuggestion = suggestion;
+                } else {
+                    this.state.contextualSuggestion = null;
+                }
+            };
+            window.addEventListener(
+                CONTEXTUAL_SUGGESTION_EVENT,
+                this._onContextualSuggestionEvent
+            );
+
+            this._onContextualSuggestionClearEvent = () => {
+                this.state.contextualSuggestion = null;
+            };
+            window.addEventListener(
+                CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+                this._onContextualSuggestionClearEvent
+            );
+
             this._onFeatureQuestUpdatedEvent = () => {
                 this._ensureEmptyChatSuggestion?.({ refresh: true });
             };
@@ -1037,6 +1065,20 @@ export class AiSidebar extends Component {
                     this._onProactiveExerciseLaunchEvent
                 );
                 this._onProactiveExerciseLaunchEvent = null;
+            }
+            if (this._onContextualSuggestionEvent) {
+                window.removeEventListener(
+                    CONTEXTUAL_SUGGESTION_EVENT,
+                    this._onContextualSuggestionEvent
+                );
+                this._onContextualSuggestionEvent = null;
+            }
+            if (this._onContextualSuggestionClearEvent) {
+                window.removeEventListener(
+                    CONTEXTUAL_SUGGESTION_CLEAR_EVENT,
+                    this._onContextualSuggestionClearEvent
+                );
+                this._onContextualSuggestionClearEvent = null;
             }
 
             if (this._onFeatureQuestUpdatedEvent) {
@@ -3770,6 +3812,37 @@ export class AiSidebar extends Component {
         this._scheduleOnboardingTimer(() => {
             this.state.onboardingJustCompleted = false;
         }, ONBOARDING_TRANSITION_TIMING.chatRevealResetMs);
+    }
+
+    get contextualCardVisible() {
+        const s = this.state.contextualSuggestion;
+        if (!s || !s.exercise_code || !s.title) return false;
+        if (
+            this.state.processActive ||
+            this.state.showRecorderPanel ||
+            this.showOnboardingOverlay ||
+            this.state.dryRunActive
+        ) {
+            return false;
+        }
+        const key = s.screenKey || s.exercise_code;
+        if (key && this.state.contextualDismissedKey === key) {
+            return false;
+        }
+        return true;
+    }
+
+    onDismissContextualSuggestion() {
+        const s = this.state.contextualSuggestion;
+        if (!s) return;
+        this.state.contextualDismissedKey = s.screenKey || s.exercise_code || "";
+    }
+
+    async onAcceptContextualSuggestion() {
+        const s = this.state.contextualSuggestion;
+        if (!s) return;
+        this.state.contextualDismissedKey = s.screenKey || s.exercise_code || "";
+        await this._launchProactiveExercise(s);
     }
 
     async _launchProactiveExercise(suggestion) {
