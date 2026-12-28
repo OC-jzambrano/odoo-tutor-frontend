@@ -590,6 +590,7 @@ async function main() {
       : {}),
   });
   const page = await context.newPage();
+  const videoStartMs = Date.now();
   const pageVideo = page.video();
   const history = [];
   let completed = false;
@@ -683,6 +684,15 @@ async function main() {
       Boolean(tutorState.previewText) ||
       (await yesBtn.isVisible({ timeout: 1500 }).catch(() => false)) ||
       /(open products|abre productos|click products|haz clic en productos)/i.test(tutorState.activeText);
+
+    // Record trim offset right before sending the exercise prompt so the final MP4 skips login & onboarding
+    const trimStartSec = Math.max(0, (Date.now() - videoStartMs) / 1000 - 0.5).toFixed(2);
+    try {
+      fs.writeFileSync(path.join(OUT_DIR, "trim_start_sec.txt"), `${trimStartSec}\n`, "utf8");
+      console.log(`[tutor-e2e] Video trim start: ${trimStartSec}s (skipping login & onboarding)`);
+    } catch (err) {
+      console.log(`[tutor-e2e] Warning: could not write trim_start_sec.txt: ${err?.message || err}`);
+    }
 
     if (!alreadyStarted && composer && (await composer.isVisible({ timeout: 3000 }).catch(() => false))) {
       console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
