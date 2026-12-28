@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 import json
 import logging
 import os
@@ -318,7 +319,7 @@ class AiChatController(http.Controller):
         # company so Purchase/Inventory exercises never pick sale-only services
         # or another company's products.
         fields = getattr(Product, "_fields", None)
-        field_names = fields if isinstance(fields, dict | set | frozenset | tuple | list) else ()
+        field_names = fields if isinstance(fields, Mapping | set | frozenset | tuple | list) else ()
         base_domain = [
             ("sale_ok", "=", True),
             ("active", "=", True),
@@ -326,7 +327,12 @@ class AiChatController(http.Controller):
             ("type", "!=", "combo"),
         ]
         company_id = getattr(getattr(request.env, "company", None), "id", None)
-        if "company_id" in field_names and isinstance(company_id, int):
+        if (
+            "company_id" in field_names
+            and isinstance(company_id, int)
+            and not isinstance(company_id, bool)
+            and company_id > 0
+        ):
             base_domain.append(("company_id", "in", [False, company_id]))
 
         tier_extras = (
@@ -339,7 +345,11 @@ class AiChatController(http.Controller):
             remaining = 2 - len(simple_products)
             if remaining <= 0:
                 break
-            exclude_ids = [p.id for p in simple_products if isinstance(getattr(p, "id", None), int)]
+            exclude_ids = [
+                p.id
+                for p in simple_products
+                if isinstance(getattr(p, "id", None), int) and not isinstance(p.id, bool)
+            ]
             domain = base_domain + extra + ([("id", "not in", exclude_ids)] if exclude_ids else [])
             simple_products.extend(Product.search(domain, limit=remaining))
         return [str(p.name).strip() for p in simple_products if p and p.name]

@@ -221,7 +221,10 @@ def test_fetch_sample_products_prefers_purchasable_goods_and_company_scope():
     ai_chat, http_mod, saved = _load_ai_chat()
     try:
         product_model = MagicMock()
-        product_model._fields = {"sale_ok": True, "purchase_ok": True, "company_id": True}
+        # Odoo 19/20 exposes Model._fields as types.MappingProxyType (not dict).
+        product_model._fields = types.MappingProxyType(
+            {"sale_ok": True, "purchase_ok": True, "company_id": True}
+        )
         product_ctx = MagicMock()
         product_ctx._fields = product_model._fields
         product_model.with_context.return_value = product_ctx
@@ -247,5 +250,13 @@ def test_fetch_sample_products_prefers_purchasable_goods_and_company_scope():
         assert ("type", "=", "consu") in first_domain
         assert ("id", "not in", [11]) in second_domain
         assert product_ctx.search.call_args_list[1].kwargs["limit"] == 1
+
+        # Empty company recordset (id=False) must NOT inject ("company_id", "in", [False, False]).
+        product_ctx.search.reset_mock()
+        product_ctx.search.side_effect = [[types.SimpleNamespace(id=11, name="A"), types.SimpleNamespace(id=12, name="B")]]
+        env.company = types.SimpleNamespace(id=False, partner_id=types.SimpleNamespace(id=False))
+        ctrl._fetch_sample_products({"lang": "es_ES"})
+        domain_no_company = product_ctx.search.call_args_list[0].args[0]
+        assert not any(clause[0] == "company_id" for clause in domain_no_company)
     finally:
         _restore_modules(saved)

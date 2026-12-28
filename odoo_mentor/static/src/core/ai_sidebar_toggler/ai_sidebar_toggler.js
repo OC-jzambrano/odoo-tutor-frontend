@@ -1212,12 +1212,6 @@ class AiFloatingButton extends Component {
                 );
             },
         });
-        onWillUnmount(() => {
-            if (this._actionOutcomeGuard) {
-                this._actionOutcomeGuard.destroy();
-                this._actionOutcomeGuard = null;
-            }
-        });
 
         this._onDocClick = (ev) => {
             if (!ev.target || !ev.target.tagName) return;
