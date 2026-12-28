@@ -228,10 +228,10 @@ jobs:
                 fi
               fi
             fi
-            echo "Encoding demo video starting at ${TRIM_START}s (demo_exit=${DEMO_EXIT})"
-            if ! ffmpeg -y -i "$WEBM" -ss "$TRIM_START" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT_DIR/demo.mp4" || [ ! -s "$OUT_DIR/demo.mp4" ]; then
-              echo "Trimmed encode failed or empty; falling back to untrimmed video"
-              ffmpeg -y -i "$WEBM" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT_DIR/demo.mp4"
+            echo "Encoding demo video starting at ${TRIM_START}s (demo_exit=${DEMO_EXIT}, audio stripped)"
+            if ! ffmpeg -y -i "$WEBM" -ss "$TRIM_START" -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT_DIR/demo.mp4" || [ ! -s "$OUT_DIR/demo.mp4" ]; then
+              echo "Trimmed encode failed or empty; falling back to untrimmed video (audio stripped)"
+              ffmpeg -y -i "$WEBM" -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$OUT_DIR/demo.mp4"
             fi
           fi
           exit "$DEMO_EXIT"
