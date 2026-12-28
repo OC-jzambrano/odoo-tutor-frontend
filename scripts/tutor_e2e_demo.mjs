@@ -271,7 +271,7 @@ async function extractInteractiveDom(page) {
           const cells = Array.from(row.querySelectorAll("td.o_data_cell"))
             .map((td) => cleanText(td.textContent))
             .filter(Boolean)
-            .slice(0, 6);
+            .slice(0, 10);
           if (cells.length) labelText = `Row checkbox: ${cells.join(" | ")}`;
         }
       }
