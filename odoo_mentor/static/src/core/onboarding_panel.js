@@ -708,6 +708,7 @@ export function shouldShowEmptyChatSuggestion({
     onboardingOverlayVisible = false,
     showRecorderPanel = false,
     processActive = false,
+    proactiveLaunchActive = false,
     hasRealChatMessages = false,
     hasPendingHistoryMessages = false,
     hasPendingTutorMessages = false,
@@ -716,6 +717,7 @@ export function shouldShowEmptyChatSuggestion({
         !onboardingOverlayVisible &&
         !showRecorderPanel &&
         !processActive &&
+        !proactiveLaunchActive &&
         !hasRealChatMessages &&
         !hasPendingHistoryMessages &&
         !hasPendingTutorMessages
