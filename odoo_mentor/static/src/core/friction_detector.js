@@ -17,7 +17,7 @@ export const FRICTION_UNOPENED_SEARCH_COUNT = 3;
 export const FRICTION_ERROR_DEDUPE_MS = 5 * 1000;
 
 const TRANSIENT_ERROR_RE =
-    /\b(connection lost|connectionabortederror|xmlhttprequesterror abort|aborted|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
+    /\b(connection lost|connectionabortederror|connectionlosterror|couldn't be established or was interrupted|xmlhttprequesterror abort|aborted|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
 
 function cleanText(value, maxLen = 240) {
     return String(value || "")
