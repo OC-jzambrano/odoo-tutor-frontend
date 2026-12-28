@@ -215,3 +215,48 @@ def test_get_sample_records_falls_back_on_uninstalled_lang_and_isolates_sql_erro
         product_model.with_context.assert_called_once_with(lang="es_ES")
     finally:
         _restore_modules(saved)
+
+
+def test_fetch_sample_products_prefers_purchasable_goods_and_company_scope():
+    ai_chat, http_mod, saved = _load_ai_chat()
+    try:
+        product_model = MagicMock()
+        # Odoo 19/20 exposes Model._fields as types.MappingProxyType (not dict).
+        product_model._fields = types.MappingProxyType(
+            {"sale_ok": True, "purchase_ok": True, "company_id": True}
+        )
+        product_ctx = MagicMock()
+        product_ctx._fields = product_model._fields
+        product_model.with_context.return_value = product_ctx
+        product_ctx.search.side_effect = [
+            [types.SimpleNamespace(id=11, name="Caja de almacenamiento")],
+            [types.SimpleNamespace(id=22, name="Armario con puertas")],
+        ]
+
+        env = _FakeEnv({"product.template": product_model}, is_internal=True, lang="es_ES")
+        env.company = types.SimpleNamespace(id=7, partner_id=types.SimpleNamespace(id=1))
+        http_mod.request = types.SimpleNamespace(env=env)
+        ai_chat.request = http_mod.request
+
+        ctrl = ai_chat.AiChatController()
+        names = ctrl._fetch_sample_products({"lang": "es_ES"})
+
+        assert names == ["Caja de almacenamiento", "Armario con puertas"]
+        assert product_ctx.search.call_count == 2
+        first_domain = product_ctx.search.call_args_list[0].args[0]
+        second_domain = product_ctx.search.call_args_list[1].args[0]
+        assert ("company_id", "in", [False, 7]) in first_domain
+        assert ("purchase_ok", "=", True) in first_domain
+        assert ("type", "=", "consu") in first_domain
+        assert ("id", "not in", [11]) in second_domain
+        assert product_ctx.search.call_args_list[1].kwargs["limit"] == 1
+
+        # Empty company recordset (id=False) must NOT inject ("company_id", "in", [False, False]).
+        product_ctx.search.reset_mock()
+        product_ctx.search.side_effect = [[types.SimpleNamespace(id=11, name="A"), types.SimpleNamespace(id=12, name="B")]]
+        env.company = types.SimpleNamespace(id=False, partner_id=types.SimpleNamespace(id=False))
+        ctrl._fetch_sample_products({"lang": "es_ES"})
+        domain_no_company = product_ctx.search.call_args_list[0].args[0]
+        assert not any(clause[0] == "company_id" for clause in domain_no_company)
+    finally:
+        _restore_modules(saved)
