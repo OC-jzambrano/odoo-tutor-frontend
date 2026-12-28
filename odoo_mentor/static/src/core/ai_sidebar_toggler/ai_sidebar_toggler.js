@@ -4,7 +4,8 @@
 import { Component, onMounted, onWillUnmount, proxy, signal } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { rpc } from "@web/core/network/rpc";
+import { rpc, rpcBus } from "@web/core/network/rpc";
+import { createActionOutcomeGuard } from "../action_outcome_guard";
 import { _t } from "@web/core/l10n/translation";
 import { detectActiveViewType, normalizeDomEvent } from "../normalize_event";
 import { normalizePersistentRecordId } from "../record_id";
@@ -1200,6 +1201,19 @@ class AiFloatingButton extends Component {
         ].join(", ");
         const isTutorUiTarget = (target) => Boolean(target?.closest?.(TUTOR_UI_SELECTOR));
 
+        this._actionOutcomeGuard = createActionOutcomeGuard({
+            rpcBus,
+            doc: AI_DOC,
+            onSuppressed: ({ normalized, reason, errorMessage }) => {
+                console.info(
+                    "[AI_UI] Suppressed button_clicked after Odoo error:",
+                    normalized?.label || normalized?.targetElement || "",
+                    reason,
+                    errorMessage || ""
+                );
+            },
+        });
+
         this._onDocClick = (ev) => {
             if (!ev.target || !ev.target.tagName) return;
             if (isTutorUiTarget(ev.target)) return;
@@ -1277,11 +1291,23 @@ class AiFloatingButton extends Component {
                         return;
                     }
 
-                    this.aiWs?.sendEvent?.({
-                        type: "ui_event",
-                        event_name: normalized.type || "click",
-                        event_data: normalized,
-                    }).catch(() => {});
+                    const sendNormalizedEvent = () => {
+                        this.aiWs?.sendEvent?.({
+                            type: "ui_event",
+                            event_name: normalized.type || "click",
+                            event_data: normalized,
+                        }).catch(() => {});
+                    };
+
+                    if (this._actionOutcomeGuard) {
+                        this._actionOutcomeGuard.handleClick({
+                            normalized,
+                            targetEl: rawTarget,
+                            emit: sendNormalizedEvent,
+                        });
+                    } else {
+                        sendNormalizedEvent();
+                    }
                 }
             } catch (e) {
                 console.warn("[AI_UI] normalize failed", e);
@@ -2420,6 +2446,11 @@ class AiFloatingButton extends Component {
             AI_DOC.removeEventListener("input", this._onDocInput, true);
             AI_DOC.removeEventListener("change", this._onDocChange, true);
         } catch {}
+
+        if (this._actionOutcomeGuard) {
+            this._actionOutcomeGuard.destroy();
+            this._actionOutcomeGuard = null;
+        }
 
         if (this._onPreviewMessage) {
             this.aiWs?.unsubscribe?.(this._onPreviewMessage);
