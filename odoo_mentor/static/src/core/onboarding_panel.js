@@ -708,6 +708,7 @@ export function shouldShowEmptyChatSuggestion({
     onboardingOverlayVisible = false,
     showRecorderPanel = false,
     processActive = false,
+    proactiveLaunchActive = false,
     hasRealChatMessages = false,
     hasPendingHistoryMessages = false,
     hasPendingTutorMessages = false,
@@ -716,6 +717,7 @@ export function shouldShowEmptyChatSuggestion({
         !onboardingOverlayVisible &&
         !showRecorderPanel &&
         !processActive &&
+        !proactiveLaunchActive &&
         !hasRealChatMessages &&
         !hasPendingHistoryMessages &&
         !hasPendingTutorMessages
@@ -731,13 +733,15 @@ export function shouldDeferOnboardingForActiveSession({
     showRecorderPanel = false,
     dryRunActive = false,
     processActive = false,
+    proactiveLaunchActive = false,
 } = {}) {
     return (
         recorderStatus === "recording" ||
         recorderStatus === "paused" ||
         Boolean(showRecorderPanel) ||
         Boolean(dryRunActive) ||
-        Boolean(processActive)
+        Boolean(processActive) ||
+        Boolean(proactiveLaunchActive)
     );
 }
 
@@ -747,6 +751,7 @@ export function isOnboardingOverlayVisible({
     showRecorderPanel = false,
     dryRunActive = false,
     processActive = false,
+    proactiveLaunchActive = false,
 } = {}) {
     if (!onboardingActive) return false;
     return !shouldDeferOnboardingForActiveSession({
@@ -754,6 +759,7 @@ export function isOnboardingOverlayVisible({
         showRecorderPanel,
         dryRunActive,
         processActive,
+        proactiveLaunchActive,
     });
 }
 
