@@ -3339,10 +3339,8 @@ export class AiSidebar extends Component {
                     this.state.onboardingProfile = status.profile;
                 }
                 if (status.needsProfile) {
-                    if (!this.state.proactiveLaunchActive) {
-                        this.state.onboardingActive = true;
-                        this.state.onboardingPhase = "form";
-                    }
+                    this.state.onboardingActive = true;
+                    this.state.onboardingPhase = "form";
                     if (status.autoOpen && !this.isOnboardingDeferred && !this._isSidebarOpen?.()) {
                         this.showSidebar?.();
                     }
@@ -3688,6 +3686,7 @@ export class AiSidebar extends Component {
             onboardingOverlayVisible: this.showOnboardingOverlay,
             showRecorderPanel: this.state.showRecorderPanel,
             processActive: this.state.processActive,
+            proactiveLaunchActive: this.state.proactiveLaunchActive,
             hasRealChatMessages: this._hasRealChatMessages(),
             hasPendingHistoryMessages,
             hasPendingTutorMessages: pendingTutorCount > 0,
@@ -3826,6 +3825,7 @@ export class AiSidebar extends Component {
         if (!s || !s.exercise_code || !s.title) return false;
         if (
             this.state.processActive ||
+            this.state.proactiveLaunchActive ||
             this.state.showRecorderPanel ||
             this.showOnboardingOverlay ||
             this.state.dryRunActive
@@ -3867,16 +3867,19 @@ export class AiSidebar extends Component {
 
     async _launchProactiveExercise(suggestion) {
         const prompt = String(suggestion?.prompt || suggestion?.title || "").trim();
-        if (!prompt || this.state.processActive) {
+        if (
+            !prompt ||
+            this.state.processActive ||
+            this.state.proactiveLaunchActive ||
+            this.state.onboardingSubmitting ||
+            ["folding", "transition", "exiting"].includes(this.state.onboardingPhase)
+        ) {
             return;
         }
-        // Defer onboarding so a user who explicitly clicked "Practice now" on a proactive
-        // or contextual suggestion is never blocked or hijacked by the onboarding form.
+        // Non-destructively defer onboarding via proactiveLaunchActive so the user
+        // immediately enters the guided exercise while preserving onboardingActive for later.
+        this._proactiveLaunchInFlight = true;
         this.state.proactiveLaunchActive = true;
-        if (this.state.onboardingActive) {
-            this.state.onboardingActive = false;
-            this.state.onboardingPhase = "idle";
-        }
         if (this.state.showRecorderPanel) {
             this.state.showRecorderPanel = false;
         }
@@ -3885,17 +3888,20 @@ export class AiSidebar extends Component {
             this.state.isChatInitialized = true;
         }
         try {
-            await this.aiWs?.ensureConnected?.();
-        } catch {
-            // Let batchText handle connection fallback/errors cleanly.
-        }
-        try {
+            try {
+                await this.aiWs?.ensureConnected?.();
+            } catch {
+                // Let batchText handle connection fallback/errors cleanly.
+            }
             await this._launchOnboardingExercise({
                 prompt,
                 title: suggestion?.title || prompt,
             });
-        } catch {
-            this.state.proactiveLaunchActive = false;
+        } finally {
+            this._proactiveLaunchInFlight = false;
+            if (this.state.processActive || !this._isSidebarOpen?.()) {
+                this.state.proactiveLaunchActive = false;
+            }
         }
     }
 
@@ -4084,6 +4090,9 @@ export class AiSidebar extends Component {
         this._forceOffcanvasCleanup();
         this._disposeBsOffcanvas();
         this.state.isLoading = false;
+        if (!this._proactiveLaunchInFlight) {
+            this.state.proactiveLaunchActive = false;
+        }
         this.state.wsStatus = this.aiWs?.isOpen?.() ? "online" : "offline";
         this._resetInlineHintState?.({ clearMessage: true });
 

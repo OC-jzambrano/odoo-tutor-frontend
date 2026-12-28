@@ -911,12 +911,12 @@ class AiFloatingButton extends Component {
                 exercise_id: current.exercise_code,
                 friction_type: current.friction_type,
             });
-            this.toggleChat();
             window.dispatchEvent(
                 new CustomEvent(PROACTIVE_EXERCISE_LAUNCH_EVENT, {
                     detail: { suggestion: current },
                 })
             );
+            this.toggleChat();
         };
 
         // Delegate skip requests to the sidebar so chat history and preview state stay synchronized.

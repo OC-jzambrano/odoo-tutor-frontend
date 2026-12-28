@@ -252,6 +252,14 @@ describe("onboarding_panel", () => {
                 proactiveLaunchActive: true,
             })
         ).toBe(false);
+        expect(
+            shouldShowEmptyChatSuggestion({
+                onboardingOverlayVisible: false,
+                showRecorderPanel: false,
+                processActive: false,
+                proactiveLaunchActive: true,
+            })
+        ).toBe(false);
 
         expect(
             isOnboardingOverlayVisible({
