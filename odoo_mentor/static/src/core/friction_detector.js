@@ -17,7 +17,7 @@ export const FRICTION_UNOPENED_SEARCH_COUNT = 3;
 export const FRICTION_ERROR_DEDUPE_MS = 5 * 1000;
 
 const TRANSIENT_ERROR_RE =
-    /\b(connection lost|connectionabortederror|xmlhttprequesterror abort|aborted|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
+    /\b(connection lost|connectionabortederror|connectionlosterror|couldn't be established or was interrupted|xmlhttprequesterror abort|aborted|network error|failed to fetch|session expired|timeout|offline|502|503|504)\b/i;
 
 function cleanText(value, maxLen = 240) {
     return String(value || "")
@@ -192,8 +192,38 @@ export function createFrictionTracker({
         hesitationFiredForKey = null;
     };
 
+    const buildFormKey = (ctx = {}) => {
+        const model = cleanText(ctx.model, 128);
+        const route = cleanText(ctx.route, 240);
+        const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128);
+        return `${model}|form|${route}|${menuXmlId}`;
+    };
+
+    const syncFormState = (ctx = {}) => {
+        const ts = now();
+        const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
+        if (viewType !== "form") {
+            currentForm = null;
+            return;
+        }
+        const key = buildFormKey(ctx);
+        if (!currentForm || currentForm.key !== key) {
+            currentForm = {
+                key,
+                model: cleanText(ctx.model, 128),
+                route: cleanText(ctx.route, 240),
+                viewType: "form",
+                actionXmlId: cleanText(ctx.actionXmlId || ctx.action_xml_id, 128),
+                menuXmlId: cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128),
+                startedAt: ts,
+                dirty: Boolean(ctx.isNew),
+            };
+        }
+    };
+
     return {
         canSuggest,
+        syncForm: syncFormState,
         setInFlight(value) {
             inFlight = Boolean(value);
         },
@@ -257,28 +287,11 @@ export function createFrictionTracker({
             const route = cleanText(ctx.route, 240);
             const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
             const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128);
-            const actionXmlId = cleanText(ctx.actionXmlId || ctx.action_xml_id, 128);
             const key = `${model}|${viewType}|${route}|${menuXmlId}`;
             const bucket = resolveAppBucket(model, menuXmlId, route);
 
             // Track form entry for hesitation detection (only truly new records start dirty).
-            if (viewType === "form") {
-                const isNew = Boolean(ctx.isNew);
-                if (!currentForm || currentForm.key !== key) {
-                    currentForm = {
-                        key,
-                        model,
-                        route,
-                        viewType,
-                        actionXmlId,
-                        menuXmlId,
-                        startedAt: ts,
-                        dirty: isNew,
-                    };
-                }
-            } else {
-                currentForm = null;
-            }
+            syncFormState(ctx);
 
             if (bucket === "global") {
                 return null;
@@ -314,19 +327,20 @@ export function createFrictionTracker({
                 return null;
             }
             if (kind === "edit") {
-                if (currentForm) {
+                const key = buildFormKey(ctx);
+                if (currentForm && currentForm.key === key) {
                     if (!currentForm.dirty) {
                         currentForm.dirty = true;
                         currentForm.startedAt = ts;
                     }
                 } else {
                     currentForm = {
-                        key: `${cleanText(ctx.model, 128)}|form|${cleanText(ctx.route, 240)}`,
+                        key,
                         model: cleanText(ctx.model, 128),
                         route: cleanText(ctx.route, 240),
                         viewType: "form",
-                        actionXmlId: cleanText(ctx.actionXmlId, 128),
-                        menuXmlId: cleanText(ctx.menuXmlId, 128),
+                        actionXmlId: cleanText(ctx.actionXmlId || ctx.action_xml_id, 128),
+                        menuXmlId: cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128),
                         startedAt: ts,
                         dirty: true,
                     };

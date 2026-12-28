@@ -1592,7 +1592,7 @@ class AiFloatingButton extends Component {
             this.state.chatOpen = isOpen;
             window.__AI_TUTOR_CHAT_OPEN__ = isOpen;
             if (isOpen && this.state.proactiveSuggestion) {
-                this.state.proactiveSuggestion = null;
+                this._clearProactiveSuggestion?.();
             }
             if (wasOpen && !isOpen) {
                 this._restorePreviewAfterChatClose();
@@ -2153,7 +2153,11 @@ class AiFloatingButton extends Component {
             recordingVisible: this.recordingBubbleVisible,
             previewVisible:
                 this.state.recorderStatus !== "recording" &&
-                Boolean(this.state.previewVisible && this.state.previewMessage),
+                Boolean(
+                    this.state.previewVisible &&
+                        this.state.previewMessage &&
+                        this.state.previewQuotaCtaVisible
+                ),
             exerciseActive: Boolean(
                 this.state.exerciseCtaVisible || window.__AI_TUTOR_PROCESS_ACTIVE__
             ),
