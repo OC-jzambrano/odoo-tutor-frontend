@@ -37,6 +37,50 @@ function cleanText(value, maxLen = 240) {
         .slice(0, maxLen);
 }
 
+function getActiveSettingsSection() {
+    try {
+        const selectedTab = document.querySelector(
+            ".settings_tab .tab.selected, .o_setting_container .settings_tab .selected"
+        );
+        const tabText = cleanText(selectedTab?.textContent, 80);
+        if (tabText) return tabText;
+        const visibleBlock = document.querySelector(
+            ".o_settings_container .app_settings_block:not(.d-none)"
+        );
+        return cleanText(
+            visibleBlock?.getAttribute("data-string") || visibleBlock?.getAttribute("data-key"),
+            80
+        );
+    } catch {
+        return "";
+    }
+}
+
+function resolveFieldLabel(target) {
+    try {
+        const widget = target?.closest?.(".o_field_widget");
+        if (!widget) return "";
+        const input = widget.querySelector("input, textarea, select");
+        const inputId = input?.getAttribute("id");
+        if (inputId) {
+            const label = document.querySelector(`label[for="${CSS.escape(inputId)}"]`);
+            const labelText = cleanText(label?.textContent, 60);
+            if (labelText) return labelText;
+        }
+        const wrap = widget.closest(".o_wrap_field, .o_inner_group tr, .d-flex");
+        const wrapLabel = wrap?.querySelector(".o_form_label, label");
+        const wrapText = cleanText(wrapLabel?.textContent, 60);
+        if (wrapText) return wrapText;
+        const fieldName = cleanText(widget.getAttribute("name"), 60);
+        if (fieldName && fieldName !== "name" && fieldName !== "id") {
+            return fieldName.replace(/_/g, " ");
+        }
+    } catch {
+        // Ignore DOM label lookup errors.
+    }
+    return "";
+}
+
 function getCurrentRouteFromDom() {
     try {
         const roots = Array.from(
@@ -214,9 +258,17 @@ export const frictionObserverService = {
                 router: env.services.router,
             });
             const viewType = sig.view_type || null;
+            const model = sig.model || contextService?.getContext?.()?.model || null;
+            let route = getCurrentRouteFromDom();
+            if (model === "res.config.settings") {
+                const section = getActiveSettingsSection();
+                if (section && !route.toLowerCase().includes(section.toLowerCase())) {
+                    route = route ? `${route} / ${section}` : `Settings / ${section}`;
+                }
+            }
             return {
-                model: sig.model || contextService?.getContext?.()?.model || null,
-                route: getCurrentRouteFromDom(),
+                model,
+                route,
                 viewType,
                 actionXmlId: sig.action_xml_id || null,
                 menuXmlId: sig.menu_xml_id || null,
@@ -391,6 +443,11 @@ export const frictionObserverService = {
                 tracker.recordRecordOpened();
                 return;
             }
+            const tab = target.closest?.('.o_notebook .nav-link, [role="tab"], .settings_tab .tab');
+            if (tab) {
+                tracker.recordLabel(tab.textContent || tab.getAttribute("aria-label"));
+                return;
+            }
             const btn = target.closest?.("button, .o_menu_sections a, .dropdown-item");
             if (btn) {
                 tracker.recordLabel(btn.textContent || btn.getAttribute("aria-label"));
@@ -401,7 +458,18 @@ export const frictionObserverService = {
             const target = ev.target instanceof Element ? ev.target : null;
             if (!target || isTutorBusy(env)) return;
             if (target.closest?.(".o_form_view")) {
+                const fieldLabel = resolveFieldLabel(target);
+                if (fieldLabel) tracker.recordLabel(fieldLabel);
                 tracker.recordFormAction("edit", readContext());
+            }
+        };
+
+        const onFormFocus = (ev) => {
+            const target = ev.target instanceof Element ? ev.target : null;
+            if (!target || isTutorBusy(env)) return;
+            if (target.closest?.(".o_form_view")) {
+                const fieldLabel = resolveFieldLabel(target);
+                if (fieldLabel) tracker.recordLabel(fieldLabel);
             }
         };
 
@@ -431,6 +499,7 @@ export const frictionObserverService = {
 
         document.addEventListener("click", onClick, true);
         document.addEventListener("change", onFormEdit, true);
+        document.addEventListener("focusin", onFormFocus, true);
         document.addEventListener("keydown", onSearchKeydown, true);
 
         // 5. Hesitation poll (skip when tab is hidden; sync current form without mutating navEvents)
@@ -457,6 +526,7 @@ export const frictionObserverService = {
                 mutationObserver.disconnect();
                 document.removeEventListener("click", onClick, true);
                 document.removeEventListener("change", onFormEdit, true);
+                document.removeEventListener("focusin", onFormFocus, true);
                 document.removeEventListener("keydown", onSearchKeydown, true);
                 clearInterval(hesitationTimer);
                 if (searchTimer) clearTimeout(searchTimer);
