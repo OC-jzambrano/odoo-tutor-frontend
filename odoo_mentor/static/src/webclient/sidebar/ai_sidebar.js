@@ -485,10 +485,12 @@ export class AiSidebar extends Component {
             studentProgressError: "",
             studentProgressData: null,
             teamProgressLoading: false,
+            teamProgressExporting: false,
             teamProgressError: "",
             teamProgressData: null,
             teamProgressDays: 30,
             teamProgressRole: "",
+            canViewTeamProgress: false,
             canSeeRecorderToggle: false,
             canReviewRecordings: false,
             recorderTab: "record", // record | review | exercises | ai_creator
@@ -1090,6 +1092,7 @@ export class AiSidebar extends Component {
             this._clearOnboardingTimers();
             this._isUnmounted = true;
             this.stopAiCreatorRun();
+            this._cancelPendingProgressCards();
             this._clearReferenceCaptureTimers();
             this._clearDryRunVisualTimers();
             this._visualFallbackTracker?.reset?.();
@@ -3956,6 +3959,9 @@ export class AiSidebar extends Component {
         if (this.state.showRecorderPanel) {
             this.state.showRecorderPanel = false;
         }
+        if (this.state.showProgressPanel) {
+            this.state.showProgressPanel = false;
+        }
         if (!this.state.isChatInitialized && this.chatUiRef?.el) {
             this.createAiChat();
             this.state.isChatInitialized = true;
@@ -4281,10 +4287,15 @@ export class AiSidebar extends Component {
             this._isDemoMode !== true && this._exerciseCreationEnabled !== false;
         const canRecord = Boolean(this._userIsTutorExpert && allowCreation);
         const canReview = Boolean(this._userIsTutorReviewer && allowCreation);
+        const canViewTeam = Boolean(this._userIsTutorReviewer && this._isDemoMode !== true);
         this.state.canSeeRecorderToggle = canRecord;
         this.state.canReviewRecordings = canReview;
+        this.state.canViewTeamProgress = canViewTeam;
         if (!canRecord && this.state.showRecorderPanel) {
             this.state.showRecorderPanel = false;
+        }
+        if (!canViewTeam && this.state.progressTab === "team") {
+            this.state.progressTab = "me";
         }
         window.__AI_TUTOR_CAN_RECORD__ = canRecord;
         window.dispatchEvent(
@@ -4305,6 +4316,7 @@ export class AiSidebar extends Component {
             this._syncRecorderCapability();
             this._ensureEmptyChatSuggestion?.({ refresh: true });
             if (this.state.canSeeRecorderToggle && this.state.recorderStatus !== "idle") {
+                this.state.showProgressPanel = false;
                 this.state.showRecorderPanel = true;
             } else if (!this.state.canSeeRecorderToggle && this.state.recorderStatus !== "idle") {
                 await this.onRecorderFinish();
@@ -4340,6 +4352,7 @@ export class AiSidebar extends Component {
             }
             return;
         }
+        this.state.showProgressPanel = false;
         this.state.showRecorderPanel = true;
         this.state.recorderTab = "record";
         this.state.recorderReviewTab = false;
@@ -4350,6 +4363,10 @@ export class AiSidebar extends Component {
         }
     }
 
+    _cancelPendingProgressCards() {
+        this._progressCardScheduleVersion = (this._progressCardScheduleVersion || 0) + 1;
+    }
+
     _scheduleProgressCardForLastMessage(
         progressCard,
         quickReplies = [],
@@ -4357,14 +4374,14 @@ export class AiSidebar extends Component {
         minReceivedCount = 0,
         scheduleVersion = null
     ) {
-        if (!progressCard || attempts <= 0) return;
+        if (!progressCard || attempts <= 0 || this._isUnmounted) return;
 
         const version =
             scheduleVersion ||
             (this._progressCardScheduleVersion = (this._progressCardScheduleVersion || 0) + 1);
 
         requestAnimationFrame(() => {
-            if (version !== this._progressCardScheduleVersion) return;
+            if (this._isUnmounted || version !== this._progressCardScheduleVersion) return;
 
             const receivedItems = this._getRealReceivedChatItems();
             const receivedCount = receivedItems.length;
@@ -4454,14 +4471,15 @@ export class AiSidebar extends Component {
                 const lbl = document.createElement("span");
                 lbl.textContent = m.label;
                 const val = document.createElement("span");
-                val.textContent = `${m.completion_pct}%`;
+                const safePct = Math.max(0, Math.min(100, Math.round(Number(m.completion_pct) || 0)));
+                val.textContent = `${safePct}%`;
                 top.appendChild(lbl);
                 top.appendChild(val);
                 const bar = document.createElement("div");
                 bar.className = "ai-progress-bar is-thin";
                 const fill = document.createElement("div");
                 fill.className = "ai-progress-bar-fill";
-                fill.style.width = `${m.completion_pct}%`;
+                fill.style.width = `${safePct}%`;
                 bar.appendChild(fill);
                 row.appendChild(top);
                 row.appendChild(bar);
@@ -4497,7 +4515,7 @@ export class AiSidebar extends Component {
     }
 
     async openProgressPanel(tab = "me") {
-        const target = tab === "team" && this.state.canReviewRecordings ? "team" : "me";
+        const target = tab === "team" && this.state.canViewTeamProgress ? "team" : "me";
         this.state.showRecorderPanel = false;
         this.state.showProgressPanel = true;
         this.state.progressTab = target;
@@ -4510,7 +4528,7 @@ export class AiSidebar extends Component {
     }
 
     async setProgressTab(tab) {
-        const target = tab === "team" && this.state.canReviewRecordings ? "team" : "me";
+        const target = tab === "team" && this.state.canViewTeamProgress ? "team" : "me";
         this.state.progressTab = target;
         if (target === "team") {
             await this.loadTeamProgress();
@@ -4548,7 +4566,7 @@ export class AiSidebar extends Component {
     }
 
     async loadTeamProgress() {
-        if (!this.state.canReviewRecordings) return;
+        if (!this.state.canViewTeamProgress) return;
         const seq = (this._teamProgressSeq = (this._teamProgressSeq || 0) + 1);
         this.state.teamProgressLoading = true;
         this.state.teamProgressError = "";
@@ -4584,6 +4602,46 @@ export class AiSidebar extends Component {
         await this.loadTeamProgress();
     }
 
+    async onTeamProgressRoleChange(role) {
+        this.state.teamProgressRole = String(role || "").trim().slice(0, 64);
+        await this.loadTeamProgress();
+    }
+
+    async onExportTeamProgressCsv() {
+        if (!this.state.canViewTeamProgress || this.state.teamProgressExporting) return;
+        this.state.teamProgressExporting = true;
+        this.state.teamProgressError = "";
+        try {
+            const resp = await fetch(this.teamProgressExportUrl, {
+                method: "GET",
+                credentials: "same-origin",
+            });
+            if (!resp.ok) {
+                throw new Error(this.translate("Could not export team adoption report."));
+            }
+            const blob = await resp.blob();
+            if (this._isUnmounted) return;
+            const blobUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = blobUrl;
+            link.download = "odoo-tutor-team-adoption.csv";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+        } catch (err) {
+            if (!this._isUnmounted) {
+                const msg = err?.message || this.translate("Could not export team adoption report.");
+                this.state.teamProgressError = msg;
+                this.notification?.add?.(msg, { type: "warning" });
+            }
+        } finally {
+            if (!this._isUnmounted) {
+                this.state.teamProgressExporting = false;
+            }
+        }
+    }
+
     get teamProgressExportUrl() {
         return buildTeamExportUrl({
             days: this.state.teamProgressDays,
@@ -4614,19 +4672,49 @@ export class AiSidebar extends Component {
 
     async onStartRecommendedExercise(rec) {
         const title = String(rec?.title || "").trim();
-        if (!title) return;
+        if (!title || this._startingRecommendedExercise || this.state.isLoading) return;
+        this._startingRecommendedExercise = true;
         this.state.showProgressPanel = false;
         this.state.showRecorderPanel = false;
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const segments = this.chatUiRef?.el?.querySelector(".nlux-chatSegments-container");
-        if (segments) {
-            segments.appendChild(this._buildManualSentItem(title));
-            requestAnimationFrame(() => this._scrollConversationToBottom?.());
-        }
-        const replyText = await this.batchText(title);
-        const cleanReply = String(replyText || "").trim();
-        if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
-            this._pushAssistantMessageToNlux(cleanReply);
+        try {
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            if (this._isUnmounted) return;
+            window.dispatchEvent(new Event("resize"));
+            this._removeEmptyChatSuggestion?.();
+            this._ensureConversationVisible?.();
+            const segments = this.chatUiRef?.el?.querySelector(".nlux-chatSegments-container");
+            if (segments) {
+                segments.appendChild(this._buildManualSentItem(title));
+                requestAnimationFrame(() => this._scrollConversationToBottom?.());
+            }
+            const replyText = await this.batchText(title);
+            if (this._isUnmounted) return;
+            const cleanReply = String(replyText || "").trim();
+            if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
+                if (
+                    shouldQueueTutorMessage({
+                        aiChat: this.aiChat,
+                        isSidebarOpen: this._isSidebarOpen(),
+                    })
+                ) {
+                    this._queueTutorMessage(cleanReply, new Date().toISOString());
+                } else {
+                    const inserted = this._pushAssistantMessageToNlux(cleanReply);
+                    if (inserted) {
+                        this._lastInjectedTutorText = cleanReply;
+                        this._lastInjectedTutorAt = Date.now();
+                    }
+                }
+            }
+        } catch (err) {
+            if (!this._isUnmounted) {
+                this.notification?.add?.(
+                    err?.message || this.translate("Could not load your progress."),
+                    { type: "warning" }
+                );
+            }
+        } finally {
+            this._startingRecommendedExercise = false;
         }
     }
 
@@ -8567,7 +8655,7 @@ export class AiSidebar extends Component {
 
             // Remove elements added by this module.
             item.querySelectorAll(
-                ".ai_feedback_bar, .ai-msg-footer, .ai-copy-btn, .ai_feedback_popover, .ai-exercise-actions, .ai-quick-replies, .ai-quota-actions, .ai-missing-module-card"
+                ".ai_feedback_bar, .ai-msg-footer, .ai-copy-btn, .ai_feedback_popover, .ai-exercise-actions, .ai-quick-replies, .ai-quota-actions, .ai-missing-module-card, .ai-progress-chat-card"
             ).forEach((el) => el.remove());
 
             const md =
@@ -8809,6 +8897,7 @@ export class AiSidebar extends Component {
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
+        this._cancelPendingProgressCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
         this._studentFallbackGen += 1;
@@ -8866,6 +8955,7 @@ export class AiSidebar extends Component {
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
+        this._cancelPendingProgressCards();
         this._clearStaleQuickReplies();
         const receivedCountBefore = this._getReceivedMessageCount();
 
@@ -9257,6 +9347,7 @@ export class AiSidebar extends Component {
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
+        this._cancelPendingProgressCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
         this._studentFallbackGen += 1;
@@ -9319,6 +9410,7 @@ export class AiSidebar extends Component {
         this._cancelPendingExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
+        this._cancelPendingProgressCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
         this._studentFallbackGen += 1;

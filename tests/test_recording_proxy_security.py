@@ -383,19 +383,32 @@ def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
     assert calls[-1]["json"]["failed_step_index"] == 0
     assert calls[-1]["json"]["failure_reason"] == "Step verification failed"
 
-    # Track Progress proxies: student /progress/me & admin/reviewer /progress/team
+    # Track Progress proxies: portal 403, student /progress/me, admin /progress/team & /export
     get_calls = []
 
     class _FakeGetResp:
-        status_code = 200
-        content = b'{"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}'
-        text = '{"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}'
+        def __init__(self, content=b'{"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}', content_type="application/json"):
+            self.status_code = 200
+            self.content = content
+            self.text = content.decode("utf-8", errors="ignore")
+            self.headers = {"Content-Type": content_type}
 
         def json(self):
             return {"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}
 
-    def _fake_get(url, params=None, headers=None, timeout=None, allow_redirects=None):
-        get_calls.append({"url": url, "params": params, "allow_redirects": allow_redirects})
+        def iter_content(self, chunk_size=65536):
+            yield self.content
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_get(url, params=None, headers=None, timeout=None, allow_redirects=None, stream=False):
+        get_calls.append({"url": url, "params": params, "headers": headers, "allow_redirects": allow_redirects, "stream": stream})
+        if url.endswith("/export"):
+            return _FakeGetResp(content=b"user,pct\nana,80\n", content_type="text/csv; charset=utf-8")
         return _FakeGetResp()
 
     monkeypatch.setattr(ai_chat_mod.requests, "get", _fake_get, raising=False)
@@ -405,17 +418,43 @@ def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
         lambda: (None, ("https://backend.example/onboarding", {"X-Test": "1"}, "https://odoo.example")),
     )
 
+    # Portal user (not base.group_user) must be rejected with 403 on /progress/me
+    ai_chat_mod.request.env.user.has_group = lambda g: False
+    portal_res = ctrl.track_progress_me_proxy()
+    assert portal_res["status"] == 403
+
+    # Internal user succeeds on /progress/me
+    ai_chat_mod.request.env.user.has_group = lambda g: g in {
+        "base.group_user",
+        "base.group_system",
+        "odoo_mentor.group_odoo_tutor_reviewer",
+    }
     me_res = ctrl.track_progress_me_proxy()
     assert me_res["ok"] is True
     assert get_calls[-1]["url"] == "https://backend.example/progress/me"
     assert get_calls[-1]["allow_redirects"] is False
 
-    team_res = ctrl.track_progress_team_proxy(days=999, role="  sales  ")
+    team_res = ctrl.track_progress_team_proxy(days=999, role="  sales\r\n  ")
     assert team_res["ok"] is True
     assert get_calls[-1]["url"] == "https://backend.example/progress/team"
     assert get_calls[-1]["params"]["days"] == 365
     assert get_calls[-1]["params"]["role"] == "sales"
     assert get_calls[-1]["allow_redirects"] is False
+
+    # CSV export streams with security headers
+    ai_chat_mod.request.make_response = lambda body, headers=None, status=200: {
+        "body": body,
+        "headers": dict(headers or []),
+        "status": status,
+    }
+    exp_res = ctrl.track_progress_team_export_proxy(days=float("inf"), role="operations")
+    assert exp_res["status"] == 200
+    assert exp_res["headers"]["Content-Type"] == "text/csv; charset=utf-8"
+    assert exp_res["headers"]["Cache-Control"] == "no-store"
+    assert exp_res["headers"]["X-Content-Type-Options"] == "nosniff"
+    assert exp_res["headers"]["Cross-Origin-Resource-Policy"] == "same-origin"
+    assert get_calls[-1]["stream"] is True
+    assert get_calls[-1]["params"]["days"] == 30
 
 
 

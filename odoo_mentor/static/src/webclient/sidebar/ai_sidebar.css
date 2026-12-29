@@ -5002,3 +5002,68 @@
     background: rgba(245, 158, 11, 0.1);
     border-radius: 4px;
 }
+
+
+/* Dark Theme overrides for Track Progress & Team Adoption */
+#offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel {
+    color: #e2e8f0;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel .text-muted {
+    color: #94a3b8 !important;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-hero,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-card,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-kpi-tile {
+    background: rgba(30, 41, 59, 0.72);
+    border-color: rgba(148, 163, 184, 0.24);
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-role-input {
+    background-color: #1e293b;
+    color: #f1f5f9;
+    border-color: rgba(148, 163, 184, 0.35);
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel .btn-dark {
+    background-color: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel .btn-outline-secondary {
+    color: #cbd5e1;
+    border-color: rgba(148, 163, 184, 0.4);
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-section-kicker,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-module-chip {
+    color: #93c5fd;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-badge.is-success,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-cell-pill.is-success,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-chat-pct {
+    background: rgba(16, 185, 129, 0.22);
+    color: #6ee7b7;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-badge.is-completed,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-cell-pill.is-completed {
+    background: rgba(59, 130, 246, 0.24);
+    color: #93c5fd;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-badge.is-warning,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-cell-pill.is-warning,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-streak-pill {
+    background: rgba(245, 158, 11, 0.24);
+    color: #fcd34d;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-badge.is-danger,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-cell-pill.is-danger {
+    background: rgba(239, 68, 68, 0.24);
+    color: #fca5a5;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-badge.is-muted,
+#offcanvasAiSidebar.is-dark-theme .ai-progress-cell-pill.is-muted {
+    background: rgba(148, 163, 184, 0.24);
+    color: #cbd5e1;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-chat-card {
+    background: rgba(30, 41, 59, 0.78);
+    border-color: rgba(96, 165, 250, 0.38);
+    color: #f1f5f9;
+}

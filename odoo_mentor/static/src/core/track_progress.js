@@ -15,7 +15,13 @@ function asSafePct(val) {
 }
 
 function asSafeStr(val, fallback = "") {
-    return typeof val === "string" ? val.trim() : fallback;
+    if (typeof val !== "string") return fallback;
+    const trimmed = val.trim();
+    return trimmed || fallback;
+}
+
+function isPlainObject(val) {
+    return Boolean(val && typeof val === "object" && !Array.isArray(val));
 }
 
 export function extractProgressCard(payload) {
@@ -77,11 +83,11 @@ export function extractProgressCard(payload) {
 }
 
 export function normalizeStudentProgressSummary(raw) {
-    const data = raw?.data && typeof raw.data === "object" ? raw.data : raw;
-    if (!data || typeof data !== "object") {
+    const data = isPlainObject(raw?.data) ? raw.data : raw;
+    if (!isPlainObject(data) || !isPlainObject(data.overall)) {
         return null;
     }
-    const overallRaw = data.overall && typeof data.overall === "object" ? data.overall : {};
+    const overallRaw = data.overall;
     const overall = {
         completed_count: asSafeInt(overallRaw.completed_count),
         mastered_count: asSafeInt(overallRaw.mastered_count),
@@ -161,11 +167,11 @@ export function normalizeStudentProgressSummary(raw) {
 }
 
 export function normalizeTeamAdoptionDashboard(raw) {
-    const data = raw?.data && typeof raw.data === "object" ? raw.data : raw;
-    if (!data || typeof data !== "object") {
+    const data = isPlainObject(raw?.data) ? raw.data : raw;
+    if (!isPlainObject(data) || !isPlainObject(data.kpis)) {
         return null;
     }
-    const kpisRaw = data.kpis && typeof data.kpis === "object" ? data.kpis : {};
+    const kpisRaw = data.kpis;
     const kpis = {
         global_adoption_pct: asSafePct(kpisRaw.global_adoption_pct),
         weekly_delta_pct: asSafeInt(kpisRaw.weekly_delta_pct),
@@ -187,19 +193,49 @@ export function normalizeTeamAdoptionDashboard(raw) {
         : [];
     const team_matrix = Array.isArray(data.team_matrix)
         ? data.team_matrix
-              .filter((row) => row && typeof row === "object")
-              .map((row) => ({
-                  user_login: asSafeStr(row.user_login),
-                  user_name: asSafeStr(row.user_name || row.user_login, "User"),
-                  role: asSafeStr(row.role),
-                  modules: row.modules && typeof row.modules === "object" ? row.modules : {},
-                  completed_count: asSafeInt(row.completed_count),
-                  mastered_count: asSafeInt(row.mastered_count),
-                  total_available: asSafeInt(row.total_available),
-                  overall_pct: asSafePct(row.overall_pct),
-                  frictions_count: asSafeInt(row.frictions_count),
-                  readiness_status: asSafeStr(row.readiness_status, "in_progress"),
-              }))
+              .filter((row) => isPlainObject(row))
+              .map((row) => {
+                  const normalizedModules = Object.create(null);
+                  if (isPlainObject(row.modules)) {
+                      for (const [modKey, rawCell] of Object.entries(row.modules)) {
+                          if (!isPlainObject(rawCell)) continue;
+                          const completed = asSafeInt(rawCell.completed);
+                          const mastered = asSafeInt(rawCell.mastered);
+                          const total = asSafeInt(rawCell.total);
+                          const frictions = asSafeInt(rawCell.frictions);
+                          const hasExplicitPct =
+                              rawCell.pct !== undefined &&
+                              rawCell.pct !== null &&
+                              rawCell.pct !== "" &&
+                              Number.isFinite(Number(rawCell.pct));
+                          const pct = hasExplicitPct
+                              ? asSafePct(rawCell.pct)
+                              : total > 0
+                                ? asSafePct(Math.round((completed / total) * 100))
+                                : 0;
+                          normalizedModules[modKey] = {
+                              completed,
+                              mastered,
+                              total,
+                              frictions,
+                              pct,
+                              status: asSafeStr(rawCell.status, "not_started"),
+                          };
+                      }
+                  }
+                  return {
+                      user_login: asSafeStr(row.user_login),
+                      user_name: asSafeStr(row.user_name || row.user_login, "User"),
+                      role: asSafeStr(row.role),
+                      modules: normalizedModules,
+                      completed_count: asSafeInt(row.completed_count),
+                      mastered_count: asSafeInt(row.mastered_count),
+                      total_available: asSafeInt(row.total_available),
+                      overall_pct: asSafePct(row.overall_pct),
+                      frictions_count: asSafeInt(row.frictions_count),
+                      readiness_status: asSafeStr(row.readiness_status, "in_progress"),
+                  };
+              })
         : [];
     const friction_bottlenecks = Array.isArray(data.friction_bottlenecks)
         ? data.friction_bottlenecks

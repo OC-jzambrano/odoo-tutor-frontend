@@ -3471,3 +3471,47 @@ msgstr "Requiere apoyo"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Not started"
 msgstr "Pendiente"
+
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "All roles"
+msgstr "Todos los roles"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Consultant"
+msgstr "Consultor"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Founder"
+msgstr "Fundador"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not export team adoption report."
+msgstr "No se pudo exportar el reporte de adopción del equipo."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/track_progress.js:0
+msgid "Your Progress Summary"
+msgstr "Resumen de tu progreso"
+
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Finance"
+msgstr "Finanzas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Operations"
+msgstr "Operaciones"

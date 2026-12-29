@@ -1554,7 +1554,7 @@
                                         t-on-click.stop.prevent="() => this.setProgressTab('me')">
                                     <t t-out="this.translate('My progress')"/>
                                 </button>
-                                <button t-if="this.state.canReviewRecordings"
+                                <button t-if="this.state.canViewTeamProgress"
                                         type="button"
                                         role="tab"
                                         class="btn btn-sm"
@@ -1641,7 +1641,7 @@
                                         <div class="ai-progress-section-title" t-out="this.translate('Progress by module')"/>
                                         <div t-if="!(sp.modules || []).length" class="small text-muted" t-out="this.translate('Complete your first exercise to unlock module stats.')"/>
                                         <div t-else="" class="d-flex flex-column gap-2">
-                                            <t t-foreach="sp.modules" t-as="mod" t-key="mod.module">
+                                            <t t-foreach="sp.modules" t-as="mod" t-key="mod.module + '_' + mod_index">
                                                 <div class="ai-progress-mod-row">
                                                     <div class="d-flex justify-content-between align-items-center gap-2">
                                                         <span class="fw-semibold small" t-out="mod.label"/>
@@ -1687,25 +1687,31 @@
                             </t>
 
                             <!-- Admin / Partner Team Adoption View -->
-                            <t t-elif="this.state.progressTab === 'team' and this.state.canReviewRecordings">
+                            <t t-elif="this.state.progressTab === 'team' and this.state.canViewTeamProgress">
                                 <div class="ai-progress-team-filters">
                                     <div class="btn-group btn-group-sm" role="group" t-att-aria-label="this.translate('Time range')">
                                         <button type="button" class="btn" t-att-class="this.state.teamProgressDays === 7 ? 'btn-dark' : 'btn-outline-secondary'" t-on-click.stop.prevent="() => this.onTeamProgressDaysChange(7)">7d</button>
                                         <button type="button" class="btn" t-att-class="this.state.teamProgressDays === 30 ? 'btn-dark' : 'btn-outline-secondary'" t-on-click.stop.prevent="() => this.onTeamProgressDaysChange(30)">30d</button>
                                         <button type="button" class="btn" t-att-class="this.state.teamProgressDays === 90 ? 'btn-dark' : 'btn-outline-secondary'" t-on-click.stop.prevent="() => this.onTeamProgressDaysChange(90)">90d</button>
                                     </div>
-                                    <input type="text"
-                                           class="form-control form-control-sm ai-progress-role-input"
-                                           maxlength="64"
-                                           t-att-value="this.state.teamProgressRole"
-                                           t-on-input="(ev) => this.state.teamProgressRole = ev.target.value"
-                                           t-on-change="this.loadTeamProgress"
-                                           t-att-placeholder="this.translate('Filter by role...')"/>
-                                    <a class="btn btn-sm btn-outline-primary"
-                                       t-att-href="this.teamProgressExportUrl"
-                                       download="odoo-tutor-team-adoption.csv">
+                                    <select class="form-select form-select-sm ai-progress-role-input"
+                                            t-att-aria-label="this.translate('Filter by role...')"
+                                            t-on-change="(ev) => this.onTeamProgressRoleChange(ev.target.value)">
+                                        <option value="" t-att-selected="this.state.teamProgressRole === ''" t-out="this.translate('All roles')"/>
+                                        <option value="sales" t-att-selected="this.state.teamProgressRole === 'sales'" t-out="this.translate('Sales')"/>
+                                        <option value="operations" t-att-selected="this.state.teamProgressRole === 'operations'" t-out="this.translate('Operations')"/>
+                                        <option value="finance" t-att-selected="this.state.teamProgressRole === 'finance'" t-out="this.translate('Finance')"/>
+                                        <option value="inventory" t-att-selected="this.state.teamProgressRole === 'inventory'" t-out="this.translate('Inventory')"/>
+                                        <option value="consultant" t-att-selected="this.state.teamProgressRole === 'consultant'" t-out="this.translate('Consultant')"/>
+                                        <option value="founder" t-att-selected="this.state.teamProgressRole === 'founder'" t-out="this.translate('Founder')"/>
+                                        <option value="other" t-att-selected="this.state.teamProgressRole === 'other'" t-out="this.translate('Other')"/>
+                                    </select>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            t-att-disabled="this.state.teamProgressExporting"
+                                            t-on-click.stop.prevent="this.onExportTeamProgressCsv">
                                         <t t-out="this.translate('Export CSV')"/>
-                                    </a>
+                                    </button>
                                 </div>
 
                                 <div t-if="this.state.teamProgressLoading and !this.state.teamProgressData" class="ai-progress-empty">
@@ -1748,26 +1754,27 @@
                                                 <thead>
                                                     <tr>
                                                         <th t-out="this.translate('Learner')"/>
-                                                        <t t-foreach="td.modules" t-as="col" t-key="col.module">
+                                                        <t t-foreach="td.modules" t-as="col" t-key="col.module + '_' + col_index">
                                                             <th t-out="col.label"/>
                                                         </t>
                                                         <th t-out="this.translate('Status')"/>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    <t t-foreach="td.team_matrix" t-as="row" t-key="row.user_login || row_index">
+                                                    <t t-foreach="td.team_matrix" t-as="row" t-key="(row.user_login || 'u') + '_' + row_index">
                                                         <tr>
                                                             <td>
                                                                 <div class="fw-semibold" t-out="row.user_name"/>
                                                                 <div t-if="row.role" class="text-muted ai-progress-role-tag" t-out="row.role"/>
                                                             </td>
-                                                            <t t-foreach="td.modules" t-as="col" t-key="col.module">
+                                                            <t t-foreach="td.modules" t-as="col" t-key="col.module + '_' + col_index">
                                                                 <t t-set="cell" t-value="row.modules[col.module]"/>
                                                                 <td>
                                                                     <span t-if="cell"
                                                                           class="ai-progress-cell-pill"
                                                                           t-att-class="this.getProgressStatusBadgeClass(cell.status)"
-                                                                          t-out="(cell.pct ?? 0) + '%'"/>
+                                                                          t-att-title="cell.completed + '/' + cell.total"
+                                                                          t-out="cell.pct + '%'"/>
                                                                     <span t-else="" class="text-muted">—</span>
                                                                 </td>
                                                             </t>
