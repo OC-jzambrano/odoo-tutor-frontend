@@ -1,8 +1,8 @@
 .ai-floating-button {
-    --tutor-float-accent: #875a7b;
-    --tutor-float-accent-strong: #714b67;
-    --tutor-float-accent-soft: rgba(135, 90, 123, 0.14);
-    --tutor-float-accent-glow: rgba(135, 90, 123, 0.32);
+    --tutor-float-accent: #714b67;
+    --tutor-float-accent-strong: #5e3d56;
+    --tutor-float-accent-soft: rgba(113, 75, 103, 0.12);
+    --tutor-float-accent-glow: rgba(113, 75, 103, 0.28);
     --tutor-float-teal: #43b7a4;
     --tutor-float-surface: #ffffff;
     --tutor-float-surface-soft: #f7f8fb;
@@ -634,7 +634,7 @@
 }
 
 .ai-owl-preview-text .ai-copy-value {
-    color: var(--tutor-accent, #6d28d9) !important;
+    color: var(--tutor-float-accent, #714b67) !important;
     font-weight: 700 !important;
     text-decoration: none !important;
     cursor: pointer !important;
@@ -645,7 +645,7 @@
 
 .ai-owl-preview-text .ai-copy-value:hover,
 .ai-owl-preview-text .ai-copy-value:focus-visible {
-    background: rgba(109, 40, 217, 0.12) !important;
+    background: rgba(113, 75, 103, 0.12) !important;
     outline: none !important;
 }
 
