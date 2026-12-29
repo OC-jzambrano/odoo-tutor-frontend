@@ -1535,6 +1535,7 @@
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
                         'has-contextual-card': this.contextualCardVisible,
+                        'has-record-context': this.recordContextBarVisible,
                         'is-onboarding-revealed': this.state.onboardingJustCompleted,
                     }"
                          t-ref="chatPanelRef">
@@ -1667,11 +1668,12 @@
                             </div>
                         </div>
 
-                        <div t-if="!this.state.processActive and this.openRecordRef"
-                             class="d-flex align-items-center justify-content-between px-2 py-1 mb-1 rounded border bg-light small"
+                        <div t-if="this.recordContextBarVisible"
+                             class="ai-chat-record-context-bar"
                              data-ai-tutor-ignore-event="true">
-                            <span class="d-flex align-items-center gap-1 text-muted">
-                                <i t-att-class="this.state.adhocRecordReadEnabled ? 'fa fa-dot-circle-o text-primary' : 'fa fa-circle text-secondary'"/>
+                            <span class="d-flex align-items-center gap-1">
+                                <i t-att-class="this.state.adhocRecordReadEnabled ? 'fa fa-dot-circle-o text-primary' : 'fa fa-circle text-secondary'"
+                                   aria-hidden="true"/>
                                 <t t-if="this.state.adhocRecordReadEnabled">
                                     <t t-out="this.translate('Reading open record')"/>
                                 </t>
