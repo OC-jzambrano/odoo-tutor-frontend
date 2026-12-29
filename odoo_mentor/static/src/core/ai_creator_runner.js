@@ -444,26 +444,96 @@ export async function observeOdooScreenForCreator({
     };
 }
 
+const NON_FILLABLE_INPUT_TYPES = new Set([
+    "hidden",
+    "checkbox",
+    "radio",
+    "file",
+    "button",
+    "submit",
+    "reset",
+    "image",
+]);
+
+function isFillableInputElement(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    const tag = String(el.tagName || "").toUpperCase();
+    if (tag === "INPUT") {
+        const type = String(el.type || el.getAttribute?.("type") || "text").toLowerCase();
+        return !NON_FILLABLE_INPUT_TYPES.has(type);
+    }
+    return tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function isInlineEditableTrigger(el) {
+    if (!el || typeof el.closest !== "function") return false;
+    return Boolean(
+        el.closest(".o_field_x2many_list_row_add, .o_data_row, .o_data_cell, .o_field_widget")
+    );
+}
+
+function resolveFillTarget(el, doc, { prevActive = null, allowActiveFallback = true } = {}) {
+    if (isFillableInputElement(el)) return el;
+    const nestedNodes = el?.querySelectorAll
+        ? Array.from(el.querySelectorAll("input, textarea, select"))
+        : [el?.querySelector?.("input, textarea, select")].filter(Boolean);
+    const nested = nestedNodes.find(
+        (n) => isFillableInputElement(n) && isElementVisible(n) && !isTutorElement(n)
+    );
+    if (nested) {
+        return nested;
+    }
+    if (allowActiveFallback) {
+        const active = doc?.activeElement;
+        const focusMoved = Boolean(active && (active !== prevActive || el?.contains?.(active)));
+        if (focusMoved && isFillableInputElement(active) && isElementVisible(active) && !isTutorElement(active)) {
+            return active;
+        }
+    }
+    return null;
+}
+
 function setNativeInputValue(el, value) {
+    if (!el || !isFillableInputElement(el)) return false;
     const strVal = String(value ?? "");
-    const win = globalThis.window;
-    const proto =
-        el.tagName === "TEXTAREA"
-            ? win?.HTMLTextAreaElement?.prototype
-            : el.tagName === "SELECT"
-              ? win?.HTMLSelectElement?.prototype
-              : win?.HTMLInputElement?.prototype;
+    const tag = String(el.tagName || "").toUpperCase();
+    const win = el?.ownerDocument?.defaultView || globalThis.window;
+    let proto = null;
+    if (tag === "TEXTAREA" && (!win?.HTMLTextAreaElement || el instanceof win.HTMLTextAreaElement)) {
+        proto = win?.HTMLTextAreaElement?.prototype || null;
+    } else if (tag === "SELECT" && (!win?.HTMLSelectElement || el instanceof win.HTMLSelectElement)) {
+        proto = win?.HTMLSelectElement?.prototype || null;
+    } else if (tag === "INPUT" && (!win?.HTMLInputElement || el instanceof win.HTMLInputElement)) {
+        proto = win?.HTMLInputElement?.prototype || null;
+    }
     const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, "value") : null;
+    let wrote = false;
     if (descriptor?.set) {
-        descriptor.set.call(el, strVal);
+        try {
+            descriptor.set.call(el, strVal);
+            wrote = true;
+        } catch {
+            try {
+                el.value = strVal;
+                wrote = true;
+            } catch {
+                return false;
+            }
+        }
     } else {
-        el.value = strVal;
+        try {
+            el.value = strVal;
+            wrote = true;
+        } catch {
+            return false;
+        }
     }
     const EventCtor = globalThis.Event;
-    if (EventCtor) {
+    if (wrote && EventCtor && el.dispatchEvent) {
         el.dispatchEvent(new EventCtor("input", { bubbles: true }));
         el.dispatchEvent(new EventCtor("change", { bubbles: true }));
     }
+    return wrote;
 }
 
 async function dismissOdooErrorModalIfPresent() {
@@ -532,24 +602,91 @@ export async function executeCreatorDomAction(
             }
         }
     } else if (action.action_type === "fill") {
-        el.focus?.();
-        el.click?.();
-        if (el.tagName.toLowerCase() === "select") {
+        let targetInput = resolveFillTarget(el, doc, { allowActiveFallback: false });
+        if (targetInput) {
+            if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+                return { succeeded: false, error: "Refusing to fill sensitive field", candidate };
+            }
+            targetInput.focus?.();
+            targetInput.click?.();
+        } else {
+            if (!isInlineEditableTrigger(el)) {
+                return {
+                    succeeded: false,
+                    error: `Target "${candidate.label || idx}" is not a fillable input`,
+                    candidate,
+                };
+            }
+            const prevActive = doc.activeElement;
+            el.focus?.();
+            el.click?.();
+            await sleep(250);
+            if (isAborted?.()) return { succeeded: false, error: "Aborted", candidate };
+            targetInput = resolveFillTarget(el, doc, { prevActive, allowActiveFallback: true });
+            if (!targetInput) {
+                return {
+                    succeeded: false,
+                    error: `Target "${candidate.label || idx}" is not a fillable input`,
+                    candidate,
+                };
+            }
+            if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+                return { succeeded: false, error: "Refusing to fill sensitive field", candidate };
+            }
+        }
+        let wrote = false;
+        if (String(targetInput.tagName || "").toUpperCase() === "SELECT") {
             const targetText = String(action.value ?? "").toLowerCase();
-            const matched = Array.from(el.options || []).find(
+            const matched = Array.from(targetInput.options || []).find(
                 (o) => o.text.toLowerCase().includes(targetText) || o.value.toLowerCase() === targetText
             );
-            setNativeInputValue(el, matched ? matched.value : el.options?.[1]?.value || "");
+            wrote = setNativeInputValue(
+                targetInput,
+                matched ? matched.value : targetInput.options?.[1]?.value || ""
+            );
         } else {
-            setNativeInputValue(el, action.value ?? "");
-            el.blur?.();
+            wrote = setNativeInputValue(targetInput, action.value ?? "");
+            targetInput.blur?.();
+        }
+        if (!wrote) {
+            return { succeeded: false, error: `Could not write value to "${candidate.label || idx}"`, candidate };
         }
         await sleep(400);
     } else if (action.action_type === "select_many2one") {
-        el.focus?.();
-        el.click?.();
-        if (action.value) {
-            setNativeInputValue(el, action.value);
+        let targetInput = resolveFillTarget(el, doc, { allowActiveFallback: false });
+        if (targetInput) {
+            if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+                return { succeeded: false, error: "Refusing to fill sensitive field", candidate };
+            }
+            targetInput.focus?.();
+            targetInput.click?.();
+        } else {
+            if (!isInlineEditableTrigger(el)) {
+                return {
+                    succeeded: false,
+                    error: `Target "${candidate.label || idx}" is not a fillable input`,
+                    candidate,
+                };
+            }
+            const prevActive = doc.activeElement;
+            el.focus?.();
+            el.click?.();
+            await sleep(250);
+            if (isAborted?.()) return { succeeded: false, error: "Aborted", candidate };
+            targetInput = resolveFillTarget(el, doc, { prevActive, allowActiveFallback: true });
+            if (!targetInput) {
+                return {
+                    succeeded: false,
+                    error: `Target "${candidate.label || idx}" is not a fillable input`,
+                    candidate,
+                };
+            }
+            if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+                return { succeeded: false, error: "Refusing to fill sensitive field", candidate };
+            }
+        }
+        if (action.value && !setNativeInputValue(targetInput, action.value)) {
+            return { succeeded: false, error: `Could not write value to "${candidate.label || idx}"`, candidate };
         }
         await sleep(650);
         const opts = Array.from(
@@ -569,8 +706,8 @@ export async function executeCreatorDomAction(
         } else {
             const KeyboardEventCtor = globalThis.KeyboardEvent;
             if (KeyboardEventCtor) {
-                el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "ArrowDown", bubbles: true }));
-                el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
+                targetInput.dispatchEvent(new KeyboardEventCtor("keydown", { key: "ArrowDown", bubbles: true }));
+                targetInput.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
             } else {
                 return { succeeded: false, error: "No autocomplete option available", candidate };
             }
@@ -580,12 +717,20 @@ export async function executeCreatorDomAction(
         el.click();
         await sleep(350);
     } else if (action.action_type === "press_enter") {
-        el.focus?.();
-        if (action.value) setNativeInputValue(el, action.value);
+        const targetInput = resolveFillTarget(el, doc, { allowActiveFallback: false }) || el;
+        if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+            return { succeeded: false, error: "Refusing to interact with sensitive field", candidate };
+        }
+        targetInput.focus?.();
+        if (action.value && isFillableInputElement(targetInput)) {
+            if (!setNativeInputValue(targetInput, action.value)) {
+                return { succeeded: false, error: `Could not write value to "${candidate.label || idx}"`, candidate };
+            }
+        }
         const KeyboardEventCtor = globalThis.KeyboardEvent;
         if (KeyboardEventCtor) {
-            el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
-            el.dispatchEvent(new KeyboardEventCtor("keyup", { key: "Enter", bubbles: true }));
+            targetInput.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
+            targetInput.dispatchEvent(new KeyboardEventCtor("keyup", { key: "Enter", bubbles: true }));
         }
         await sleep(600);
     } else {

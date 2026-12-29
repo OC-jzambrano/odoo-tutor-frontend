@@ -221,4 +221,146 @@ describe("ai_creator_runner", () => {
             globalThis.document = origDoc;
         }
     });
+
+    it("handles fill on non-input elements without throwing Illegal invocation and falls back to inline activeElement", async () => {
+        const origDoc = globalThis.document;
+        const origWin = globalThis.window;
+
+        class FakeHTMLInputElement {}
+        Object.defineProperty(FakeHTMLInputElement.prototype, "value", {
+            set(v) {
+                if (!(this instanceof FakeHTMLInputElement)) {
+                    throw new TypeError("Illegal invocation");
+                }
+                this._val = v;
+            },
+            get() {
+                return this._val || "";
+            },
+            configurable: true,
+        });
+
+        let btnClicked = false;
+        const confirmBtn = {
+            tagName: "BUTTON",
+            isConnected: true,
+            classList: { contains: () => false },
+            getAttribute: (k) => (k === "data-ai-creator-idx" ? "0" : null),
+            getBoundingClientRect: () => ({ width: 100, height: 24, left: 0, top: 0 }),
+            closest: () => null,
+            querySelectorAll: () => [],
+            focus: () => {},
+            click: () => {
+                btnClicked = true;
+            },
+        };
+
+        const anchorEl = {
+            tagName: "A",
+            isConnected: true,
+            classList: { contains: () => false },
+            getAttribute: (k) => (k === "data-ai-creator-idx" ? "0" : null),
+            getBoundingClientRect: () => ({ width: 100, height: 24, left: 0, top: 0 }),
+            closest: (sel) => (sel.includes(".o_field_x2many_list_row_add") ? {} : null),
+            querySelectorAll: () => [],
+            focus: () => {},
+            click: () => {},
+        };
+
+        globalThis.window = { HTMLInputElement: FakeHTMLInputElement };
+        globalThis.document = {
+            activeElement: null,
+            querySelectorAll: (sel) => (sel === "[data-ai-creator-idx]" ? [confirmBtn] : []),
+        };
+
+        try {
+            // Non-inline button fails fast WITHOUT clicking it
+            const resBtn = await executeCreatorDomAction(
+                { elements: [{ index: 0, label: "Confirm", kind: "button" }] },
+                { action_type: "fill", element_index: 0, value: "Test" },
+                { showCursor: false }
+            );
+            expect(resBtn.succeeded).toBe(false);
+            expect(btnClicked).toBe(false);
+
+            // Stale activeElement is NOT overwritten if inline click does not move focus
+            const prevInput = new FakeHTMLInputElement();
+            prevInput.tagName = "INPUT";
+            prevInput.type = "text";
+            prevInput.isConnected = true;
+            prevInput.classList = { contains: () => false };
+            prevInput.getAttribute = () => null;
+            prevInput.getBoundingClientRect = () => ({ width: 120, height: 28, left: 0, top: 0 });
+            prevInput.closest = () => null;
+            prevInput.value = "Existing Customer";
+
+            globalThis.document = {
+                activeElement: prevInput,
+                querySelectorAll: (sel) => (sel === "[data-ai-creator-idx]" ? [anchorEl] : []),
+            };
+            const resStale = await executeCreatorDomAction(
+                { elements: [{ index: 0, label: "Add a product", kind: "button" }] },
+                { action_type: "fill", element_index: 0, value: "Acoustic Bloc Screens" },
+                { showCursor: false }
+            );
+            expect(resStale.succeeded).toBe(false);
+            expect(prevInput.value).toBe("Existing Customer");
+
+            // Clicking an inline One2Many trigger that moves focus to a new <input> succeeds
+            const inlineInput = new FakeHTMLInputElement();
+            inlineInput.tagName = "INPUT";
+            inlineInput.type = "text";
+            inlineInput.isConnected = true;
+            inlineInput.classList = { contains: () => false };
+            inlineInput.getAttribute = () => null;
+            inlineInput.getBoundingClientRect = () => ({ width: 120, height: 28, left: 0, top: 0 });
+            inlineInput.closest = () => null;
+            inlineInput.dispatchEvent = () => {};
+            inlineInput.blur = () => {};
+            anchorEl.click = () => {
+                globalThis.document.activeElement = inlineInput;
+            };
+
+            const resWithInline = await executeCreatorDomAction(
+                { elements: [{ index: 0, label: "Add a product", kind: "button" }] },
+                { action_type: "fill", element_index: 0, value: "Acoustic Bloc Screens" },
+                { showCursor: false }
+            );
+            expect(resWithInline.succeeded).toBe(true);
+            expect(inlineInput.value).toBe("Acoustic Bloc Screens");
+
+            // press_enter refuses to interact with sensitive nested input
+            const secretInp = new FakeHTMLInputElement();
+            secretInp.tagName = "INPUT";
+            secretInp.type = "password";
+            secretInp.isConnected = true;
+            secretInp.classList = { contains: () => false };
+            secretInp.getAttribute = (k) => (k === "name" ? "api_key" : null);
+            secretInp.getBoundingClientRect = () => ({ width: 120, height: 28, left: 0, top: 0 });
+            secretInp.closest = () => null;
+            const wrapper = {
+                tagName: "DIV",
+                isConnected: true,
+                classList: { contains: () => false },
+                getAttribute: (k) => (k === "data-ai-creator-idx" ? "0" : null),
+                getBoundingClientRect: () => ({ width: 120, height: 28, left: 0, top: 0 }),
+                closest: () => null,
+                querySelectorAll: () => [secretInp],
+            };
+            globalThis.document = {
+                activeElement: null,
+                querySelectorAll: (sel) => (sel === "[data-ai-creator-idx]" ? [wrapper] : []),
+            };
+            const resSecret = await executeCreatorDomAction(
+                { elements: [{ index: 0, label: "Key", kind: "field" }] },
+                { action_type: "press_enter", element_index: 0, value: "secret" },
+                { showCursor: false }
+            );
+            expect(resSecret.succeeded).toBe(false);
+            expect(resSecret.error).toMatch(/sensitive/i);
+        } finally {
+            globalThis.document = origDoc;
+            globalThis.window = origWin;
+        }
+    });
 });
