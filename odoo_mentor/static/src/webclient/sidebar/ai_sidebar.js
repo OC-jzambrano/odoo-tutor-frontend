@@ -6514,6 +6514,23 @@ export class AiSidebar extends Component {
                     if (isAborted()) return;
                 }
 
+                const rawKind =
+                    cand.kind === "dropdown_item"
+                        ? "menu"
+                        : cand.kind === "modal_button"
+                          ? "button"
+                          : cand.kind === "row"
+                            ? "record"
+                            : cand.kind === "checkbox" || cand.kind === "search"
+                              ? "field"
+                              : ["menu", "button", "field", "tab", "record", "list_selection"].includes(
+                                      cand.kind
+                                  )
+                                ? cand.kind
+                                : stepAction === "change"
+                                  ? "field"
+                                  : "button";
+
                 rawSteps.push({
                     action: stepAction,
                     instruction:
@@ -6523,8 +6540,8 @@ export class AiSidebar extends Component {
                     field: stepAction === "change" ? cand.name || null : null,
                     target_key: targetKey,
                     label: cand.label || cand.name || "",
-                    kind: cand.kind || "button",
-                    value_mode: stepAction === "change" ? "any_non_empty" : null,
+                    kind: rawKind,
+                    value_mode: stepAction === "change" ? "non_empty" : null,
                     visual_checkpoint: Boolean(action.is_business_milestone),
                     visual_criteria: action.is_business_milestone
                         ? bp.business_oracle?.expected_visual_criteria || null
