@@ -197,6 +197,19 @@ def test_visual_check_and_ai_creator_proxies_security_contracts():
     assert "allow_redirects=False" in plan_route
     assert 'f"{base_path}/ai-creator/plan"' in plan_route
 
+    # Companion in-browser AI Creator proxy routes must share RBAC & allow_redirects=False
+    for route_path in (
+        "/ai_chat/recording_drafts/ai_creator/decide_action",
+        "/ai_chat/recording_drafts/ai_creator/compile",
+        "/ai_chat/recording_drafts/ai_creator/heal_step",
+    ):
+        assert route_path in controller
+    helper_block = controller.split("def _ai_creator_json_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert 'self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")' in helper_block
+    assert "allow_redirects=False" in helper_block
+
     strip_helper = controller.split("def _strip_rejected_draft_step_fields", 1)[1].split(
         "@http.route", 1
     )[0]
@@ -313,6 +326,55 @@ def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
     assert calls[-1]["json"]["lang"] == "es"
     assert calls[-1]["json"]["max_steps"] == 10
     assert calls[-1]["allow_redirects"] is False
+
+    # Stage 2 decide_action forwards remaining_steps and strips SVG screenshot
+    dec_res = ctrl.ai_creator_decide_action_proxy(
+        blueprint={"title": "Test"},
+        observation={
+            "url": "http://odoo/odoo/hr",
+            "elements": [],
+            "screenshot_data_uri": "data:image/svg+xml;base64,PHN2Zz4=",
+        },
+        history=[],
+        remaining_steps=6,
+    )
+    assert dec_res["ok"] is True
+    assert calls[-1]["url"] == "https://backend.example/recording-drafts/ai-creator/decide-action"
+    assert calls[-1]["json"]["remaining_steps"] == 6
+    assert calls[-1]["json"]["observation"]["screenshot_data_uri"] is None
+
+    # Stage 3 compile rejects empty raw_steps or SVG final_screenshot with 422
+    assert ctrl.ai_creator_compile_proxy(blueprint={}, raw_steps=[])["status"] == 422
+    assert (
+        ctrl.ai_creator_compile_proxy(
+            blueprint={},
+            raw_steps=[{"action": "click", "label": "New"}],
+            final_screenshot="data:image/svg+xml;base64,PHN2Zz4=",
+        )["status"]
+        == 422
+    )
+    comp_res = ctrl.ai_creator_compile_proxy(
+        blueprint={"title": "Test"},
+        raw_steps=[{"action": "click", "label": "New", "reference_screenshot": "data:image/jpeg;base64,/9j/4AAQ"}],
+        final_screenshot="data:image/jpeg;base64,/9j/4AAQ",
+    )
+    assert comp_res["ok"] is True
+    assert calls[-1]["url"] == "https://backend.example/recording-drafts/ai-creator/compile"
+    assert "raw_steps" in calls[-1]["json"]
+    assert calls[-1]["json"]["final_screenshot"] == "data:image/jpeg;base64,/9j/4AAQ"
+
+    # Stage 4 heal_step clamps failed_step_index and defaults blank failure_reason
+    heal_res = ctrl.ai_creator_heal_step_proxy(
+        blueprint={"title": "Test"},
+        failed_step_index=-5,
+        failed_step={"id": "s1"},
+        failure_reason="   ",
+        observation={"url": "http://odoo/odoo/hr", "elements": []},
+    )
+    assert heal_res["ok"] is True
+    assert calls[-1]["url"] == "https://backend.example/recording-drafts/ai-creator/heal-step"
+    assert calls[-1]["json"]["failed_step_index"] == 0
+    assert calls[-1]["json"]["failure_reason"] == "Step verification failed"
 
 
 

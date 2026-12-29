@@ -3092,3 +3092,93 @@ msgstr "ej. Crear un nuevo departamento en Empleados y asignar un responsable"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "e.g. purchase, stock, crm, sale, hr, account"
 msgstr "ej. purchase, stock, crm, sale, hr, account"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Create and Verify with AI"
+msgstr "Crear y probar con IA"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Creating and verifying..."
+msgstr "Creando y probando..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Generate plan only"
+msgstr "Solo generar plan"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Exercise Created and Verified!"
+msgstr "¡Ejercicio creado y verificado!"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Exercise Created (Review Needed)"
+msgstr "Ejercicio creado (requiere revisión)"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Stage 1/4: Planning exercise blueprint..."
+msgstr "Etapa 1/4: Planificando ejercicio..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Stage 2/4: Exploring Odoo (step %s)..."
+msgstr "Etapa 2/4: Explorando Odoo (paso %s)..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Stage 3/4: Compiling & verifying with Visual Oracle..."
+msgstr "Etapa 3/4: Compilando y verificando con Oráculo Visual..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Stage 4/4: Running fast verification test..."
+msgstr "Etapa 4/4: Ejecutando prueba rápida de verificación..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "AI Action Decider failed during exploration."
+msgstr "Falló la decisión de acción IA durante la exploración."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not compile exercise from recorded steps."
+msgstr "No se pudo compilar el ejercicio a partir de los pasos grabados."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "AI Exercise created & verified! Loaded into Recorder."
+msgstr "¡Ejercicio IA creado y verificado! Cargado en el Grabador."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "AI Exercise created and loaded into Recorder (review steps)."
+msgstr "Ejercicio IA creado y cargado en el Grabador (revisar pasos)."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Score: %s/100"
+msgstr "Puntuación: %s/100"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Open in Recorder"
+msgstr "Abrir en el Grabador"
