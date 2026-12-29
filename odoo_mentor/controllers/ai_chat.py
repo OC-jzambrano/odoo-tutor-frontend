@@ -1,9 +1,9 @@
-from collections.abc import Mapping
 import json
 import logging
 import os
 import time
 import uuid
+from collections.abc import Mapping
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
@@ -991,6 +991,60 @@ class AiChatController(http.Controller):
                 "ok": False,
                 "data": {"verdict": "uncertain", "confidence": 0.0, "degraded": True},
                 "degraded": True,
+            }
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/plan",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_plan_proxy(self, prompt="", module="", max_steps=10, **kwargs):
+        """Proxy AI Exercise Creator Stage 1 planning with auto-detected Odoo version & lang."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        if not isinstance(prompt, str):
+            return {"error": "Prompt must be at least 4 characters", "status": 422}
+        clean_prompt = prompt.strip()[:600]
+        if len(clean_prompt) < 4:
+            return {"error": "Prompt must be at least 4 characters", "status": 422}
+        clean_module = (
+            module.strip()[:80] if isinstance(module, str) else ""
+        ) or "general"
+        if isinstance(max_steps, bool):
+            resolved_max_steps = 10
+        else:
+            try:
+                resolved_max_steps = max(2, min(int(max_steps or 10), 12))
+            except (TypeError, ValueError):
+                resolved_max_steps = 10
+        lang_short, _ = self._get_user_lang_info()
+        detected_version = current_odoo_major_version()
+
+        base_path, headers = ctx
+        payload = {
+            "prompt": clean_prompt,
+            "module": clean_module,
+            "odoo_version": detected_version,
+            "lang": lang_short,
+            "max_steps": resolved_max_steps,
+            "include_golden_examples": True,
+        }
+        try:
+            response = requests.post(
+                f"{base_path}/ai-creator/plan",
+                json=payload,
+                headers=headers,
+                timeout=(3, 25),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "error": "AI Exercise Creator service unavailable",
+                "status": 502,
             }
 
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
