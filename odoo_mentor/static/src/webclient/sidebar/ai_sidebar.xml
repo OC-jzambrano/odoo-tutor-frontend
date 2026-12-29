@@ -1542,7 +1542,7 @@
                     </div>
 
                     <!-- Track Progress panel (Student "My progress" + Admin/Partner "Team adoption") -->
-                    <div t-if="this.state.showProgressPanel and !this.showOnboardingOverlay"
+                    <div t-if="this.state.showProgressPanel and !this.state.showRecorderPanel and !this.showOnboardingOverlay"
                          class="o_ai_progress_panel flex-grow-1 d-flex flex-column h-100">
                         <div class="ai-progress-header">
                             <div class="ai-progress-tabs" role="tablist">
@@ -1625,6 +1625,7 @@
                                         </div>
                                         <button type="button"
                                                 class="btn btn-sm btn-primary mt-2 w-100"
+                                                t-att-disabled="this.state.isLoading"
                                                 t-on-click.stop.prevent="() => this.onStartRecommendedExercise(sp.next_recommended)">
                                             <t t-out="this.translate('Practice now')"/>
                                             <span aria-hidden="true"> →</span>
@@ -1716,10 +1717,10 @@
                                     <i class="fa fa-refresh tutor-oi-spinner me-2" aria-hidden="true"/>
                                     <t t-out="this.translate('Loading team adoption metrics...')"/>
                                 </div>
-                                <div t-elif="this.state.teamProgressError" class="alert alert-warning py-2 px-3 small mb-2" role="alert">
+                                <div t-if="this.state.teamProgressError" class="alert alert-warning py-2 px-3 small mb-2" role="alert">
                                     <t t-out="this.state.teamProgressError"/>
                                 </div>
-                                <t t-elif="this.state.teamProgressData">
+                                <t t-if="this.state.teamProgressData">
                                     <t t-set="td" t-value="this.state.teamProgressData"/>
                                     <div class="ai-progress-kpi-grid">
                                         <div class="ai-progress-kpi-tile">

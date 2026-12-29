@@ -1920,7 +1920,7 @@ class AiChatController(http.Controller):
                 name = str(m["name"]).strip()
                 if not name:
                     continue
-                add_len = len(name) + (1 if parts else 0)
+                add_len = len(name) + (3 if parts else 0)
                 if used + add_len > budget:
                     break
                 parts.append(name)

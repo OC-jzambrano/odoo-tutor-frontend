@@ -5024,6 +5024,11 @@
     background-color: #1e293b;
     color: #f1f5f9;
     border-color: rgba(148, 163, 184, 0.35);
+    color-scheme: dark;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel .btn-outline-primary {
+    color: #93c5fd;
+    border-color: rgba(96, 165, 250, 0.55);
 }
 #offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel .btn-dark {
     background-color: #2563eb;

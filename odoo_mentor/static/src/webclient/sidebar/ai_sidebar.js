@@ -4429,7 +4429,10 @@ export class AiSidebar extends Component {
         const head = document.createElement("div");
         head.className = "ai-progress-chat-head";
         const titleEl = document.createElement("strong");
-        titleEl.textContent = progressCard.title;
+        titleEl.textContent =
+            progressCard.title === "Your Progress Summary"
+                ? this.translate("Your Progress Summary")
+                : progressCard.title;
         const pctEl = document.createElement("span");
         pctEl.className = "ai-progress-chat-pct";
         pctEl.textContent = `${progressCard.completion_pct}%`;
@@ -6072,6 +6075,7 @@ export class AiSidebar extends Component {
             hideTargetHintOverlay();
             this.state.dryRunPaused = true;
             this.state.dryRunEditStepId = targetStepId;
+            this.state.showProgressPanel = false;
             this.state.showRecorderPanel = true;
             this.state.recorderReviewTab = false;
             this._emitDryRunState();
