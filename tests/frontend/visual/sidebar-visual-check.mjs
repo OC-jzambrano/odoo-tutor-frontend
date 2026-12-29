@@ -227,7 +227,7 @@ function buildFeatureQuestHtml({ theme = "light", sidebarWidth = "600px" } = {})
 </style></head>
 <body><div class="offcanvas offcanvas-end d-flex flex-column show ${isDark ? "is-dark-theme" : "is-light-theme"}" id="offcanvasAiSidebar" style="width:${sidebarWidth}">
   <div class="offcanvas-header ai-sidebar-header"><div class="ai-sidebar-header-main"><div class="ai-sidebar-brand"><span class="ai-sidebar-brand-mark">💬</span><div class="ai-sidebar-brand-copy"><h5 class="offcanvas-title" style="margin:0">Odoo Tutor</h5><div class="ai-sidebar-subtitle">Quotations / New</div></div></div></div><div class="ai-sidebar-header-actions"><a class="ai-sidebar-upgrade">Upgrade</a><button type="button" class="btn ai-sidebar-recorder-toggle">Record an exercise</button><button type="button" class="btn ai-sidebar-reset">↻</button></div></div>
-  <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column h-100"><div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100"><div class="ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative"><div id="chat-ui-container" class="h-100"><div class="nlux-AiChat-root nlux-theme-nova"><div class="nlux-chatRoom-container"><div class="nlux-conversation-container"><div class="nlux-chatSegments-container"><div class="nlux-chatSegment"><div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item"><div class="nlux-comp-message"><div class="nlux-markdown-container ai-quest-card" role="region"><div class="ai-quest-lead">Welcome, <strong>Juan</strong>! Learn Odoo by doing — start a live exercise below or ask any question about this screen.</div><section class="ai-quest-section" data-quest-carousel><h3 class="ai-quest-heading">Guided exercises</h3><div class="ai-quest-list" role="group" aria-live="polite"><button class="ai-quest-item is-featured"><span class="ai-quest-copy"><span class="ai-quest-category">Sales · 15 steps</span><span class="ai-quest-title">Create a sales quotation</span><span class="ai-quest-sub">Structure a quotation using section and note lines alongside product lines, then confirm it</span></span><span class="ai-quest-cta">Start →</span></button></div><div class="ai-quest-carousel-controls" aria-hidden="true"><span class="ai-quest-indicator is-active"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span><span class="ai-quest-indicator"></span></div></section><h3 class="ai-quest-heading">General questions to ask</h3><div class="ai-quest-questions"><button>How do pricelists and discounts work in Sales?</button><button>What can I do on this screen?</button><button>How do I set up CRM stages for my team?</button></div></div></div></div></div></div></div></div></div></div>
+  <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column h-100"><div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100"><div class="ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative"><div id="chat-ui-container" class="h-100"><div class="nlux-AiChat-root nlux-theme-nova"><div class="nlux-chatRoom-container"><div class="nlux-conversation-container"><div class="nlux-chatSegments-container"><div class="nlux-chatSegment"><div class="nlux-comp-chatItem nlux-comp-chatItem--received nlux-comp-chatItem--bubblesLayout ai-quest-chat-item"><div class="nlux-comp-message"><div class="nlux-markdown-container ai-quest-card" role="region"><div class="ai-quest-lead">Welcome, <strong>Juan</strong>! Learn Odoo by doing — start a live exercise below or ask any question about this screen.</div><section class="ai-quest-section" data-quest-carousel><h3 class="ai-quest-heading">Guided exercises</h3><div class="ai-quest-list" role="group" aria-live="polite"><button class="ai-quest-item is-featured"><span class="ai-quest-copy"><span class="ai-quest-category">Sales · 15 steps</span><span class="ai-quest-title">Create a sales quotation</span><span class="ai-quest-sub">Structure a quotation using section and note lines alongside product lines, then confirm it</span></span><span class="ai-quest-cta">Start →</span></button></div><div class="ai-quest-carousel-controls"><button type="button" class="ai-quest-indicator is-active" aria-label="Exercise 1"></button><button type="button" class="ai-quest-indicator" aria-label="Exercise 2"></button><button type="button" class="ai-quest-indicator" aria-label="Exercise 3"></button><button type="button" class="ai-quest-indicator" aria-label="Exercise 4"></button><button type="button" class="ai-quest-indicator" aria-label="Exercise 5"></button></div></section><h3 class="ai-quest-heading">General questions to ask</h3><div class="ai-quest-questions"><button>How do pricelists and discounts work in Sales?</button><button>What can I do on this screen?</button><button>How do I set up CRM stages for my team?</button></div></div></div></div></div></div></div></div></div></div>
 </div></body></html>`;
 }
 
@@ -1227,7 +1227,12 @@ async function run() {
         metrics = await page.evaluate(() => {
           const sidebar = document.querySelector("#offcanvasAiSidebar");
           const card = document.querySelector(".ai-quest-card");
+          const heading = card.querySelector(".ai-quest-heading");
           const item = document.querySelector(".ai-quest-item");
+          const itemTitle = item.querySelector(".ai-quest-title");
+          const itemCta = item.querySelector(".ai-quest-cta");
+          const indicator = card.querySelector(".ai-quest-indicator");
+          const questionBtn = card.querySelector(".ai-quest-questions button");
           const cardRect = card.getBoundingClientRect();
           const itemRect = item.getBoundingClientRect();
           const arrows = card.querySelectorAll(".ai-quest-nav").length;
@@ -1239,11 +1244,28 @@ async function run() {
             arrows,
             sections,
             dots,
+            cursors: {
+              card: getComputedStyle(card).cursor,
+              heading: heading ? getComputedStyle(heading).cursor : null,
+              item: getComputedStyle(item).cursor,
+              itemTitle: itemTitle ? getComputedStyle(itemTitle).cursor : null,
+              itemCta: itemCta ? getComputedStyle(itemCta).cursor : null,
+              indicator: indicator ? getComputedStyle(indicator).cursor : null,
+              questionBtn: questionBtn ? getComputedStyle(questionBtn).cursor : null,
+            },
             horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
           };
         });
         if (metrics.arrows !== 0 || metrics.sections !== 1 || metrics.dots < 2) {
           failures.push(`${scenario.name}: expected one automatic carousel with dot indicators and no arrow controls`);
+        }
+        if (metrics.cursors.card !== "default" || metrics.cursors.heading !== "default") {
+          failures.push(`${scenario.name}: welcome card/heading cursor should be default, got ${JSON.stringify(metrics.cursors)}`);
+        }
+        for (const key of ["item", "itemTitle", "itemCta", "indicator", "questionBtn"]) {
+          if (metrics.cursors[key] !== "pointer") {
+            failures.push(`${scenario.name}: welcome interactive element "${key}" cursor is "${metrics.cursors[key]}", expected "pointer"`);
+          }
         }
         if (metrics.horizontalOverflow) failures.push(`${scenario.name}: sidebar has horizontal overflow`);
       } else if (scenario.kind === "onboarding") {
@@ -1472,6 +1494,26 @@ async function run() {
               fitsSidebar: rewardCardRect.right <= sidebarRect.right + 1,
             } : null,
             yesBtnColor: yesStyle.color,
+            cursors: {
+              quotaBtn: btnStyle.cursor,
+              missingBtn: missingBtnStyle ? missingBtnStyle.cursor : null,
+              missingBtnSpan: missingBtn?.querySelector("span")
+                ? getComputedStyle(missingBtn.querySelector("span")).cursor
+                : null,
+              missingCard: missingCard ? getComputedStyle(missingCard).cursor : null,
+              rewardCard: rewardCard ? getComputedStyle(rewardCard).cursor : null,
+              rewardBtn: rewardBtnStyle ? rewardBtnStyle.cursor : null,
+              rewardBtnSpan: rewardBtn?.querySelector("span")
+                ? getComputedStyle(rewardBtn.querySelector("span")).cursor
+                : null,
+              yesBtn: yesStyle.cursor,
+              markdownParagraph: markdownItem?.querySelector("p")
+                ? getComputedStyle(markdownItem.querySelector("p")).cursor
+                : null,
+              markdownParagraphUserSelect: markdownItem?.querySelector("p")
+                ? getComputedStyle(markdownItem.querySelector("p")).userSelect
+                : null,
+            },
             markdownBoldCount: strongCount,
             hasRawAsterisks: markdownText.includes("**"),
             horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
@@ -1509,6 +1551,24 @@ async function run() {
         failures.push(`${scenario.name}: markdown bold failed (strong=${metrics.markdownBoldCount}, rawAsterisks=${metrics.hasRawAsterisks})`);
       }
       if (scenario.kind === "sidebar") {
+        if (metrics.cursors) {
+          for (const key of ["quotaBtn", "missingBtn", "missingBtnSpan", "rewardBtn", "rewardBtnSpan", "yesBtn"]) {
+            if (metrics.cursors[key] !== "pointer") {
+              failures.push(`${scenario.name}: interactive "${key}" cursor is "${metrics.cursors[key]}", expected "pointer"`);
+            }
+          }
+          for (const key of ["missingCard", "rewardCard"]) {
+            if (metrics.cursors[key] !== "default") {
+              failures.push(`${scenario.name}: non-editable "${key}" cursor is "${metrics.cursors[key]}", expected "default"`);
+            }
+          }
+          if (metrics.cursors.markdownParagraph !== "text") {
+            failures.push(`${scenario.name}: markdown paragraph cursor is "${metrics.cursors.markdownParagraph}", expected "text"`);
+          }
+          if (metrics.cursors.markdownParagraphUserSelect !== "text") {
+            failures.push(`${scenario.name}: markdown paragraph userSelect is "${metrics.cursors.markdownParagraphUserSelect}", expected "text"`);
+          }
+        }
         const mc = metrics.missingModuleCard;
         if (!mc) {
           failures.push(`${scenario.name}: missingModuleCard not rendered`);
