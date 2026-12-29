@@ -32,6 +32,7 @@
                             <div class="ai-sidebar-subtitle">
                                 <t t-if="this.showOnboardingOverlay" t-out="this.translate('Workspace setup')"/>
                                 <t t-elif="this.state.showRecorderPanel" t-out="this.translate('Recorder workspace for guided flows')"/>
+                                <t t-elif="this.state.showProgressPanel" t-out="this.translate('Learning progress and team adoption')"/>
                                 <t t-else="" t-out="this.currentRouteLabel"/>
                             </div>
                         </div>
@@ -39,7 +40,18 @@
                 </div>
 
                 <div class="ai-sidebar-header-actions">
-                    <a t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
+                    <a t-if="!this.state.showRecorderPanel and !this.state.showProgressPanel and !this.showOnboardingOverlay" class="ai-sidebar-upgrade" t-att-href="this.plansUrl" target="_blank" rel="noopener noreferrer" t-out="this.translate('Upgrade')"/>
+
+                    <button
+                        t-if="!this.showOnboardingOverlay"
+                        type="button"
+                        class="btn ai-sidebar-progress-toggle"
+                        t-att-class="this.state.showProgressPanel ? 'is-active' : ''"
+                        t-on-click.stop.prevent="this.toggleProgressPanel"
+                    >
+                        <t t-if="this.state.showProgressPanel" t-out="this.translate('Back to chat')"/>
+                        <t t-else="" t-out="this.translate('My progress')"/>
+                    </button>
 
                     <button
                         t-if="this.state.canSeeRecorderToggle and !this.showOnboardingOverlay"
@@ -51,7 +63,7 @@
                         <t t-else="" t-out="this.translate('Record an exercise')"/>
                     </button>
                     <button
-                        t-if="!this.state.showRecorderPanel and !this.showOnboardingOverlay"
+                        t-if="!this.state.showRecorderPanel and !this.state.showProgressPanel and !this.showOnboardingOverlay"
                         type="button"
                         class="btn rounded-circle p-1 btn-refresh ai-sidebar-reset"
                         t-att-aria-label="this.translate('Reset')"
@@ -1529,8 +1541,279 @@
                         </form>
                     </div>
 
+                    <!-- Track Progress panel (Student "My progress" + Admin/Partner "Team adoption") -->
+                    <div t-if="this.state.showProgressPanel and !this.showOnboardingOverlay"
+                         class="o_ai_progress_panel flex-grow-1 d-flex flex-column h-100">
+                        <div class="ai-progress-header">
+                            <div class="ai-progress-tabs" role="tablist">
+                                <button type="button"
+                                        role="tab"
+                                        class="btn btn-sm"
+                                        t-att-aria-selected="this.state.progressTab === 'me' ? 'true' : 'false'"
+                                        t-att-class="this.state.progressTab === 'me' ? 'btn-dark' : 'btn-outline-secondary'"
+                                        t-on-click.stop.prevent="() => this.setProgressTab('me')">
+                                    <t t-out="this.translate('My progress')"/>
+                                </button>
+                                <button t-if="this.state.canViewTeamProgress"
+                                        type="button"
+                                        role="tab"
+                                        class="btn btn-sm"
+                                        t-att-aria-selected="this.state.progressTab === 'team' ? 'true' : 'false'"
+                                        t-att-class="this.state.progressTab === 'team' ? 'btn-dark' : 'btn-outline-secondary'"
+                                        t-on-click.stop.prevent="() => this.setProgressTab('team')">
+                                    <t t-out="this.translate('Team adoption')"/>
+                                </button>
+                            </div>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-secondary"
+                                    t-att-disabled="this.state.progressTab === 'team' ? this.state.teamProgressLoading : this.state.studentProgressLoading"
+                                    t-att-title="this.translate('Refresh')"
+                                    t-att-aria-label="this.translate('Refresh')"
+                                    t-on-click.stop.prevent="() => this.state.progressTab === 'team' ? this.loadTeamProgress() : this.loadStudentProgress()">
+                                <i t-att-class="(this.state.progressTab === 'team' ? this.state.teamProgressLoading : this.state.studentProgressLoading) ? 'fa fa-refresh tutor-oi-spinner' : 'fa fa-refresh'" aria-hidden="true"/>
+                            </button>
+                        </div>
+
+                        <div class="ai-progress-scroll flex-grow-1 overflow-auto">
+                            <t t-if="this.state.progressTab === 'me'">
+                                <div t-if="this.state.studentProgressLoading and !this.state.studentProgressData" class="ai-progress-empty">
+                                    <i class="fa fa-refresh tutor-oi-spinner me-2" aria-hidden="true"/>
+                                    <t t-out="this.translate('Loading your progress...')"/>
+                                </div>
+                                <div t-elif="this.state.studentProgressError" class="alert alert-warning py-2 px-3 small mb-2" role="alert">
+                                    <t t-out="this.state.studentProgressError"/>
+                                </div>
+                                <t t-elif="this.state.studentProgressData">
+                                    <t t-set="sp" t-value="this.state.studentProgressData"/>
+                                    <div class="ai-progress-hero">
+                                        <div class="ai-progress-hero-top">
+                                            <div>
+                                                <div class="ai-progress-hero-pct" t-out="sp.overall.completion_pct + '%'"/>
+                                                <div class="ai-progress-hero-sub">
+                                                    <t t-out="sp.overall.completed_count + '/' + sp.overall.total_available + ' ' + this.translate('exercises completed')"/>
+                                                </div>
+                                            </div>
+                                            <span t-if="sp.overall.streak_days &gt; 0" class="ai-progress-streak-pill">
+                                                <t t-out="this.translate('Streak: %s d', sp.overall.streak_days)"/>
+                                            </span>
+                                        </div>
+                                        <div class="ai-progress-bar">
+                                            <div class="ai-progress-bar-fill" t-attf-style="width: {{ sp.overall.completion_pct }}%;"/>
+                                        </div>
+                                        <div class="ai-progress-kpi-row">
+                                            <div class="ai-progress-mini-kpi">
+                                                <span class="ai-progress-mini-kpi-val" t-out="sp.overall.mastered_count"/>
+                                                <span class="ai-progress-mini-kpi-lbl" t-out="this.translate('Mastered')"/>
+                                            </div>
+                                            <div class="ai-progress-mini-kpi">
+                                                <span class="ai-progress-mini-kpi-val" t-out="sp.overall.in_progress_count"/>
+                                                <span class="ai-progress-mini-kpi-lbl" t-out="this.translate('In progress')"/>
+                                            </div>
+                                            <div class="ai-progress-mini-kpi">
+                                                <span class="ai-progress-mini-kpi-val" t-out="sp.overall.avg_duration_label"/>
+                                                <span class="ai-progress-mini-kpi-lbl" t-out="this.translate('Avg time')"/>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div t-if="sp.next_recommended" class="ai-progress-card ai-progress-recommended">
+                                        <div class="ai-progress-section-kicker" t-out="this.translate('Next recommended')"/>
+                                        <div class="ai-progress-rec-title" t-out="sp.next_recommended.title"/>
+                                        <div class="ai-progress-rec-meta">
+                                            <span class="ai-progress-module-chip" t-out="sp.next_recommended.module_label"/>
+                                            <span t-if="sp.next_recommended.reason" class="text-muted small" t-out="sp.next_recommended.reason"/>
+                                        </div>
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary mt-2 w-100"
+                                                t-on-click.stop.prevent="() => this.onStartRecommendedExercise(sp.next_recommended)">
+                                            <t t-out="this.translate('Practice now')"/>
+                                            <span aria-hidden="true"> →</span>
+                                        </button>
+                                    </div>
+
+                                    <div t-if="sp.improvement_focus" class="ai-progress-focus-callout">
+                                        <strong class="small" t-out="this.translate('Focus area')"/>
+                                        <div class="small" t-out="sp.improvement_focus.summary"/>
+                                    </div>
+
+                                    <div class="ai-progress-card">
+                                        <div class="ai-progress-section-title" t-out="this.translate('Progress by module')"/>
+                                        <div t-if="!(sp.modules || []).length" class="small text-muted" t-out="this.translate('Complete your first exercise to unlock module stats.')"/>
+                                        <div t-else="" class="d-flex flex-column gap-2">
+                                            <t t-foreach="sp.modules" t-as="mod" t-key="mod.module + '_' + mod_index">
+                                                <div class="ai-progress-mod-row">
+                                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                                        <span class="fw-semibold small" t-out="mod.label"/>
+                                                        <div class="d-flex align-items-center gap-2">
+                                                            <span class="small text-muted" t-out="mod.completed_count + '/' + mod.total_available"/>
+                                                            <span class="ai-progress-badge"
+                                                                  t-att-class="this.getProgressStatusBadgeClass(mod.status)"
+                                                                  t-out="this.getProgressStatusLabel(mod.status)"/>
+                                                        </div>
+                                                    </div>
+                                                    <div class="ai-progress-bar is-thin mt-1">
+                                                        <div class="ai-progress-bar-fill" t-attf-style="width: {{ mod.completion_pct }}%;"/>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-progress-card">
+                                        <div class="ai-progress-section-title" t-out="this.translate('Recent activity')"/>
+                                        <div t-if="!(sp.recent_activity || []).length" class="small text-muted" t-out="this.translate('No recent exercise activity yet.')"/>
+                                        <div t-else="" class="d-flex flex-column gap-2">
+                                            <t t-foreach="sp.recent_activity" t-as="act" t-key="act_index">
+                                                <div class="ai-progress-activity-row">
+                                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                                        <span class="small fw-semibold" t-out="act.title"/>
+                                                        <span class="ai-progress-badge"
+                                                              t-att-class="this.getProgressStatusBadgeClass(act.mastery_level)"
+                                                              t-out="this.getProgressStatusLabel(act.mastery_level)"/>
+                                                    </div>
+                                                    <div class="small text-muted d-flex gap-2 mt-1">
+                                                        <span t-out="act.module_label"/>
+                                                        <span>·</span>
+                                                        <span t-out="act.duration_label"/>
+                                                        <span>·</span>
+                                                        <span t-out="this.translate('%s hints', act.hints_used)"/>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </div>
+                                </t>
+                            </t>
+
+                            <t t-elif="this.state.progressTab === 'team' and this.state.canViewTeamProgress">
+                                <div class="ai-progress-team-filters">
+                                    <div class="btn-group btn-group-sm" role="group" t-att-aria-label="this.translate('Time range')">
+                                        <button type="button" class="btn" t-att-class="this.state.teamProgressDays === 7 ? 'btn-dark' : 'btn-outline-secondary'" t-on-click.stop.prevent="() => this.onTeamProgressDaysChange(7)">7d</button>
+                                        <button type="button" class="btn" t-att-class="this.state.teamProgressDays === 30 ? 'btn-dark' : 'btn-outline-secondary'" t-on-click.stop.prevent="() => this.onTeamProgressDaysChange(30)">30d</button>
+                                        <button type="button" class="btn" t-att-class="this.state.teamProgressDays === 90 ? 'btn-dark' : 'btn-outline-secondary'" t-on-click.stop.prevent="() => this.onTeamProgressDaysChange(90)">90d</button>
+                                    </div>
+                                    <select class="form-select form-select-sm ai-progress-role-input"
+                                            t-att-aria-label="this.translate('Filter by role...')"
+                                            t-on-change="(ev) => this.onTeamProgressRoleChange(ev.target.value)">
+                                        <option value="" t-att-selected="this.state.teamProgressRole === ''" t-out="this.translate('All roles')"/>
+                                        <option value="sales" t-att-selected="this.state.teamProgressRole === 'sales'" t-out="this.translate('Sales')"/>
+                                        <option value="operations" t-att-selected="this.state.teamProgressRole === 'operations'" t-out="this.translate('Operations')"/>
+                                        <option value="finance" t-att-selected="this.state.teamProgressRole === 'finance'" t-out="this.translate('Finance')"/>
+                                        <option value="inventory" t-att-selected="this.state.teamProgressRole === 'inventory'" t-out="this.translate('Inventory')"/>
+                                        <option value="consultant" t-att-selected="this.state.teamProgressRole === 'consultant'" t-out="this.translate('Consultant')"/>
+                                        <option value="founder" t-att-selected="this.state.teamProgressRole === 'founder'" t-out="this.translate('Founder')"/>
+                                        <option value="other" t-att-selected="this.state.teamProgressRole === 'other'" t-out="this.translate('Other')"/>
+                                    </select>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            t-att-disabled="this.state.teamProgressExporting"
+                                            t-on-click.stop.prevent="this.onExportTeamProgressCsv">
+                                        <t t-out="this.translate('Export CSV')"/>
+                                    </button>
+                                </div>
+
+                                <div t-if="this.state.teamProgressLoading and !this.state.teamProgressData" class="ai-progress-empty">
+                                    <i class="fa fa-refresh tutor-oi-spinner me-2" aria-hidden="true"/>
+                                    <t t-out="this.translate('Loading team adoption metrics...')"/>
+                                </div>
+                                <div t-elif="this.state.teamProgressError" class="alert alert-warning py-2 px-3 small mb-2" role="alert">
+                                    <t t-out="this.state.teamProgressError"/>
+                                </div>
+                                <t t-elif="this.state.teamProgressData">
+                                    <t t-set="td" t-value="this.state.teamProgressData"/>
+                                    <div class="ai-progress-kpi-grid">
+                                        <div class="ai-progress-kpi-tile">
+                                            <div class="ai-progress-kpi-label" t-out="this.translate('Global adoption')"/>
+                                            <div class="ai-progress-kpi-value" t-out="td.kpis.global_adoption_pct + '%'"/>
+                                            <div t-if="td.kpis.weekly_delta_pct &gt; 0" class="ai-progress-kpi-sub text-success" t-out="'+' + td.kpis.weekly_delta_pct + '% ' + this.translate('this week')"/>
+                                        </div>
+                                        <div class="ai-progress-kpi-tile">
+                                            <div class="ai-progress-kpi-label" t-out="this.translate('Go-Live ready')"/>
+                                            <div class="ai-progress-kpi-value" t-out="td.kpis.ready_users_count + '/' + td.kpis.total_users_count"/>
+                                            <div class="ai-progress-kpi-sub" t-out="td.kpis.ready_pct + '%'"/>
+                                        </div>
+                                        <div class="ai-progress-kpi-tile">
+                                            <div class="ai-progress-kpi-label" t-out="this.translate('Autonomous mastery')"/>
+                                            <div class="ai-progress-kpi-value" t-out="td.kpis.autonomous_mastery_pct + '%'"/>
+                                            <div class="ai-progress-kpi-sub" t-out="this.translate('No hints')"/>
+                                        </div>
+                                        <div class="ai-progress-kpi-tile">
+                                            <div class="ai-progress-kpi-label" t-out="this.translate('Frictions resolved')"/>
+                                            <div class="ai-progress-kpi-value" t-out="td.kpis.frictions_resolved_count"/>
+                                            <div t-if="td.kpis.top_friction_module_label" class="ai-progress-kpi-sub" t-out="td.kpis.top_friction_module_label"/>
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-progress-card">
+                                        <div class="ai-progress-section-title" t-out="this.translate('Team adoption matrix')"/>
+                                        <div t-if="!(td.team_matrix || []).length" class="small text-muted" t-out="this.translate('No learner records match this filter yet.')"/>
+                                        <div t-else="" class="ai-progress-matrix-wrap">
+                                            <table class="ai-progress-matrix">
+                                                <thead>
+                                                    <tr>
+                                                        <th t-out="this.translate('Learner')"/>
+                                                        <t t-foreach="td.modules" t-as="col" t-key="col.module + '_' + col_index">
+                                                            <th t-out="col.label"/>
+                                                        </t>
+                                                        <th t-out="this.translate('Status')"/>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <t t-foreach="td.team_matrix" t-as="row" t-key="(row.user_login || 'u') + '_' + row_index">
+                                                        <tr>
+                                                            <td>
+                                                                <div class="fw-semibold" t-out="row.user_name"/>
+                                                                <div t-if="row.role" class="text-muted ai-progress-role-tag" t-out="row.role"/>
+                                                            </td>
+                                                            <t t-foreach="td.modules" t-as="col" t-key="col.module + '_' + col_index">
+                                                                <t t-set="cell" t-value="row.modules[col.module]"/>
+                                                                <td>
+                                                                    <span t-if="cell"
+                                                                          class="ai-progress-cell-pill"
+                                                                          t-att-class="this.getProgressStatusBadgeClass(cell.status)"
+                                                                          t-att-title="cell.completed + '/' + cell.total"
+                                                                          t-out="cell.pct + '%'"/>
+                                                                    <span t-else="" class="text-muted">—</span>
+                                                                </td>
+                                                            </t>
+                                                            <td>
+                                                                <span class="ai-progress-badge"
+                                                                      t-att-class="this.getProgressStatusBadgeClass(row.readiness_status)"
+                                                                      t-out="this.getProgressStatusLabel(row.readiness_status)"/>
+                                                            </td>
+                                                        </tr>
+                                                    </t>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <div class="ai-progress-card">
+                                        <div class="ai-progress-section-title" t-out="this.translate('Friction bottlenecks')"/>
+                                        <div t-if="!(td.friction_bottlenecks || []).length" class="small text-muted" t-out="this.translate('No friction bottlenecks detected in this window.')"/>
+                                        <div t-else="" class="d-flex flex-column gap-2">
+                                            <t t-foreach="td.friction_bottlenecks" t-as="bn" t-key="bn_index">
+                                                <div class="ai-progress-bottleneck-row">
+                                                    <div class="d-flex justify-content-between align-items-center gap-2">
+                                                        <span class="small fw-semibold" t-out="bn.topic"/>
+                                                        <span class="ai-progress-badge is-danger" t-out="this.translate('%s blocks', bn.blocks_count)"/>
+                                                    </div>
+                                                    <div class="small text-muted" t-out="bn.module_label + ' · ' + this.translate('%s users', bn.affected_users_count)"/>
+                                                </div>
+                                            </t>
+                                        </div>
+                                        <div t-if="td.ai_recommendation" class="ai-progress-focus-callout mt-2">
+                                            <strong class="small" t-out="this.translate('Recommended action')"/>
+                                            <div class="small" t-out="td.ai_recommendation"/>
+                                        </div>
+                                    </div>
+                                </t>
+                            </t>
+                        </div>
+                    </div>
+
                     <!-- Keep the chat panel mounted and hide it when inactive. -->
-                    <div t-att-class="(this.state.showRecorderPanel or this.showOnboardingOverlay) ? 'd-none' : {
+                    <div t-att-class="(this.state.showRecorderPanel or this.state.showProgressPanel or this.showOnboardingOverlay) ? 'd-none' : {
                         'ai-chat-panel flex-grow-1 d-flex flex-column h-100 position-relative': true,
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,

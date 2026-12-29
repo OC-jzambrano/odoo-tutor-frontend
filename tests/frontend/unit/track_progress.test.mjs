@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+
+import {
+    buildTeamExportUrl,
+    extractProgressCard,
+    getProgressStatusBadgeClass,
+    isOpenProgressTabAction,
+    normalizeStudentProgressSummary,
+    normalizeTeamAdoptionDashboard,
+} from "../../../odoo_mentor/static/src/core/track_progress.js";
+
+describe("track_progress helpers", () => {
+    it("extracts and normalizes in-chat progress_card payloads", () => {
+        expect(extractProgressCard(null)).toBeNull();
+        expect(extractProgressCard({ progress_card: [] })).toBeNull();
+
+        const card = extractProgressCard({
+            progress_card: {
+                title: "Resumen de tu progreso",
+                completion_pct: 140,
+                completed_count: 8,
+                total_available: 12,
+                mastered_count: 5,
+                avg_duration_label: "2m 15s",
+                streak_days: 4,
+                modules: [
+                    { module: "crm", label: "CRM", completed_count: 3, total_available: 3, completion_pct: 100, status: "mastered" },
+                ],
+                improvement_focus: { module: "stock", module_label: "Inventario", summary: "Transferencias (2 bloqueos)" },
+                next_recommended: { exercise_id: "ex_1", title: "Confirmar entrega", module: "stock", module_label: "Inventario" },
+            },
+        });
+        expect(card.completion_pct).toBe(100);
+        expect(card.mastered_count).toBe(5);
+        expect(card.modules).toHaveLength(1);
+        expect(card.improvement_focus.summary).toContain("Transferencias");
+        expect(card.next_recommended.title).toBe("Confirmar entrega");
+    });
+
+    it("normalizes student progress summary and team adoption dashboard payloads (real backend schema)", () => {
+        expect(normalizeStudentProgressSummary([])).toBeNull();
+        expect(normalizeStudentProgressSummary({ foo: "bar" })).toBeNull();
+        expect(normalizeTeamAdoptionDashboard([])).toBeNull();
+        expect(normalizeTeamAdoptionDashboard({ foo: "bar" })).toBeNull();
+
+        const student = normalizeStudentProgressSummary({
+            data: {
+                odoo_version: "20",
+                overall: { completed_count: 6, mastered_count: 4, total_available: 10, completion_pct: 60, streak_days: 3 },
+                modules: [{ module: "sale", label: "Ventas", completed_count: 2, total_available: 4, completion_pct: 50, status: "in_progress" }],
+                recent_activity: [{ exercise_id: "e1", title: "   ", module: "sale", hints_used: 0, mastery_level: "mastered" }],
+            },
+        });
+        expect(student.overall.completion_pct).toBe(60);
+        expect(student.modules[0].label).toBe("Ventas");
+        expect(student.recent_activity[0].title).toBe("Exercise");
+        expect(student.recent_activity[0].mastery_level).toBe("mastered");
+
+        // Backend returns { completed, mastered, total, frictions, status } without `pct`
+        const team = normalizeTeamAdoptionDashboard({
+            days: 30,
+            kpis: { global_adoption_pct: 72, ready_users_count: 14, total_users_count: 18, autonomous_mastery_pct: 65, frictions_resolved_count: 11 },
+            modules: [{ module: "crm", label: "CRM", total_available: 4 }],
+            team_matrix: [
+                {
+                    user_login: "ana",
+                    user_name: "Ana",
+                    overall_pct: 85,
+                    readiness_status: "ready",
+                    modules: {
+                        crm: { completed: 3, mastered: 2, total: 4, frictions: 0, status: "in_progress" },
+                    },
+                },
+            ],
+            friction_bottlenecks: [{ module: "stock", module_label: "Inventario", topic: "Picking", blocks_count: 5, affected_users_count: 3 }],
+            ai_recommendation: "Asignar repaso guiado de Inventario",
+        });
+        expect(team.kpis.global_adoption_pct).toBe(72);
+        expect(team.team_matrix[0].readiness_status).toBe("ready");
+        expect(team.team_matrix[0].modules.crm.pct).toBe(75);
+        expect(team.team_matrix[0].modules.crm.completed).toBe(3);
+        expect(team.team_matrix[0].modules.crm.total).toBe(4);
+        // Null-prototype map prevents Object.prototype key collisions
+        expect(team.team_matrix[0].modules.toString).toBeUndefined();
+        expect(team.friction_bottlenecks[0].blocks_count).toBe(5);
+    });
+
+    it("detects open_progress_tab actions, maps status classes, and builds safe export URLs", () => {
+        expect(isOpenProgressTabAction({ id: "open_progress_tab", message: "open_progress_tab" })).toBe(true);
+        expect(isOpenProgressTabAction({ id: "continue", message: "Crear presupuesto" })).toBe(false);
+        expect(getProgressStatusBadgeClass("mastered")).toBe("is-success");
+        expect(getProgressStatusBadgeClass("needs_support")).toBe("is-danger");
+        expect(buildTeamExportUrl({ days: 999, role: "sales manager" })).toBe(
+            "/ai_chat/progress/team/export?days=365&role=sales+manager"
+        );
+    });
+});
