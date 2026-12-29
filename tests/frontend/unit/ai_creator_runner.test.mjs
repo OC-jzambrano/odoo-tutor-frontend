@@ -186,4 +186,68 @@ describe("ai_creator_runner", () => {
         );
         expect(manySplit.required).toBe(true);
     });
+
+    it("captures Odoo 20 OWL dropdown items (.o-dropdown--menu) and avoids Illegal invocation on non-input targets", async () => {
+        const dropdownItem = {
+            tagName: "SPAN",
+            textContent: "Nuevo presupuesto",
+            isConnected: true,
+            classList: { contains: () => false },
+            attrs: {},
+            getAttribute(k) {
+                return k in this.attrs ? this.attrs[k] : null;
+            },
+            setAttribute(k, v) {
+                this.attrs[k] = v;
+            },
+            removeAttribute(k) {
+                delete this.attrs[k];
+            },
+            getBoundingClientRect: () => ({ width: 120, height: 28, left: 20, top: 60 }),
+            closest: () => null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+        };
+
+        const fakeDoc = {
+            body: { querySelector: () => null, querySelectorAll: () => [] },
+            querySelector: () => null,
+            querySelectorAll: (sel) => {
+                if (sel.includes(".o-dropdown--menu .dropdown-item")) return [dropdownItem];
+                if (sel === "[data-ai-creator-idx]") return [dropdownItem];
+                return [];
+            },
+        };
+
+        const obs = await observeOdooScreenForCreator({
+            includeScreenshot: false,
+            currentModel: "sale.order",
+            doc: fakeDoc,
+        });
+        expect(obs.elements).toHaveLength(1);
+        expect(obs.elements[0].kind).toBe("dropdown_item");
+        expect(obs.elements[0].label).toBe("Nuevo presupuesto");
+
+        const prevDoc = globalThis.document;
+        globalThis.document = fakeDoc;
+        try {
+            const fillRes = await executeCreatorDomAction(
+                obs,
+                { action_type: "fill", element_index: 0, value: "Industrias Aurora S.L." },
+                { showCursor: false }
+            );
+            expect(fillRes.succeeded).toBe(false);
+            expect(fillRes.error).toContain("not an editable input");
+
+            const m2oRes = await executeCreatorDomAction(
+                obs,
+                { action_type: "select_many2one", element_index: 0, value: "Industrias Aurora S.L." },
+                { showCursor: false }
+            );
+            expect(m2oRes.succeeded).toBe(false);
+            expect(m2oRes.error).toContain("not a many2one input");
+        } finally {
+            globalThis.document = prevDoc;
+        }
+    });
 });
