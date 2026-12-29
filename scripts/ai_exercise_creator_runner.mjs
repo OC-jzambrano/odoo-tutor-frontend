@@ -287,9 +287,13 @@ async function observeScreen(page, { includeScreenshot = true } = {}) {
             document.querySelectorAll(".o_kanban_record, .o_data_row").forEach((row) => {
                 if (rCount >= 3 || !isVisible(row)) return;
                 rCount += 1;
+                const titleEl = row.querySelector(
+                    ".o_kanban_record_title, .o_primary, strong, span.fw-bold, td.o_data_cell"
+                );
+                const rowLabel = clean(titleEl?.textContent || row.textContent, 80);
                 pushEl(row, {
                     kind: "row",
-                    label: clean(row.textContent, 90),
+                    label: rowLabel,
                     name: null,
                     xmlid: null,
                     field_type: null,
@@ -372,6 +376,10 @@ async function executeDomAction(page, observation, action) {
     } else if (action.action_type === "fill") {
         await loc.click({ timeout: 6000 });
         await loc.fill(String(action.value ?? ""));
+        await loc.evaluate((el) => {
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+        }).catch(() => {});
         await loc.press("Tab").catch(() => {});
         await sleep(500);
     } else if (action.action_type === "select_many2one") {
@@ -473,13 +481,17 @@ async function executeCompiledStepInDryRun(page, step, valueByStepIdx) {
         candidates.push(page.locator(`button[name="${key}"]`).first());
     }
     if (label) {
+        const shortLabel = label.split(/\n/)[0].trim().slice(0, 40);
         candidates.push(
             page
                 .locator(
-                    `button:has-text("${label}"), a.dropdown-item:has-text("${label}"), .o_field_x2many_list_row_add a:has-text("${label}"), .o_notebook .nav-link:has-text("${label}"), .o_kanban_record:has-text("${label}"), .o_data_row:has-text("${label}")`
+                    `button:has-text("${label}"), a.dropdown-item:has-text("${label}"), .o_field_x2many_list_row_add a:has-text("${label}"), .o_notebook .nav-link:has-text("${label}"), .o_kanban_record:has-text("${shortLabel}"), .o_data_row:has-text("${shortLabel}")`
                 )
                 .first()
         );
+    }
+    if (t.kind === "row") {
+        candidates.push(page.locator(".o_kanban_record, .o_data_row").first());
     }
 
     for (const loc of candidates) {
@@ -671,74 +683,80 @@ async function main() {
         let dryRunPassed = true;
         let failDetail = null;
 
-        for (let i = 0; i < draftSteps.length; i++) {
-            const step = draftSteps[i];
-            await setHudPill(
-                dryPage,
-                `AI Created Exercise · Step ${i + 1}/${draftSteps.length}: ${step.instruction}`,
-                "rgba(17, 24, 39, 0.90)"
-            );
-            await sleep(600);
+        try {
+            for (let i = 0; i < draftSteps.length; i++) {
+                const step = draftSteps[i];
+                await setHudPill(
+                    dryPage,
+                    `AI Created Exercise · Step ${i + 1}/${draftSteps.length}: ${step.instruction}`,
+                    "rgba(17, 24, 39, 0.90)"
+                );
+                await sleep(600);
 
-            const stepKeyTag = `${step.target?.target_key || step.target?.field || step.target?.label}`;
-            const val = recordedValues.get(stepKeyTag);
+                const stepKeyTag = `${step.target?.target_key || step.target?.field || step.target?.label}`;
+                const val = recordedValues.get(stepKeyTag);
 
-            let ok = false;
-            for (let attempt = 0; attempt < 3; attempt++) {
-                try {
-                    await executeCompiledStepInDryRun(dryPage, draftSteps[i], val);
-                    ok = true;
-                    break;
-                } catch (err) {
-                    if (attempt >= 2) {
-                        failDetail = `Step ${i + 1} failed after self-heal: ${err?.message || err}`;
-                        break;
-                    }
-                    console.log(`[Stage 4 · Self-Heal] Step ${i + 1} failed (${err?.message}). Calling /ai-creator/heal-step...`);
-                    const obs = await observeScreen(dryPage, { includeScreenshot: true });
-                    const heal = await callCreatorApi("/ai-creator/heal-step", {
-                        blueprint,
-                        failed_step_index: i,
-                        failed_step: draftSteps[i],
-                        failure_reason: String(err?.message || err).slice(0, 350),
-                        observation: obs,
-                    });
-                    console.log(`[Stage 4 · Self-Heal] Strategy=${heal.strategy} reason="${heal.reason}"`);
-                    if (heal.strategy === "visual_already_satisfied" || heal.strategy === "mark_optional_and_skip") {
-                        selfHeals += 1;
-                        if (heal.patched_step) draftSteps[i] = heal.patched_step;
+                let ok = false;
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        await executeCompiledStepInDryRun(dryPage, draftSteps[i], val);
                         ok = true;
                         break;
-                    } else if (heal.strategy === "remap_target" && heal.patched_step) {
-                        selfHeals += 1;
-                        draftSteps[i] = heal.patched_step;
-                    } else if (heal.strategy === "insert_prerequisite_step" && heal.prerequisite_step) {
-                        selfHeals += 1;
-                        await executeCompiledStepInDryRun(dryPage, heal.prerequisite_step, null).catch(() => {});
-                        draftSteps.splice(i, 0, heal.prerequisite_step);
-                        i += 1;
-                    } else {
-                        failDetail = `Unrecoverable at step ${i + 1}: ${heal.reason}`;
-                        break;
+                    } catch (err) {
+                        if (attempt >= 2) {
+                            failDetail = `Step ${i + 1} failed after self-heal: ${err?.message || err}`;
+                            break;
+                        }
+                        console.log(`[Stage 4 · Self-Heal] Step ${i + 1} failed (${err?.message}). Calling /ai-creator/heal-step...`);
+                        const obs = await observeScreen(dryPage, { includeScreenshot: true });
+                        const heal = await callCreatorApi("/ai-creator/heal-step", {
+                            blueprint,
+                            failed_step_index: i,
+                            failed_step: draftSteps[i],
+                            failure_reason: String(err?.message || err).slice(0, 350),
+                            observation: obs,
+                        });
+                        console.log(`[Stage 4 · Self-Heal] Strategy=${heal.strategy} reason="${heal.reason}"`);
+                        if (heal.strategy === "visual_already_satisfied" || heal.strategy === "mark_optional_and_skip") {
+                            selfHeals += 1;
+                            if (heal.patched_step) draftSteps[i] = heal.patched_step;
+                            ok = true;
+                            break;
+                        } else if (heal.strategy === "remap_target" && heal.patched_step) {
+                            selfHeals += 1;
+                            draftSteps[i] = heal.patched_step;
+                        } else if (heal.strategy === "insert_prerequisite_step" && heal.prerequisite_step) {
+                            selfHeals += 1;
+                            await executeCompiledStepInDryRun(dryPage, heal.prerequisite_step, null).catch(() => {});
+                            draftSteps.splice(i, 0, heal.prerequisite_step);
+                            i += 1;
+                        } else {
+                            failDetail = `Unrecoverable at step ${i + 1}: ${heal.reason}`;
+                            break;
+                        }
                     }
+                }
+
+                if (!ok) {
+                    dryRunPassed = false;
+                    break;
                 }
             }
 
-            if (!ok) {
-                dryRunPassed = false;
-                break;
+            if (dryRunPassed) {
+                await setHudPill(
+                    dryPage,
+                    `✓ Verified AI Exercise (${draftSteps.length} steps · Quality ${compiled.quality_score}/100 · Heals: ${selfHeals})`,
+                    "rgba(4, 120, 87, 0.94)"
+                );
+                await sleep(2500);
             }
+        } catch (stage4Err) {
+            dryRunPassed = false;
+            failDetail = String(stage4Err?.message || stage4Err);
+        } finally {
+            await dryRunCtx.close();
         }
-
-        if (dryRunPassed) {
-            await setHudPill(
-                dryPage,
-                `✓ Verified AI Exercise (${draftSteps.length} steps · Quality ${compiled.quality_score}/100 · Heals: ${selfHeals})`,
-                "rgba(4, 120, 87, 0.94)"
-            );
-            await sleep(2500);
-        }
-        await dryRunCtx.close();
 
         const report = {
             scenario: SCENARIO_ID,
