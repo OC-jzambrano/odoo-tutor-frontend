@@ -2921,10 +2921,10 @@
     width: fit-content !important;
 }
 
-/* Allow manual copying only from message text. */
+/* Allow manual copying only from message text (not welcome/widget cards). */
 
-#chat-ui-container .nlux-markdown-container,
-#chat-ui-container .nlux-markdown-container *,
+#chat-ui-container .nlux-markdown-container:not(.ai-quest-card):not(.ai-creator-reward-card),
+#chat-ui-container .nlux-markdown-container:not(.ai-quest-card):not(.ai-creator-reward-card) *,
 #chat-ui-container .nlux-comp-messageContent,
 #chat-ui-container .nlux-comp-messageContent *,
 #chat-ui-container .nlux-comp-messageText,
@@ -2942,10 +2942,65 @@
     cursor: text !important;
 }
 
-/* Prevent text selection on buttons and actions. */
+/* Non-editable UI panels and cards rendered inside chat containers use default cursor. */
+
+#chat-ui-container .nlux-markdown-container.ai-quest-card,
+#chat-ui-container .nlux-markdown-container.ai-quest-card *,
+#chat-ui-container .nlux-markdown-container.ai-creator-reward-card,
+#chat-ui-container .nlux-markdown-container.ai-creator-reward-card *,
+#chat-ui-container .nlux-markdown-container .ai-missing-module-card,
+#chat-ui-container .nlux-markdown-container .ai-missing-module-card *,
+#chat-ui-container .nlux-markdown-container .ai-progress-card,
+#chat-ui-container .nlux-markdown-container .ai-progress-card *,
+#chat-ui-container .nlux-comp-bubble .ai-missing-module-card,
+#chat-ui-container .nlux-comp-bubble .ai-missing-module-card *,
+#chat-ui-container .nlux-comp-bubble .ai-progress-card,
+#chat-ui-container .nlux-comp-bubble .ai-progress-card * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    cursor: default !important;
+}
+
+/* Prevent text selection and enforce pointer cursor on all buttons, links, and actions. */
 
 #chat-ui-container button,
 #chat-ui-container button *,
+#chat-ui-container a,
+#chat-ui-container a *,
+#chat-ui-container [role="button"],
+#chat-ui-container [role="button"] *,
+#chat-ui-container .nlux-markdown-container button,
+#chat-ui-container .nlux-markdown-container button *,
+#chat-ui-container .nlux-markdown-container a,
+#chat-ui-container .nlux-markdown-container a *,
+#chat-ui-container .nlux-markdown-container [role="button"],
+#chat-ui-container .nlux-markdown-container [role="button"] *,
+#chat-ui-container .nlux-markdown-container.ai-quest-card button,
+#chat-ui-container .nlux-markdown-container.ai-quest-card button *,
+#chat-ui-container .nlux-markdown-container.ai-creator-reward-card button,
+#chat-ui-container .nlux-markdown-container.ai-creator-reward-card button *,
+#chat-ui-container .nlux-markdown-container .ai-missing-module-card button,
+#chat-ui-container .nlux-markdown-container .ai-missing-module-card button *,
+#chat-ui-container .nlux-markdown-container .ai-progress-card button,
+#chat-ui-container .nlux-markdown-container .ai-progress-card button *,
+#chat-ui-container .nlux-comp-messageContent button,
+#chat-ui-container .nlux-comp-messageContent button *,
+#chat-ui-container .nlux-comp-messageContent a,
+#chat-ui-container .nlux-comp-messageContent a *,
+#chat-ui-container .nlux-comp-messageContent [role="button"],
+#chat-ui-container .nlux-comp-messageContent [role="button"] *,
+#chat-ui-container .nlux-comp-messageText button,
+#chat-ui-container .nlux-comp-messageText button *,
+#chat-ui-container .nlux-comp-messageText a,
+#chat-ui-container .nlux-comp-messageText a *,
+#chat-ui-container .nlux-comp-bubble button,
+#chat-ui-container .nlux-comp-bubble button *,
+#chat-ui-container .nlux-comp-bubble a,
+#chat-ui-container .nlux-comp-bubble a *,
+#chat-ui-container .nlux-comp-bubble [role="button"],
+#chat-ui-container .nlux-comp-bubble [role="button"] *,
+#chat-ui-container .nlux-markdown-container .ai-copy-value,
+#chat-ui-container .nlux-comp-bubble .ai-copy-value,
 #chat-ui-container .ai-msg-action,
 #chat-ui-container .ai-msg-action *,
 #chat-ui-container .ai-copy-btn,
@@ -2965,15 +3020,12 @@
     cursor: pointer !important;
 }
 
-#chat-ui-container .nlux-markdown-container .ai-exercise-choice,
-#chat-ui-container .nlux-markdown-container .ai-exercise-choice *,
-#chat-ui-container .nlux-comp-bubble .ai-exercise-choice,
-#chat-ui-container .nlux-comp-bubble .ai-exercise-choice * {
-    user-select: none !important;
-    -webkit-user-select: none !important;
-    cursor: pointer !important;
-}
-
+#chat-ui-container .nlux-markdown-container button:disabled,
+#chat-ui-container .nlux-markdown-container button:disabled *,
+#chat-ui-container .nlux-markdown-container.ai-quest-card button:disabled,
+#chat-ui-container .nlux-markdown-container.ai-quest-card button:disabled *,
+#chat-ui-container .nlux-comp-bubble button:disabled,
+#chat-ui-container .nlux-comp-bubble button:disabled *,
 #chat-ui-container .nlux-markdown-container .ai-exercise-choice:disabled,
 #chat-ui-container .nlux-markdown-container .ai-exercise-choice:disabled *,
 #chat-ui-container .nlux-comp-bubble .ai-exercise-choice:disabled,
