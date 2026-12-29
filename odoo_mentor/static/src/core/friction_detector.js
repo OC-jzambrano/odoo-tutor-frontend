@@ -352,7 +352,6 @@ export function createFrictionTracker({
             const route = cleanText(ctx.route, 240);
             const viewType = cleanText(ctx.viewType || ctx.view_type, 32).toLowerCase();
             const menuXmlId = cleanText(ctx.menuXmlId || ctx.menu_xml_id, 128);
-            const actionXmlId = cleanText(ctx.actionXmlId || ctx.action_xml_id, 128);
             const key = `${model}|${viewType}|${route}|${menuXmlId}`;
             const bucket = resolveAppBucket(model, menuXmlId, route);
 
