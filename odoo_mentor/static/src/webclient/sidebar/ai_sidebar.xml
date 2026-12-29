@@ -1617,21 +1617,6 @@
                                         </div>
                                     </div>
 
-                                    <div t-if="sp.next_recommended" class="ai-progress-card ai-progress-recommended">
-                                        <div class="ai-progress-section-kicker" t-out="this.translate('Next recommended')"/>
-                                        <div class="ai-progress-rec-title" t-out="sp.next_recommended.title"/>
-                                        <div class="ai-progress-rec-meta">
-                                            <span class="ai-progress-module-chip" t-out="sp.next_recommended.module_label"/>
-                                            <span t-if="sp.next_recommended.reason" class="text-muted small" t-out="sp.next_recommended.reason"/>
-                                        </div>
-                                        <button type="button"
-                                                class="btn btn-sm btn-primary mt-2 w-100"
-                                                t-on-click.stop.prevent="() => this.onStartRecommendedExercise(sp.next_recommended)">
-                                            <t t-out="this.translate('Practice now')"/>
-                                            <span aria-hidden="true"> →</span>
-                                        </button>
-                                    </div>
-
                                     <div t-if="sp.improvement_focus" class="ai-progress-focus-callout">
                                         <strong class="small" t-out="this.translate('Focus area')"/>
                                         <div class="small" t-out="sp.improvement_focus.summary"/>
