@@ -530,6 +530,7 @@ export class AiSidebar extends Component {
             explorerDetailLoading: false,
             explorerConfirmDeleteId: null,
             explorerDeletingId: null,
+            explorerTryingId: null,
 
             hintMessage: "",
             hintTimestamp: null,
@@ -4480,7 +4481,7 @@ export class AiSidebar extends Component {
             { val: String(progressCard.mastered_count), lbl: _t("Mastered") },
             { val: progressCard.avg_duration_label || "—", lbl: _t("Avg time") },
             {
-                val: progressCard.total_time_label || progressCard.avg_duration_label || "—",
+                val: progressCard.total_time_label || "—",
                 lbl: _t("Total time"),
             },
         ];
@@ -4516,6 +4517,7 @@ export class AiSidebar extends Component {
             const headRow = document.createElement("tr");
             for (const colLbl of [_t("Module"), _t("Completed"), _t("Progress"), _t("Status")]) {
                 const th = document.createElement("th");
+                th.scope = "col";
                 th.textContent = colLbl;
                 headRow.appendChild(th);
             }
@@ -4529,6 +4531,7 @@ export class AiSidebar extends Component {
                 const tdMod = document.createElement("td");
                 tdMod.className = "ai-progress-chat-cell-primary";
                 tdMod.textContent = m.label;
+                tdMod.title = m.label;
                 tr.appendChild(tdMod);
 
                 const tdCount = document.createElement("td");
@@ -4583,6 +4586,7 @@ export class AiSidebar extends Component {
             const actHeadRow = document.createElement("tr");
             for (const colLbl of [_t("Exercise"), _t("Time"), _t("Hints"), _t("Status")]) {
                 const th = document.createElement("th");
+                th.scope = "col";
                 th.textContent = colLbl;
                 actHeadRow.appendChild(th);
             }
@@ -4628,7 +4632,7 @@ export class AiSidebar extends Component {
         if (progressCard.improvement_focus?.summary) {
             const focus = document.createElement("div");
             focus.className = "ai-progress-chat-focus";
-            focus.textContent = `${this.translate("Focus area")}: ${progressCard.improvement_focus.summary}`;
+            focus.textContent = `${_t("Focus area")}: ${progressCard.improvement_focus.summary}`;
             card.appendChild(focus);
         }
 
@@ -4793,17 +4797,17 @@ export class AiSidebar extends Component {
     getProgressStatusLabel(status) {
         switch (String(status || "").trim().toLowerCase()) {
             case "mastered":
-                return this.translate("Mastered");
+                return _t("Mastered");
             case "completed":
-                return this.translate("Completed");
+                return _t("Completed");
             case "in_progress":
-                return this.translate("In progress");
+                return _t("In progress");
             case "ready":
-                return this.translate("Ready");
+                return _t("Ready");
             case "needs_support":
-                return this.translate("Needs support");
+                return _t("Needs support");
             default:
-                return this.translate("Not started");
+                return _t("Not started");
         }
     }
 
@@ -7602,6 +7606,40 @@ export class AiSidebar extends Component {
             this.state.explorerDetail = item;
         } finally {
             this.state.explorerDetailLoading = false;
+        }
+    }
+
+    async tryExplorerExercise(item) {
+        if (!item?.id || this.state.explorerTryingId) return;
+        this.state.explorerTryingId = item.id;
+        try {
+            if (item.status === "published") {
+                const prompt = String(item.title || "").trim();
+                if (!prompt) return;
+                this.state.showRecorderPanel = false;
+                this.state.showProgressPanel = false;
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                window.dispatchEvent(new Event("resize"));
+                await this._launchOnboardingExercise({
+                    title: prompt,
+                    prompt,
+                    exerciseCode: item.exerciseCode || item.id,
+                });
+                return;
+            }
+            if (item.canEdit) {
+                await this.editExplorerExercise(item);
+                if ((this.state.recorderSteps || []).length > 0) {
+                    await this.onRecorderStartDryRun();
+                }
+            }
+        } catch (err) {
+            this.notification?.add?.(
+                err?.message || _t("Could not start exercise."),
+                { type: "danger" }
+            );
+        } finally {
+            this.state.explorerTryingId = null;
         }
     }
 

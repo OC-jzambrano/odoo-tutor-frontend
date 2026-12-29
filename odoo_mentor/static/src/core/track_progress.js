@@ -51,16 +51,19 @@ export function extractProgressCard(payload) {
         ? raw.recent_activity
               .filter((r) => r && typeof r === "object")
               .slice(0, 5)
-              .map((r) => ({
-                  exercise_id: asSafeStr(r.exercise_id),
-                  title: asSafeStr(r.title, "Exercise"),
-                  module: asSafeStr(r.module, "general"),
-                  module_label: asSafeStr(r.module_label || r.module, "General"),
-                  status: asSafeStr(r.status, "completed"),
-                  mastery_level: asSafeStr(r.mastery_level, "completed"),
-                  duration_label: asSafeStr(r.duration_label, "—") || "—",
-                  hints_used: asSafeInt(r.hints_used),
-              }))
+              .map((r) => {
+                  const status = asSafeStr(r.status, "completed");
+                  return {
+                      exercise_id: asSafeStr(r.exercise_id),
+                      title: asSafeStr(r.title, "Exercise"),
+                      module: asSafeStr(r.module, "general"),
+                      module_label: asSafeStr(r.module_label || r.module, "General"),
+                      status,
+                      mastery_level: asSafeStr(r.mastery_level, status),
+                      duration_label: asSafeStr(r.duration_label, "—") || "—",
+                      hints_used: asSafeInt(r.hints_used),
+                  };
+              })
         : [];
     const imp =
         raw.improvement_focus && typeof raw.improvement_focus === "object"
@@ -162,16 +165,19 @@ export function normalizeStudentProgressSummary(raw) {
         ? data.recent_activity
               .filter((r) => r && typeof r === "object")
               .slice(0, 8)
-              .map((r) => ({
-                  exercise_id: asSafeStr(r.exercise_id),
-                  title: asSafeStr(r.title, "Exercise"),
-                  module: asSafeStr(r.module, "general"),
-                  module_label: asSafeStr(r.module_label || r.module, "General"),
-                  status: asSafeStr(r.status, "completed"),
-                  mastery_level: asSafeStr(r.mastery_level, "completed"),
-                  duration_label: asSafeStr(r.duration_label, "—") || "—",
-                  hints_used: asSafeInt(r.hints_used),
-              }))
+              .map((r) => {
+                  const status = asSafeStr(r.status, "completed");
+                  return {
+                      exercise_id: asSafeStr(r.exercise_id),
+                      title: asSafeStr(r.title, "Exercise"),
+                      module: asSafeStr(r.module, "general"),
+                      module_label: asSafeStr(r.module_label || r.module, "General"),
+                      status,
+                      mastery_level: asSafeStr(r.mastery_level, status),
+                      duration_label: asSafeStr(r.duration_label, "—") || "—",
+                      hints_used: asSafeInt(r.hints_used),
+                  };
+              })
         : [];
 
     return {

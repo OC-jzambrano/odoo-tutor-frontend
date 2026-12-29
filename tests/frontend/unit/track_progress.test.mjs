@@ -111,4 +111,62 @@ describe("track_progress helpers", () => {
             "/ai_chat/progress/team/export?days=365&role=sales+manager"
         );
     });
+
+    it("enforces caps, malformed item filtering, and status-preserving mastery fallback", () => {
+        const card = extractProgressCard({
+            progress_card: {
+                title: "Resumen",
+                modules: [
+                    null,
+                    "bad",
+                    ...Array.from({ length: 8 }, (_, i) => ({
+                        module: `m${i}`,
+                        label: `Mod ${i}`,
+                        completed_count: 1,
+                        total_available: 2,
+                        completion_pct: 50,
+                        status: "in_progress",
+                    })),
+                ],
+                recent_activity: [
+                    null,
+                    {
+                        exercise_id: "ex_inprog",
+                        title: "   ",
+                        module: "sale",
+                        status: "in_progress",
+                        mastery_level: "",
+                        duration_label: "",
+                        hints_used: -3,
+                    },
+                    ...Array.from({ length: 6 }, (_, i) => ({
+                        exercise_id: `ex_${i}`,
+                        title: `Exercise ${i}`,
+                        module: "crm",
+                        status: "completed",
+                        mastery_level: "mastered",
+                        duration_label: "1m 00s",
+                        hints_used: i,
+                    })),
+                ],
+            },
+        });
+        expect(card.modules).toHaveLength(6);
+        expect(card.recent_activity).toHaveLength(5);
+        expect(card.total_time_label).toBe("—");
+        expect(card.recent_activity[0].title).toBe("Exercise");
+        expect(card.recent_activity[0].status).toBe("in_progress");
+        expect(card.recent_activity[0].mastery_level).toBe("in_progress");
+        expect(card.recent_activity[0].duration_label).toBe("—");
+        expect(card.recent_activity[0].hints_used).toBe(0);
+
+        const summary = normalizeStudentProgressSummary({
+            data: {
+                overall: { completed_count: 1, total_available: 4, total_time_label: "4m 20s" },
+                recent_activity: [{ exercise_id: "e2", status: "in_progress" }],
+            },
+        });
+        expect(summary.overall.total_time_label).toBe("4m 20s");
+        expect(summary.recent_activity[0].mastery_level).toBe("in_progress");
+    });
 });

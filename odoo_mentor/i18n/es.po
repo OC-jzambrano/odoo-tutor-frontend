@@ -3325,6 +3325,18 @@ msgstr "Pistas"
 #. module: odoo_mentor
 #. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Try exercise"
+msgstr "Probar ejercicio"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/ai_ws_service.js:0
+msgid "Unexpected server error"
+msgstr "Error inesperado del servidor"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Next recommended"
 msgstr "Siguiente recomendado"
 
