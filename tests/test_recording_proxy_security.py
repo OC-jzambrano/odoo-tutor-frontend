@@ -235,6 +235,11 @@ def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
     fake_ctrl_pkg = types.ModuleType("odoo_mentor.controllers")
     fake_ctrl_pkg.__path__ = [str(ROOT / "odoo_mentor/controllers")]
 
+    fake_requests = types.ModuleType("requests")
+    fake_requests.RequestException = Exception
+    fake_requests.post = None
+
+    monkeypatch.setitem(sys.modules, "requests", fake_requests)
     monkeypatch.setitem(sys.modules, "odoo", fake_odoo)
     monkeypatch.setitem(sys.modules, "odoo.http", fake_http)
     monkeypatch.setitem(sys.modules, "odoo.release", fake_odoo.release)
