@@ -659,7 +659,7 @@ async function main() {
     const blueprint = await callCreatorApi("/ai-creator/plan", {
         prompt: PROMPT,
         module: MODULE,
-        odoo_version: "19",
+        odoo_version: process.env.ODOO_VERSION || "20",
         lang: LANG_SHORT,
         max_steps: 10,
         include_golden_examples: true,

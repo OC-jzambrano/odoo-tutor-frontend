@@ -1,4 +1,4 @@
-name: AI Exercise Creator 10-Exercise Live Benchmark (Odoo 19.0, EN + ES)
+name: AI Exercise Creator 10-Exercise Live Benchmark (Odoo 20.0, EN + ES)
 
 on:
   workflow_dispatch: {}
@@ -86,7 +86,7 @@ jobs:
             load_lang: "--load-language=es_ES"
             prompt: "Ir a Productos en Inventario, crear un nuevo producto con nombre y guardarlo"
     steps:
-      - name: Checkout odoo-tutor-frontend (19.0)
+      - name: Checkout odoo-tutor-frontend (20.0)
         uses: actions/checkout@v4
 
       - name: Set up Node.js 22 & install Playwright
@@ -99,7 +99,7 @@ jobs:
           npx playwright install chromium
           command -v ffmpeg >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
 
-      - name: Boot disposable Postgres & Odoo 19.0 (${{ matrix.lang }})
+      - name: Boot disposable Postgres & Odoo 20.0 (${{ matrix.lang }})
         env:
           SCENARIO_ID: ${{ matrix.scenario }}
           MODULES_INIT: ${{ matrix.modules_init }}
@@ -133,7 +133,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
             -e HOST=tutor-demo-pg -e USER=odoo -e PASSWORD=odoo \
             -e APP_ENV=dev \
-            odoo:19.0 \
+            odoo:20.0 \
             odoo "${INIT_ARGS[@]}" \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
@@ -149,7 +149,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}/odoo_mentor:/mnt/extra-addons/odoo_mentor:ro" \
             -e HOST=tutor-demo-pg -e USER=odoo -e PASSWORD=odoo \
             -e APP_ENV=dev \
-            odoo:19.0 \
+            odoo:20.0 \
             odoo --database=odoo_demo_e2e --db-filter=^odoo_demo_e2e$ \
                  --proxy-mode \
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
@@ -158,14 +158,14 @@ jobs:
           ODOO_READY=0
           for i in $(seq 1 60); do
             if curl -sf http://127.0.0.1:8069/web/login >/dev/null 2>&1; then
-              echo "Odoo 19.0 is ready!"
+              echo "Odoo 20.0 is ready!"
               ODOO_READY=1
               break
             fi
             sleep 2
           done
           if [ "$ODOO_READY" -ne 1 ]; then
-            echo "Odoo 19.0 failed to become ready"
+            echo "Odoo 20.0 failed to become ready"
             docker logs --tail 100 tutor-demo-odoo || true
             exit 1
           fi
@@ -173,6 +173,7 @@ jobs:
       - name: Run Autonomous AI Exercise Creator & Clean Dry-Run (${{ matrix.scenario }})
         env:
           ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_VERSION: "20"
           TUTOR_BACKEND_URL: ${{ secrets.TUTOR_BACKEND_URL }}
           TUTOR_BACKEND_API_KEY: ${{ secrets.TUTOR_BACKEND_API_KEY }}
           SCENARIO_ID: ${{ matrix.scenario }}

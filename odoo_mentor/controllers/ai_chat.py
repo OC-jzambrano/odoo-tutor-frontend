@@ -981,7 +981,7 @@ class AiChatController(http.Controller):
             resolved_max_steps = 10
         user_lang = str(request.env.user.lang or "en_US").strip().lower()
         lang_short = "es" if user_lang.startswith("es") else "en"
-        detected_version = str(release.version_info[0]) if release.version_info else "19"
+        detected_version = str(release.version_info[0]) if release.version_info else "20"
 
         base_path, headers = ctx
         payload = {
