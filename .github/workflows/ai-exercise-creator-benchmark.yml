@@ -1,9 +1,6 @@
 name: AI Exercise Creator 10-Exercise Live Benchmark (Odoo 19.0, EN + ES)
 
 on:
-  push:
-    branches:
-      - feat/19.0-ai-exercise-creator
   workflow_dispatch: {}
 
 permissions:
