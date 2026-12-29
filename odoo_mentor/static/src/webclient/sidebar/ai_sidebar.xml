@@ -179,16 +179,51 @@
                                     <div class="d-flex gap-2">
                                         <button type="button"
                                                 class="btn btn-sm btn-primary flex-grow-1"
-                                                t-att-disabled="this.state.aiCreatorLoading or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
-                                                t-on-click.stop.prevent="this.generateAiCreatorBlueprint">
-                                            <i t-att-class="this.state.aiCreatorLoading ? 'fa fa-refresh me-1 tutor-oi-spinner' : 'fa fa-magic me-1'" aria-hidden="true"/>
-                                            <t t-if="this.state.aiCreatorLoading" t-out="this.translate('Generating blueprint...')"/>
-                                            <t t-else="" t-out="this.translate('Generate Exercise Blueprint')"/>
+                                                t-att-disabled="this.state.aiCreatorLoading or this.state.aiCreatorRunning or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
+                                                t-on-click.stop.prevent="this.runAiCreatorEndToEnd">
+                                            <i t-att-class="this.state.aiCreatorRunning ? 'fa fa-refresh me-1 tutor-oi-spinner' : 'fa fa-play-circle me-1'" aria-hidden="true"/>
+                                            <t t-if="this.state.aiCreatorRunning" t-out="this.translate('Creating and verifying...')"/>
+                                            <t t-else="" t-out="this.translate('Create and Verify with AI')"/>
                                         </button>
+                                        <button t-if="this.state.aiCreatorRunning"
+                                                type="button"
+                                                class="btn btn-sm btn-outline-danger"
+                                                t-on-click.stop.prevent="this.stopAiCreatorRun">
+                                            <i class="fa fa-stop" aria-hidden="true"/>
+                                        </button>
+                                        <button t-else=""
+                                                type="button"
+                                                class="btn btn-sm btn-outline-secondary"
+                                                t-att-disabled="this.state.aiCreatorLoading or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
+                                                t-on-click.stop.prevent="this.generateAiCreatorBlueprint"
+                                                t-att-title="this.translate('Generate plan only')">
+                                            <i class="fa fa-magic" aria-hidden="true"/>
+                                        </button>
+                                    </div>
+
+                                    <div t-if="this.state.aiCreatorStatusText" class="alert alert-info py-2 px-2 mb-0 small" role="status">
+                                        <i class="fa fa-refresh me-1 tutor-oi-spinner" aria-hidden="true"/>
+                                        <t t-out="this.state.aiCreatorStatusText"/>
                                     </div>
 
                                     <div t-if="this.state.aiCreatorError" class="alert alert-danger py-2 px-2 mb-0 small" role="alert">
                                         <t t-out="this.state.aiCreatorError"/>
+                                    </div>
+
+                                    <div t-if="this.state.aiCreatorRunResult" class="alert py-2 px-2 mb-0 small"
+                                         t-att-class="this.state.aiCreatorRunResult.dry_run_passed ? 'alert-success' : 'alert-warning'">
+                                        <div class="fw-semibold">
+                                            <t t-if="this.state.aiCreatorRunResult.dry_run_passed" t-out="this.translate('Exercise Created and Verified!')"/>
+                                            <t t-else="" t-out="this.translate('Exercise Created (Review Needed)')"/>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            <span class="badge bg-dark" t-if="this.state.aiCreatorRunResult.steps_count">
+                                                <t t-out="this.state.aiCreatorRunResult.steps_count + ' ' + this.translate('steps')"/>
+                                            </span>
+                                            <span class="badge bg-success" t-if="this.state.aiCreatorRunResult.quality_score != null">
+                                                <t t-out="'Score: ' + this.state.aiCreatorRunResult.quality_score + '/100'"/>
+                                            </span>
+                                        </div>
                                     </div>
 
                                     <div t-if="this.state.aiCreatorBlueprint" class="o_ai_creator_blueprint border rounded p-2 d-flex flex-column gap-2">

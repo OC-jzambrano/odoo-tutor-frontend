@@ -1021,6 +1021,102 @@ class AiChatController(http.Controller):
                 "status": 502,
             }
 
+    def _ai_creator_json_proxy(self, suffix, payload, timeout=(3, 25)):
+        """Shared authenticated proxy helper for AI Exercise Creator tenant routes."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        if not isinstance(payload, dict):
+            return {"error": "JSON object payload is required", "status": 422}
+        base_path, headers = ctx
+        try:
+            response = requests.post(
+                f"{base_path}/ai-creator/{suffix}",
+                json=payload,
+                headers=headers,
+                timeout=timeout,
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "error": "AI Exercise Creator service unavailable",
+                "status": 502,
+            }
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/decide_action",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_decide_action_proxy(self, blueprint=None, observation=None, history=None, **kwargs):
+        """Proxy Stage 2 next-action decision for the in-browser AI Creator."""
+        return self._ai_creator_json_proxy(
+            "decide-action",
+            {
+                "blueprint": blueprint if isinstance(blueprint, dict) else {},
+                "observation": observation if isinstance(observation, dict) else {},
+                "history": history if isinstance(history, list) else [],
+            },
+            timeout=(3, 25),
+        )
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/compile",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_compile_proxy(
+        self, blueprint=None, trace=None, final_screenshot_data_uri=None, **kwargs
+    ):
+        """Proxy Stage 3 trace compilation + Business Visual Oracle for in-browser AI Creator."""
+        return self._ai_creator_json_proxy(
+            "compile",
+            {
+                "blueprint": blueprint if isinstance(blueprint, dict) else {},
+                "trace": trace if isinstance(trace, list) else [],
+                "final_screenshot_data_uri": (
+                    final_screenshot_data_uri
+                    if isinstance(final_screenshot_data_uri, str)
+                    else None
+                ),
+            },
+            timeout=(3, 35),
+        )
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/heal_step",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_heal_step_proxy(
+        self,
+        blueprint=None,
+        failed_step_index=0,
+        failed_step=None,
+        failure_reason="",
+        observation=None,
+        **kwargs,
+    ):
+        """Proxy Stage 4 self-heal decision for in-browser AI Creator verification."""
+        return self._ai_creator_json_proxy(
+            "heal-step",
+            {
+                "blueprint": blueprint if isinstance(blueprint, dict) else {},
+                "failed_step_index": (
+                    failed_step_index if isinstance(failed_step_index, int) and not isinstance(failed_step_index, bool) else 0
+                ),
+                "failed_step": failed_step if isinstance(failed_step, dict) else {},
+                "failure_reason": str(failure_reason or "")[:400],
+                "observation": observation if isinstance(observation, dict) else {},
+            },
+            timeout=(3, 25),
+        )
+
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
     def save_recording_draft_proxy(self, draft=None, **kwargs):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")

@@ -197,6 +197,19 @@ def test_visual_check_and_ai_creator_proxies_security_contracts():
     assert "allow_redirects=False" in plan_route
     assert 'f"{base_path}/ai-creator/plan"' in plan_route
 
+    # Companion in-browser AI Creator proxy routes must share RBAC & allow_redirects=False
+    for route_path in (
+        "/ai_chat/recording_drafts/ai_creator/decide_action",
+        "/ai_chat/recording_drafts/ai_creator/compile",
+        "/ai_chat/recording_drafts/ai_creator/heal_step",
+    ):
+        assert route_path in controller
+    helper_block = controller.split("def _ai_creator_json_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert 'self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")' in helper_block
+    assert "allow_redirects=False" in helper_block
+
     strip_helper = controller.split("def _strip_rejected_draft_step_fields", 1)[1].split(
         "@http.route", 1
     )[0]
