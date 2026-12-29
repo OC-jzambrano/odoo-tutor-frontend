@@ -123,6 +123,11 @@ import {
     CONTEXTUAL_SUGGESTION_STATE_KEY,
     PROACTIVE_EXERCISE_LAUNCH_EVENT,
 } from "../../core/friction_detector";
+import {
+    captureOdooActionScreenshot,
+    createStudentVisualFallbackTracker,
+    isBusinessMilestoneTarget,
+} from "../../core/visual_check";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -353,6 +358,13 @@ export class AiSidebar extends Component {
         this._savedStepHashes = new Set();
         this._polishRequestSeq = 0;
         this._editedDuringPolishStepIds = new Set();
+        this._visualFallbackTracker = createStudentVisualFallbackTracker();
+        this._referenceCaptureTimers = new Set();
+        this._dryRunVisualTimers = new Set();
+        this._recorderSessionGen = 0;
+        this._dryRunRunGen = 0;
+        this._studentFallbackGen = 0;
+        this._isUnmounted = false;
 
         // placeholders per model
         this.modelPlaceholders = {
@@ -798,6 +810,9 @@ export class AiSidebar extends Component {
                     if (res.insertedCount > 0) {
                         this.state.recorderSteps = res.steps;
                         this.state.recorderMissionSplit = null;
+                        if (isBusinessMilestoneTarget(ev.step)) {
+                            this._captureReferenceScreenshotForStep(stepId);
+                        }
                         if (insertIdx !== null) {
                             this._reconcileDryRunForInsertion(res.insertedIndex, res.insertedCount);
                             this._flashInsertedStep(stepId);
@@ -1019,6 +1034,10 @@ export class AiSidebar extends Component {
                 this._conversationReadSyncTimer = null;
             }
             this._clearOnboardingTimers();
+            this._isUnmounted = true;
+            this._clearReferenceCaptureTimers();
+            this._clearDryRunVisualTimers();
+            this._visualFallbackTracker?.reset?.();
 
             this._teardownAntiAutoScroll();
             this._teardownFeedbackObserver();
@@ -5374,8 +5393,20 @@ export class AiSidebar extends Component {
             );
         }
 
+        const completedStep = steps[match.matchedIndex ?? this.state.dryRunStepIndex] || null;
+        if (
+            completedStep &&
+            (completedStep.visual_checkpoint ||
+                completedStep.reference_screenshot ||
+                isBusinessMilestoneTarget(completedStep, {
+                    isLastStep: match.nextIndex >= steps.length,
+                }))
+        ) {
+            this._scheduleDryRunVisualCheck(completedStep);
+        }
+
         if (match.nextIndex >= steps.length) {
-            this.onRecorderStopDryRun();
+            this.onRecorderStopDryRun({ preservePendingCheck: true });
             this.notification.add(_t("Dry-Run completed! All steps verified."), { type: "success" });
             return;
         }
@@ -5413,9 +5444,12 @@ export class AiSidebar extends Component {
         this._emitDryRunState();
     }
 
-    onRecorderStopDryRun() {
+    onRecorderStopDryRun({ preservePendingCheck = false } = {}) {
         this._detachDryRunListeners();
         hideTargetHintOverlay();
+        if (!preservePendingCheck) {
+            this._clearDryRunVisualTimers();
+        }
         const wasActive = this.state.dryRunActive;
         this.state.dryRunActive = false;
         this.state.dryRunPaused = false;
@@ -5426,6 +5460,133 @@ export class AiSidebar extends Component {
         this.state.dryRunAlreadySatisfied = null;
         if (wasActive) {
             this._emitDryRunState();
+        }
+    }
+
+    _clearReferenceCaptureTimers() {
+        this._recorderSessionGen += 1;
+        for (const timer of this._referenceCaptureTimers || []) {
+            clearTimeout(timer);
+        }
+        this._referenceCaptureTimers?.clear?.();
+    }
+
+    _clearDryRunVisualTimers() {
+        this._dryRunRunGen += 1;
+        for (const timer of this._dryRunVisualTimers || []) {
+            clearTimeout(timer);
+        }
+        this._dryRunVisualTimers?.clear?.();
+    }
+
+    _captureReferenceScreenshotForStep(stepId) {
+        if (!stepId) return;
+        const captureGen = this._recorderSessionGen;
+        const timer = setTimeout(async () => {
+            this._referenceCaptureTimers.delete(timer);
+            if (this._isUnmounted || captureGen !== this._recorderSessionGen) return;
+            try {
+                const dataUri = await captureOdooActionScreenshot();
+                if (!dataUri || this._isUnmounted || captureGen !== this._recorderSessionGen) {
+                    return;
+                }
+                const current = this.state.recorderSteps || [];
+                if (!current.some((s) => s?.id === stepId)) return;
+                const updated = current.map((s) =>
+                    s?.id === stepId
+                        ? { ...s, visual_checkpoint: true, reference_screenshot: dataUri }
+                        : s
+                );
+                this.state.recorderSteps = updated;
+                this.aiRecorder?.syncSessionMeta?.({ steps: updated });
+            } catch {
+                // Non-blocking reference screenshot capture.
+            }
+        }, 650);
+        this._referenceCaptureTimers.add(timer);
+    }
+
+    _scheduleDryRunVisualCheck(step) {
+        if (!step) return;
+        const runGen = this._dryRunRunGen;
+        const timer = setTimeout(async () => {
+            this._dryRunVisualTimers.delete(timer);
+            if (this._isUnmounted || runGen !== this._dryRunRunGen) return;
+            try {
+                const actualScreenshot = await captureOdooActionScreenshot();
+                if (!actualScreenshot || this._isUnmounted || runGen !== this._dryRunRunGen) {
+                    return;
+                }
+                const lang = this.aiWs?.userLang || detectOdooUserLang() || "en";
+                const res = await rpc("/ai_chat/recording_drafts/visual_check", {
+                    actual_screenshot: actualScreenshot,
+                    reference_screenshot: step.reference_screenshot || null,
+                    instruction: step.instruction || "",
+                    visual_criteria: step.visual_criteria || null,
+                    goal: this.state.recorderTitle || "",
+                    model: step.target?.model || null,
+                    lang,
+                });
+                if (this._isUnmounted || runGen !== this._dryRunRunGen) return;
+                if (!res || res.error || res.ok === false) return;
+                const payload = res.data && typeof res.data === "object" ? res.data : res;
+                if (!payload || payload.degraded) return;
+                if (payload.verdict === "pass") {
+                    this.notification.add(
+                        payload.reason
+                            ? `${_t("Visual check OK")}: ${payload.reason}`
+                            : _t("Visual check OK"),
+                        { type: "success" }
+                    );
+                } else if (payload.verdict === "fail") {
+                    this.notification.add(
+                        payload.reason
+                            ? `${_t("Visual check needs review")}: ${payload.reason}`
+                            : _t("Visual check needs review"),
+                        { type: "warning" }
+                    );
+                }
+            } catch {
+                // Degrade silently if visual check endpoint is unavailable.
+            }
+        }, 700);
+        this._dryRunVisualTimers.add(timer);
+    }
+
+    async _triggerStudentVisualFallback(stepKey) {
+        if (!this.state.processActive || !this.aiWs?.isOpen?.() || !this.aiWs?.sendVisualFallbackCheck) {
+            this._visualFallbackTracker?.rollbackCooldown?.();
+            return;
+        }
+        const gen = this._studentFallbackGen;
+        this._visualFallbackTracker.setInFlight(true);
+        let sent = false;
+        try {
+            const actualScreenshot = await captureOdooActionScreenshot();
+            if (
+                !actualScreenshot ||
+                this._isUnmounted ||
+                !this.state.processActive ||
+                gen !== this._studentFallbackGen ||
+                this._reinforceStepKey !== stepKey
+            ) {
+                return;
+            }
+            const lang = this.aiWs?.userLang || detectOdooUserLang() || "en";
+            sent = Boolean(
+                this.aiWs.sendVisualFallbackCheck({
+                    actual_screenshot: actualScreenshot,
+                    step_key: stepKey,
+                    lang,
+                })
+            );
+        } catch {
+            // Silent degradation on capture failure.
+        } finally {
+            this._visualFallbackTracker.setInFlight(false);
+            if (!sent) {
+                this._visualFallbackTracker?.rollbackCooldown?.();
+            }
         }
     }
 
@@ -7140,6 +7301,12 @@ export class AiSidebar extends Component {
                 if (autoTarget && shouldAutoShowTargetHint({ reinforceCount: this._reinforceCount })) {
                     showTargetHintOverlay(autoTarget);
                 }
+                if (
+                    this.state.processActive &&
+                    this._visualFallbackTracker?.recordFailureAndShouldTrigger(stepKey)
+                ) {
+                    this._triggerStudentVisualFallback(stepKey);
+                }
             } else if (
                 msg.type === "instruction_push" ||
                 msg.type === "exercise_completed_push" ||
@@ -7147,6 +7314,7 @@ export class AiSidebar extends Component {
             ) {
                 this._reinforceStepKey = stepKey;
                 this._reinforceCount = 0;
+                this._visualFallbackTracker?.onStepChanged(stepKey);
                 hideTargetHintOverlay();
                 this.state.hintTarget = null;
                 this.state.activeStepTarget = msg.type === "instruction_push" ? (stepTarget || null) : null;
@@ -7609,6 +7777,8 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
+        this._studentFallbackGen += 1;
+        this._visualFallbackTracker?.reset?.();
         this._clearTargetHintState?.();
         this.aiChatStore?.markRead?.();
         this.aiChatStore?.clearTutorPushes?.();
@@ -8042,6 +8212,8 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
+        this._studentFallbackGen += 1;
+        this._visualFallbackTracker?.reset?.();
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
@@ -8102,6 +8274,8 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
+        this._studentFallbackGen += 1;
+        this._visualFallbackTracker?.reset?.();
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;

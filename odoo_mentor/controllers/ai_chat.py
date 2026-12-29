@@ -904,14 +904,25 @@ class AiChatController(http.Controller):
             return None, []
         lower = (error_text or "").lower()
         drop_keys = set()
-        if "label" in lower:
-            drop_keys.add("label")
-        if "is_optional" in lower:
-            drop_keys.add("is_optional")
-        if "hint" in lower:
-            drop_keys.add("hint")
+        for field in (
+            "label",
+            "is_optional",
+            "hint",
+            "visual_checkpoint",
+            "visual_criteria",
+            "reference_screenshot",
+        ):
+            if field in lower:
+                drop_keys.add(field)
         if not drop_keys:
-            drop_keys = {"label", "is_optional", "hint"}
+            drop_keys = {
+                "label",
+                "is_optional",
+                "hint",
+                "visual_checkpoint",
+                "visual_criteria",
+                "reference_screenshot",
+            }
         stripped_steps = []
         changed = False
         for step in steps:
@@ -923,6 +934,64 @@ class AiChatController(http.Controller):
         if not changed:
             return None, []
         return {**draft, "steps": stripped_steps}, sorted(drop_keys)
+
+    @http.route("/ai_chat/recording_drafts/visual_check", type="jsonrpc", auth="user", methods=["POST"])
+    def recording_draft_visual_check_proxy(
+        self,
+        actual_screenshot=None,
+        reference_screenshot=None,
+        instruction="",
+        visual_criteria=None,
+        goal=None,
+        model=None,
+        lang=None,
+        **kwargs,
+    ):
+        """Proxy Dry-Run semantic visual check requests for expert/reviewer users."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        if (
+            not isinstance(actual_screenshot, str)
+            or not actual_screenshot.strip().startswith("data:image/")
+            or len(actual_screenshot.strip()) > 477891
+        ):
+            return {"error": "Valid actual_screenshot data URI (<= 350 KB) is required", "status": 422}
+        clean_ref = None
+        if isinstance(reference_screenshot, str) and reference_screenshot.strip():
+            stripped_ref = reference_screenshot.strip()
+            if not stripped_ref.startswith("data:image/") or len(stripped_ref) > 477891:
+                return {"error": "Invalid reference_screenshot data URI", "status": 422}
+            clean_ref = stripped_ref
+        base_path, headers = ctx
+        payload = {
+            "actual_screenshot": actual_screenshot.strip(),
+            "reference_screenshot": clean_ref,
+            "instruction": str(instruction or "")[:1000],
+            "visual_criteria": (
+                str(visual_criteria)[:500]
+                if isinstance(visual_criteria, str) and visual_criteria.strip()
+                else None
+            ),
+            "goal": str(goal)[:300] if isinstance(goal, str) and goal.strip() else None,
+            "model": str(model)[:120] if isinstance(model, str) and model.strip() else None,
+            "lang": str(lang)[:16] if isinstance(lang, str) and lang.strip() else None,
+        }
+        try:
+            response = requests.post(
+                f"{base_path}/visual-check",
+                json=payload,
+                headers=headers,
+                timeout=(2, 6),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "data": {"verdict": "uncertain", "confidence": 0.0, "degraded": True},
+                "degraded": True,
+            }
 
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
     def save_recording_draft_proxy(self, draft=None, **kwargs):
