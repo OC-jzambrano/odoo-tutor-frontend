@@ -20,7 +20,9 @@ import {
     getQuickReplyVariantClass,
 } from "../../core/quick_replies";
 import {
+    extractNextExerciseId,
     isActiveExerciseStepPayload,
+    isExplicitExerciseConfirmationPayload,
     shouldAttachExercisePromptActions,
 } from "../../core/exercise_prompt_guard";
 import {
@@ -2945,6 +2947,8 @@ export class AiSidebar extends Component {
             this.state.exerciseChoicePending = false;
             this._syncComposerDisabledState();
             if (wasProcessActive) {
+                this._cancelPendingExerciseActions();
+                this._clearStaleExerciseActions();
                 this.state.exerciseId = normalizedExerciseId;
                 this.state.showButtons = false;
                 this._clearExerciseCtaState();
@@ -2978,20 +2982,26 @@ export class AiSidebar extends Component {
             );
 
             const stepKey = buildTutorStepKey(rawPayload, normalizedExerciseId);
+            const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
+            if (isChoiceCompleted) {
+                this.completeProcess({
+                    preservePreview: true,
+                    completedMessage: responseText || "",
+                });
+            }
             if (
                 !shouldSuppressModuleGatePrompt(rawPayload, redirected) &&
                 responseText &&
                 !this._isDuplicateAssistantText(responseText, { stepKey })
             ) {
                 // Queue the response while the sidebar is closed to preserve chat order.
-                const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
-                const promptExId = shouldAttachExercisePromptActions(rawPayload, {
-                    isExerciseCompleted: isChoiceCompleted,
-                })
-                    ? isChoiceCompleted
-                        ? this._normalizeExerciseId(rawPayload?.next_exercise_id)
-                        : this._normalizeExerciseId(rawPayload?.exercise_id || normalizedExerciseId)
-                    : null;
+                const promptExId = isChoiceCompleted
+                    ? shouldAttachExercisePromptActions(rawPayload, { isExerciseCompleted: true })
+                        ? extractNextExerciseId(rawPayload)
+                        : null
+                    : isExplicitExerciseConfirmationPayload(rawPayload)
+                        ? this._normalizeExerciseId(rawPayload?.exercise_id)
+                        : null;
                 if (shouldQueueTutorMessage({ aiChat: this.aiChat, isSidebarOpen: this._isSidebarOpen() })) {
                     this._queueTutorMessage(responseText, response?.raw?.timestamp || response?.timestamp, {
                         ...(promptExId ? { exerciseId: promptExId } : {}),
@@ -3000,6 +3010,7 @@ export class AiSidebar extends Component {
                     });
                 } else {
                     const inserted = this._pushAssistantMessageToNlux(responseText, {
+                        ...(promptExId ? { exerciseId: promptExId } : {}),
                         missingModule,
                     });
                     if (inserted) {
@@ -3045,13 +3056,19 @@ export class AiSidebar extends Component {
             this.cancelProcess();
 
             if (responseText && !this._isDuplicateAssistantText(responseText)) {
+                const rawPayload = response?.raw || response;
+                const cancelPromptExId = isExplicitExerciseConfirmationPayload(rawPayload)
+                    ? this._normalizeExerciseId(rawPayload?.exercise_id)
+                    : null;
                 // Queue the response while the sidebar is closed to preserve chat order.
                 if (shouldQueueTutorMessage({ aiChat: this.aiChat, isSidebarOpen: this._isSidebarOpen() })) {
                     this._queueTutorMessage(responseText, response?.raw?.timestamp || response?.timestamp, {
-                        exerciseId: response?.raw?.exercise_id || normalizedExerciseId,
+                        ...(cancelPromptExId ? { exerciseId: cancelPromptExId } : {}),
                     });
                 } else {
-                    const inserted = this._pushAssistantMessageToNlux(responseText);
+                    const inserted = this._pushAssistantMessageToNlux(responseText, {
+                        ...(cancelPromptExId ? { exerciseId: cancelPromptExId } : {}),
+                    });
                     if (inserted) {
                         this._lastInjectedTutorText = responseText;
                         this._lastInjectedTutorAt = Date.now();
@@ -8462,16 +8479,21 @@ export class AiSidebar extends Component {
                     preservePreview: true,
                     completedMessage: cleaned || "",
                 });
-                const nextMissionId = this._normalizeExerciseId(msg.next_exercise_id);
+                const nextMissionId = extractNextExerciseId(msg);
                 if (nextMissionId) {
                     exerciseId = this._registerExercisePrompt(nextMissionId);
                 }
-            } else if (isActiveExerciseStepPayload(msg)) {
+            } else if (
+                isActiveExerciseStepPayload(msg, {
+                    allowWhileActive: allowExercisePromptWhileActive,
+                })
+            ) {
                 if (incomingExerciseId && !this.state.processActive) {
                     this.startProcess(incomingExerciseId);
                 } else {
                     this._cancelPendingExerciseActions();
                     this._clearStaleExerciseActions();
+                    this.state.showButtons = false;
                     if (incomingExerciseId) {
                         this.state.exerciseId = incomingExerciseId;
                     }
@@ -8485,6 +8507,9 @@ export class AiSidebar extends Component {
                 exerciseId = this._registerExercisePrompt(incomingExerciseId, {
                     allowWhileActive: allowExercisePromptWhileActive,
                 });
+            } else {
+                this._cancelPendingExerciseActions();
+                this._clearStaleExerciseActions();
             }
 
             if (
@@ -8601,6 +8626,8 @@ export class AiSidebar extends Component {
         // First, try the direct NLUX API.
         if (typeof this.aiChat.addMessage === "function") {
             try {
+                const scheduleVersion =
+                    !missingModule && exerciseId ? ++this._exerciseActionsScheduleVersion : null;
                 this.aiChat.addMessage({
                     role: "assistant",
                     content: displayText,
@@ -8617,12 +8644,15 @@ export class AiSidebar extends Component {
                             80,
                             receivedCountBefore + 1
                         );
-                    } else if (exerciseId) {
+                    } else if (
+                        exerciseId &&
+                        scheduleVersion === this._exerciseActionsScheduleVersion
+                    ) {
                         this._scheduleExerciseActionsForLastMessage(
                             exerciseId,
                             80,
                             receivedCountBefore + 1,
-                            null,
+                            scheduleVersion,
                             { allowWhileActive: allowExercisePromptWhileActive }
                         );
                     }
@@ -8639,6 +8669,8 @@ export class AiSidebar extends Component {
         // Next, try the alternate NLUX API.
         if (typeof this.aiChat.pushMessage === "function") {
             try {
+                const scheduleVersion =
+                    !missingModule && exerciseId ? ++this._exerciseActionsScheduleVersion : null;
                 this.aiChat.pushMessage({
                     role: "assistant",
                     content: displayText,
@@ -8655,12 +8687,15 @@ export class AiSidebar extends Component {
                             80,
                             receivedCountBefore + 1
                         );
-                    } else if (exerciseId) {
+                    } else if (
+                        exerciseId &&
+                        scheduleVersion === this._exerciseActionsScheduleVersion
+                    ) {
                         this._scheduleExerciseActionsForLastMessage(
                             exerciseId,
                             80,
                             receivedCountBefore + 1,
-                            null,
+                            scheduleVersion,
                             { allowWhileActive: allowExercisePromptWhileActive }
                         );
                     }
@@ -9038,11 +9073,18 @@ export class AiSidebar extends Component {
                 await this._autoNavigateToExerciseModule(rawPayload);
             }
 
+            if (isExerciseCompleted) {
+                this.completeProcess({
+                    preservePreview: true,
+                    completedMessage: messageText || "",
+                });
+            }
+
             const quickReplies = extractQuickReplies(rawPayload);
             const missingModule = extractMissingModule(rawPayload);
             const progressCard = extractProgressCard(rawPayload);
             const candidatePromptExId = isExerciseCompleted
-                ? this._normalizeExerciseId(rawPayload?.next_exercise_id)
+                ? extractNextExerciseId(rawPayload)
                 : response.result.exercise_id;
             const exercise_id = shouldAttachExercisePromptActions(rawPayload, {
                 isExerciseCompleted,
@@ -9094,10 +9136,16 @@ export class AiSidebar extends Component {
                 if (isWelcomePrompt) {
                     this._pauseExerciseTimer({ reason: "welcome" });
                 }
-                setTimeout(
-                    () => this._scheduleExerciseActionsForLastMessage(exercise_id, 80, receivedCountBefore + 1),
-                    0
-                );
+                const scheduleVersion = ++this._exerciseActionsScheduleVersion;
+                setTimeout(() => {
+                    if (scheduleVersion !== this._exerciseActionsScheduleVersion) return;
+                    this._scheduleExerciseActionsForLastMessage(
+                        exercise_id,
+                        80,
+                        receivedCountBefore + 1,
+                        scheduleVersion
+                    );
+                }, 0);
             } else if (!this.state.processActive) {
                 this._cancelPendingExerciseActions();
                 this.state.showButtons = false;
@@ -9109,13 +9157,6 @@ export class AiSidebar extends Component {
                     () => this._scheduleQuotaActionsForLastMessage(receivedCountBefore + 1),
                     0
                 );
-            }
-
-            if (isExerciseCompleted) {
-                this.completeProcess({
-                    preservePreview: true,
-                    completedMessage: messageText || "",
-                });
             }
 
             return new String(messageText);
@@ -9340,6 +9381,7 @@ export class AiSidebar extends Component {
         if (!stored || this.state.processActive) return false;
 
         this._cancelPendingExerciseActions();
+        this._clearStaleExerciseActions();
         this.state.exerciseId = stored.exerciseId;
         this.state.showButtons = false;
         this.state.processActive = true;
