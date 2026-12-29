@@ -7,7 +7,7 @@ import {
 } from "../../../odoo_mentor/static/src/core/record_snapshot_client.js";
 
 describe("record_snapshot_client", () => {
-    it("extracts open form record from context or Odoo 19/20 URLs and filters by allowlist", () => {
+    it("extracts open form record, prefers live URL on pager navigation, ignores /new and list views", () => {
         expect(isAdhocRecordModelAllowed("sale.order")).toBe(true);
         expect(isAdhocRecordModelAllowed("res.users")).toBe(false);
 
@@ -15,15 +15,29 @@ describe("record_snapshot_client", () => {
             extractOpenRecordRef({ model: "sale.order", resId: 14, viewType: "form" }, "")
         ).toEqual({ model: "sale.order", resId: 14 });
 
-        // List views never trigger open-record snapshot
+        // Live URL overrides stale ctx.resId (Form pager 14 -> 15)
+        expect(
+            extractOpenRecordRef(
+                { model: "sale.order", resId: 14, viewType: "form" },
+                "https://demo/odoo/sales/15"
+            )
+        ).toEqual({ model: "sale.order", resId: 15 });
+
+        // Unsaved /new form returns null even if ctx.resId is stale
+        expect(
+            extractOpenRecordRef(
+                { model: "purchase.order", resId: 14, viewType: "form" },
+                "https://demo/odoo/purchase/new"
+            )
+        ).toBeNull();
+
+        // List views (context or hash) never trigger open-record snapshot
         expect(
             extractOpenRecordRef({ model: "sale.order", resId: 14, viewType: "list" }, "")
         ).toBeNull();
-
-        // Clean Odoo 19/20 URL fallback
         expect(
-            extractOpenRecordRef({ model: "purchase.order", viewType: "form" }, "https://demo/odoo/purchase/42")
-        ).toEqual({ model: "purchase.order", resId: 42 });
+            extractOpenRecordRef({}, "https://demo/web#id=42&model=sale.order&view_type=list")
+        ).toBeNull();
 
         // Denied model blocked
         expect(
@@ -31,16 +45,29 @@ describe("record_snapshot_client", () => {
         ).toBeNull();
     });
 
-    it("caches successful snapshots for TTL and fails open on errors", async () => {
+    it("caches by company scope, supports timeout fail-open, server-disabled callback, and clear()", async () => {
         let nowMs = 1000;
         let calls = 0;
+        let scope = "1";
+        let serverDisabled = false;
         const fetcher = createRecordSnapshotFetcher({
             ttlMs: 5000,
+            timeoutMs: 50,
             now: () => nowMs,
+            getScopeKey: () => scope,
+            onServerDisabled: () => {
+                serverDisabled = true;
+            },
             rpcFn: async (route, params) => {
                 calls += 1;
                 if (params.res_id === 999) {
                     throw new Error("network error");
+                }
+                if (params.res_id === 888) {
+                    return new Promise(() => {}); // hangs -> timeout fail-open
+                }
+                if (params.res_id === 777) {
+                    return { ok: false, reason: "disabled" };
                 }
                 return { ok: true, model: params.model, res_id: params.res_id, display_name: "S00014" };
             },
@@ -52,12 +79,20 @@ describe("record_snapshot_client", () => {
         expect(s2).toEqual(s1);
         expect(calls).toBe(1);
 
-        nowMs += 6000;
+        // Switching company scope invalidates cache immediately
+        scope = "2";
         await fetcher.fetch("sale.order", 14);
         expect(calls).toBe(2);
 
-        // Fails open silently on network error or disallowed model
+        // clear() invalidates cache
+        fetcher.clear();
+        await fetcher.fetch("sale.order", 14);
+        expect(calls).toBe(3);
+
+        // Timeout, error, and disabled fail open cleanly
+        expect(await fetcher.fetch("sale.order", 888)).toBeNull();
         expect(await fetcher.fetch("sale.order", 999)).toBeNull();
-        expect(await fetcher.fetch("res.users", 2)).toBeNull();
+        expect(await fetcher.fetch("sale.order", 777)).toBeNull();
+        expect(serverDisabled).toBe(true);
     });
 });
