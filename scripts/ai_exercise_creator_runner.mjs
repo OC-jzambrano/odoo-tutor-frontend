@@ -371,8 +371,22 @@ async function executeDomAction(page, observation, action) {
     await loc.waitFor({ state: "visible", timeout: 8000 });
 
     if (action.action_type === "click") {
+        const isKanbanAdd = await loc.evaluate((el) => Boolean(el.closest(".o_kanban_quick_create") && el.classList.contains("o_kanban_add"))).catch(() => false);
+        const isActionBtn = Boolean(candidate.name && candidate.kind === "button");
         await loc.click({ timeout: 8000 });
-        await sleep(900);
+        await sleep(isActionBtn ? 1800 : 1000);
+        await page.waitForSelector(".o_loading_indicator", { state: "hidden", timeout: 6000 }).catch(() => {});
+        await sleep(400);
+        if (isKanbanAdd) {
+            // Odoo 19 Kanban Quick-Create saves the card and auto-opens a brand-new empty quick-create form.
+            // Dismiss the empty second form if no error appeared so the newly created card is cleanly visible.
+            const hasErr = await page.locator(".o_error_dialog, .o_warning_dialog, .o_notification.border-danger, .o_field_invalid").first().isVisible().catch(() => false);
+            const quickCreate = page.locator(".o_kanban_quick_create").first();
+            if (!hasErr && (await quickCreate.isVisible().catch(() => false))) {
+                await page.keyboard.press("Escape").catch(() => {});
+                await sleep(500);
+            }
+        }
     } else if (action.action_type === "fill") {
         await loc.click({ timeout: 6000 });
         await loc.fill(String(action.value ?? ""));
