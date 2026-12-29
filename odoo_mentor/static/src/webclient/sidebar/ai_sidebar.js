@@ -123,6 +123,11 @@ import {
     CONTEXTUAL_SUGGESTION_STATE_KEY,
     PROACTIVE_EXERCISE_LAUNCH_EVENT,
 } from "../../core/friction_detector";
+import {
+    captureOdooActionScreenshot,
+    createStudentVisualFallbackTracker,
+    isBusinessMilestoneTarget,
+} from "../../core/visual_check";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -353,6 +358,8 @@ export class AiSidebar extends Component {
         this._savedStepHashes = new Set();
         this._polishRequestSeq = 0;
         this._editedDuringPolishStepIds = new Set();
+        this._visualFallbackTracker = createStudentVisualFallbackTracker();
+        this._dryRunVisualTimers = [];
 
         // placeholders per model
         this.modelPlaceholders = {
@@ -569,6 +576,11 @@ export class AiSidebar extends Component {
             topics = [],
         } = {}) => {
             this._clearOnboardingTimers();
+            for (const timer of this._dryRunVisualTimers || []) {
+                clearTimeout(timer);
+            }
+            this._dryRunVisualTimers = [];
+            this._visualFallbackTracker?.reset?.();
             if (
                 this.state.recorderStatus === "idle" &&
                 !this.state.dryRunActive &&
@@ -601,6 +613,11 @@ export class AiSidebar extends Component {
 
         window.aiTutorDebug.hideOnboarding = () => {
             this._clearOnboardingTimers();
+            for (const timer of this._dryRunVisualTimers || []) {
+                clearTimeout(timer);
+            }
+            this._dryRunVisualTimers = [];
+            this._visualFallbackTracker?.reset?.();
             this._onboardingDebugPreview = false;
             this.state.onboardingActive = false;
             this.state.onboardingPhase = "idle";
@@ -798,6 +815,9 @@ export class AiSidebar extends Component {
                     if (res.insertedCount > 0) {
                         this.state.recorderSteps = res.steps;
                         this.state.recorderMissionSplit = null;
+                        if (isBusinessMilestoneTarget(ev.step)) {
+                            this._captureReferenceScreenshotForStep(stepId);
+                        }
                         if (insertIdx !== null) {
                             this._reconcileDryRunForInsertion(res.insertedIndex, res.insertedCount);
                             this._flashInsertedStep(stepId);
@@ -1019,6 +1039,11 @@ export class AiSidebar extends Component {
                 this._conversationReadSyncTimer = null;
             }
             this._clearOnboardingTimers();
+            for (const timer of this._dryRunVisualTimers || []) {
+                clearTimeout(timer);
+            }
+            this._dryRunVisualTimers = [];
+            this._visualFallbackTracker?.reset?.();
 
             this._teardownAntiAutoScroll();
             this._teardownFeedbackObserver();
@@ -5374,6 +5399,18 @@ export class AiSidebar extends Component {
             );
         }
 
+        const completedStep = steps[match.matchedIndex ?? this.state.dryRunStepIndex] || null;
+        if (
+            completedStep &&
+            (completedStep.visual_checkpoint ||
+                completedStep.reference_screenshot ||
+                isBusinessMilestoneTarget(completedStep, {
+                    isLastStep: match.nextIndex >= steps.length,
+                }))
+        ) {
+            this._scheduleDryRunVisualCheck(completedStep);
+        }
+
         if (match.nextIndex >= steps.length) {
             this.onRecorderStopDryRun();
             this.notification.add(_t("Dry-Run completed! All steps verified."), { type: "success" });
@@ -5426,6 +5463,86 @@ export class AiSidebar extends Component {
         this.state.dryRunAlreadySatisfied = null;
         if (wasActive) {
             this._emitDryRunState();
+        }
+    }
+
+    _captureReferenceScreenshotForStep(stepId) {
+        if (!stepId) return;
+        const timer = setTimeout(async () => {
+            try {
+                const dataUri = await captureOdooActionScreenshot();
+                if (!dataUri) return;
+                const current = this.state.recorderSteps || [];
+                const updated = current.map((s) =>
+                    s?.id === stepId
+                        ? { ...s, visual_checkpoint: true, reference_screenshot: dataUri }
+                        : s
+                );
+                this.state.recorderSteps = updated;
+                this.aiRecorder?.syncSessionMeta?.({ steps: updated });
+            } catch {
+                // Non-blocking reference screenshot capture.
+            }
+        }, 650);
+        this._dryRunVisualTimers.push(timer);
+    }
+
+    _scheduleDryRunVisualCheck(step) {
+        if (!step) return;
+        const timer = setTimeout(async () => {
+            try {
+                const actualScreenshot = await captureOdooActionScreenshot();
+                if (!actualScreenshot) return;
+                const lang = this.aiWs?.userLang || detectOdooUserLang() || "en";
+                const res = await rpc("/ai_chat/recording_drafts/visual_check", {
+                    actual_screenshot: actualScreenshot,
+                    reference_screenshot: step.reference_screenshot || null,
+                    instruction: step.instruction || "",
+                    visual_criteria: step.visual_criteria || null,
+                    goal: this.state.recorderTitle || "",
+                    model: step.target?.model || null,
+                    lang,
+                });
+                if (!res || res.degraded) return;
+                if (res.verdict === "pass") {
+                    this.notification.add(
+                        res.reason
+                            ? `${_t("Visual check OK")}: ${res.reason}`
+                            : _t("Visual check OK"),
+                        { type: "success" }
+                    );
+                } else if (res.verdict === "fail") {
+                    this.notification.add(
+                        res.reason
+                            ? `${_t("Visual check needs review")}: ${res.reason}`
+                            : _t("Visual check needs review"),
+                        { type: "warning" }
+                    );
+                }
+            } catch {
+                // Degrade silently if visual check endpoint is unavailable.
+            }
+        }, 700);
+        this._dryRunVisualTimers.push(timer);
+    }
+
+    async _triggerStudentVisualFallback(stepKey) {
+        if (!this.state.processActive || !this.aiWs?.send) return;
+        this._visualFallbackTracker.setInFlight(true);
+        try {
+            const actualScreenshot = await captureOdooActionScreenshot();
+            if (!actualScreenshot || !this.state.processActive) return;
+            const lang = this.aiWs?.userLang || detectOdooUserLang() || "en";
+            this.aiWs.send({
+                type: "visual_fallback_check",
+                actual_screenshot: actualScreenshot,
+                step_key: stepKey,
+                lang,
+            });
+        } catch {
+            // Silent degradation on capture failure.
+        } finally {
+            this._visualFallbackTracker.setInFlight(false);
         }
     }
 
@@ -7140,6 +7257,12 @@ export class AiSidebar extends Component {
                 if (autoTarget && shouldAutoShowTargetHint({ reinforceCount: this._reinforceCount })) {
                     showTargetHintOverlay(autoTarget);
                 }
+                if (
+                    this.state.processActive &&
+                    this._visualFallbackTracker?.recordFailureAndShouldTrigger(stepKey)
+                ) {
+                    this._triggerStudentVisualFallback(stepKey);
+                }
             } else if (
                 msg.type === "instruction_push" ||
                 msg.type === "exercise_completed_push" ||
@@ -7147,6 +7270,7 @@ export class AiSidebar extends Component {
             ) {
                 this._reinforceStepKey = stepKey;
                 this._reinforceCount = 0;
+                this._visualFallbackTracker?.onStepChanged(stepKey);
                 hideTargetHintOverlay();
                 this.state.hintTarget = null;
                 this.state.activeStepTarget = msg.type === "instruction_push" ? (stepTarget || null) : null;

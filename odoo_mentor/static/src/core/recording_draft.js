@@ -2066,6 +2066,20 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
             if (hint) {
                 item.hint = hint;
             }
+            if (step?.visual_checkpoint === true) {
+                item.visual_checkpoint = true;
+            }
+            const visualCriteria =
+                typeof step?.visual_criteria === "string" ? trimText(step.visual_criteria, 500) : "";
+            if (visualCriteria) {
+                item.visual_criteria = visualCriteria;
+            }
+            if (
+                typeof step?.reference_screenshot === "string" &&
+                step.reference_screenshot.startsWith("data:image/")
+            ) {
+                item.reference_screenshot = step.reference_screenshot;
+            }
             return item;
         })
         .filter(Boolean)
@@ -2235,6 +2249,20 @@ export function buildPolishDraftPayload({ title = "", module = "", steps = [] } 
             const hint = typeof step?.hint === "string" ? trimText(step.hint, 500) : "";
             if (hint) {
                 item.hint = hint;
+            }
+            if (step?.visual_checkpoint === true) {
+                item.visual_checkpoint = true;
+            }
+            const visualCriteria =
+                typeof step?.visual_criteria === "string" ? trimText(step.visual_criteria, 500) : "";
+            if (visualCriteria) {
+                item.visual_criteria = visualCriteria;
+            }
+            if (
+                typeof step?.reference_screenshot === "string" &&
+                step.reference_screenshot.startsWith("data:image/")
+            ) {
+                item.reference_screenshot = step.reference_screenshot;
             }
             return item;
         })

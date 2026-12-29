@@ -924,6 +924,54 @@ class AiChatController(http.Controller):
             return None, []
         return {**draft, "steps": stripped_steps}, sorted(drop_keys)
 
+    @http.route("/ai_chat/recording_drafts/visual_check", type="jsonrpc", auth="user", methods=["POST"])
+    def recording_draft_visual_check_proxy(
+        self,
+        actual_screenshot=None,
+        reference_screenshot=None,
+        instruction="",
+        visual_criteria=None,
+        goal=None,
+        model=None,
+        lang=None,
+        **kwargs,
+    ):
+        """Proxy Dry-Run semantic visual check requests for expert/reviewer users."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        if not isinstance(actual_screenshot, str) or not actual_screenshot.strip():
+            return {"error": "actual_screenshot is required", "status": 422}
+        base_path, headers = ctx
+        payload = {
+            "actual_screenshot": actual_screenshot[:520000],
+            "reference_screenshot": (
+                reference_screenshot[:520000]
+                if isinstance(reference_screenshot, str) and reference_screenshot.strip()
+                else None
+            ),
+            "instruction": str(instruction or "")[:1000],
+            "visual_criteria": (
+                str(visual_criteria)[:500]
+                if isinstance(visual_criteria, str) and visual_criteria.strip()
+                else None
+            ),
+            "goal": str(goal)[:300] if isinstance(goal, str) and goal.strip() else None,
+            "model": str(model)[:120] if isinstance(model, str) and model.strip() else None,
+            "lang": str(lang)[:16] if isinstance(lang, str) and lang.strip() else None,
+        }
+        try:
+            response = requests.post(
+                f"{base_path}/visual-check",
+                json=payload,
+                headers=headers,
+                timeout=(2, 6),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"ok": False, "verdict": "uncertain", "confidence": 0.0, "degraded": True}
+
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
     def save_recording_draft_proxy(self, draft=None, **kwargs):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
