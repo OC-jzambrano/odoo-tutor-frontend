@@ -3200,3 +3200,27 @@ msgstr "Misiones planificadas:"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "AI Creator multi-mission path"
 msgstr "Ruta multi-misión generada por Creador IA"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Reading open record"
+msgstr "Leyendo registro abierto"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Record context off"
+msgstr "Lectura de registro desactivada"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Turn off"
+msgstr "Desactivar"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Turn on"
+msgstr "Activar"

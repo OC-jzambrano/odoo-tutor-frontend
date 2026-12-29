@@ -1667,6 +1667,30 @@
                             </div>
                         </div>
 
+                        <div t-if="!this.state.processActive and this.openRecordRef"
+                             class="d-flex align-items-center justify-content-between px-2 py-1 mb-1 rounded border bg-light small"
+                             data-ai-tutor-ignore-event="true">
+                            <span class="d-flex align-items-center gap-1 text-muted">
+                                <i t-att-class="this.state.adhocRecordReadEnabled ? 'fa fa-dot-circle-o text-primary' : 'fa fa-circle text-secondary'"/>
+                                <t t-if="this.state.adhocRecordReadEnabled">
+                                    <t t-out="this.translate('Reading open record')"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-out="this.translate('Record context off')"/>
+                                </t>
+                            </span>
+                            <button type="button"
+                                    class="btn btn-link btn-sm p-0 text-decoration-none"
+                                    t-on-click.stop.prevent="this.toggleAdhocRecordRead">
+                                <t t-if="this.state.adhocRecordReadEnabled">
+                                    <t t-out="this.translate('Turn off')"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-out="this.translate('Turn on')"/>
+                                </t>
+                            </button>
+                        </div>
+
                         <!-- Keep this as a normal element so libraries can mount into it. -->
                         <div t-ref="this.chatUiRef"
                              id="chat-ui-container"
