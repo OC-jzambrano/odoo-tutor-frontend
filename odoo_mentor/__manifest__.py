@@ -2,7 +2,7 @@
     "name": "Odoo Tutor",
     "version": "19.0.1.0.0",
     "category": "Extra Tools",
-    "summary": "AI adoption companion for Odoo 19: 40+ bilingual exercises, proactive friction detection, read-only open-record support, AI exercise creator, and team metrics.",
+    "summary": "AI adoption companion for Odoo 19: 40 bilingual exercises, proactive friction detection, read-only open-record support, AI exercise creator, and team metrics.",
     "description": """
 Odoo Tutor — All-in-One AI Adoption Companion for Odoo 19
 =========================================================
@@ -12,11 +12,11 @@ Learn & master Odoo 19 while you work with:
 - Ad-hoc open-record diagnosis (read-only ORM respecting user ACLs)
 - Advanced company SOP recording with AI polish, Dry-Run & RBAC review
 - Autonomous AI Exercise Creator with Visual Check & Student Visual Fallback
-- Track Progress (student tab, in-chat `track progress` card & Admin Go-Live metrics)
-- 40+ verified bilingual (EN + ES) exercises across Sales, CRM, Inventory, Purchase & Project
+- Track Progress (student tab, in-chat ``track progress`` card & Admin Go-Live metrics)
+- 40 verified bilingual (EN + ES) exercises across Sales, CRM, Inventory, Purchase & Project
 
 Try it out by sending the chatbot a message like this:
--------------------------------
+------------------------------------------------------
 - Sales: Create a B2B sales quotation / Apply a 5% discount / Configure a VIP pricelist / Separate delivery & invoice addresses
 - CRM: Create an opportunity / Configure pipeline stages / Sales Teams / Custom Activity Types
 - Inventory: Create a storable product / Adjust stock / Scrap order / Min-Max reordering rule / Internal transfer
