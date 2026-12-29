@@ -50,7 +50,7 @@ jobs:
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
 
-          API_BASE="${TUTOR_BACKEND_URL:-https://api.odootutor.com}"
+          API_BASE="${TUTOR_BACKEND_URL:-https://tutor-backend.iapps.bond}"
           API_BASE="${API_BASE%/}"
           WS_URL="$(echo "${API_BASE}" | sed -E 's|^https://|wss://|; s|^http://|ws://|')/ws"
           INST_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
