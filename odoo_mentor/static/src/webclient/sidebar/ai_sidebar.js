@@ -140,6 +140,10 @@ import {
     removeCreatorHudPill,
     setCreatorHudPill,
 } from "../../core/ai_creator_runner";
+import {
+    createRecordSnapshotFetcher,
+    extractOpenRecordRef,
+} from "../../core/record_snapshot_client";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -473,6 +477,9 @@ export class AiSidebar extends Component {
             aiCreatorError: "",
             aiCreatorBlueprint: null,
             aiCreatorRunResult: null,
+            adhocRecordReadEnabled: true,
+            adhocRecordServerDisabled: false,
+            currentHref: globalThis.location?.href || "",
             recorderReviewTab: false,
             reviewQueue: [],
             reviewLoading: false,
@@ -790,6 +797,10 @@ export class AiSidebar extends Component {
 
             this.contextInterval = setInterval(() => {
                 this._syncColorScheme();
+                const liveHref = globalThis.location?.href || "";
+                if (liveHref !== this.state.currentHref) {
+                    this.state.currentHref = liveHref;
+                }
 
                 const newContext = this.contextService.getContext();
                 if (!newContext) return;
@@ -8400,6 +8411,26 @@ export class AiSidebar extends Component {
         }
     }
 
+    get openRecordRef() {
+        return extractOpenRecordRef(
+            this.state.currentContext || this.contextService?.getContext?.() || null,
+            this.state.currentHref || globalThis.location?.href || ""
+        );
+    }
+
+    get recordContextBarVisible() {
+        return (
+            !this.state.processActive &&
+            !this.state.adhocRecordServerDisabled &&
+            Boolean(this.openRecordRef)
+        );
+    }
+
+    toggleAdhocRecordRead() {
+        this.state.adhocRecordReadEnabled = !this.state.adhocRecordReadEnabled;
+        this._recordSnapshotFetcher?.clear?.();
+    }
+
     async sendMessage(message) {
         this._clearEmptyChatSuggestionActions();
         markFeatureQuestCompleted("question");
@@ -8410,12 +8441,38 @@ export class AiSidebar extends Component {
             ...currentContext,
             model: currentContext.model || this._getCurrentBreadcrumbPath() || "base",
         };
+        let payloadExtra = {};
+        if (
+            !this.state.processActive &&
+            this.state.adhocRecordReadEnabled &&
+            !this.state.adhocRecordServerDisabled
+        ) {
+            const openRef = this.openRecordRef;
+            if (openRef) {
+                if (!this._recordSnapshotFetcher) {
+                    this._recordSnapshotFetcher = createRecordSnapshotFetcher({
+                        rpcFn: rpc,
+                        getScopeKey: () => {
+                            const m = String(globalThis.document?.cookie || "").match(/(?:^|;\s*)cids=([^;]+)/);
+                            return m ? m[1] : "";
+                        },
+                        onServerDisabled: () => {
+                            this.state.adhocRecordServerDisabled = true;
+                        },
+                    });
+                }
+                const snapshot = await this._recordSnapshotFetcher.fetch(openRef.model, openRef.resId);
+                if (snapshot) {
+                    payloadExtra = { record_snapshot: snapshot };
+                }
+            }
+        }
 
         try {
             if (!this.aiWs?.chat) {
                 throw new Error("El chat seguro no está conectado. Recarga Odoo AI Tutor e inténtalo de nuevo.");
             }
-            data = await this.aiWs.chat({ message, context: safeContext });
+            data = await this.aiWs.chat({ message, context: safeContext, payloadExtra });
             this._syncStepTargetFromPayload(data);
         } catch (error) {
             const isQuotaError = error?.code === "TRIAL_QUOTA_EXHAUSTED";

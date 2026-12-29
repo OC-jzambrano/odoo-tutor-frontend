@@ -801,10 +801,30 @@
 }
 
 #offcanvasAiSidebar .ai-chat-panel.has-dry-run #chat-ui-container,
-#offcanvasAiSidebar .ai-chat-panel.has-contextual-card #chat-ui-container {
+#offcanvasAiSidebar .ai-chat-panel.has-contextual-card #chat-ui-container,
+#offcanvasAiSidebar .ai-chat-panel.has-record-context #chat-ui-container {
     flex: 1 1 auto;
     height: auto !important;
     min-height: 0;
+}
+
+#offcanvasAiSidebar .ai-chat-record-context-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    margin-bottom: 6px;
+    border-radius: var(--tutor-radius-md);
+    border: 1px solid rgba(113, 75, 103, 0.22);
+    background: rgba(243, 237, 241, 0.65);
+    font-size: 0.78rem;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-chat-record-context-bar {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.85);
 }
 
 #offcanvasAiSidebar .ai-chat-dry-run-bar {
