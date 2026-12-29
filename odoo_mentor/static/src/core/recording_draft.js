@@ -2076,7 +2076,8 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
             }
             if (
                 typeof step?.reference_screenshot === "string" &&
-                step.reference_screenshot.startsWith("data:image/")
+                /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(step.reference_screenshot) &&
+                step.reference_screenshot.length <= 460_000
             ) {
                 item.reference_screenshot = step.reference_screenshot;
             }
@@ -2176,6 +2177,15 @@ export function hydrateDraftForEditing(draft) {
                 id: trimText(step.id || "", 128) || generateUuid(),
                 instruction,
                 ...(hint ? { hint } : {}),
+                ...(step.visual_checkpoint === true ? { visual_checkpoint: true } : {}),
+                ...(typeof step.visual_criteria === "string" && trimText(step.visual_criteria, 500)
+                    ? { visual_criteria: trimText(step.visual_criteria, 500) }
+                    : {}),
+                ...(typeof step.reference_screenshot === "string" &&
+                /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(step.reference_screenshot) &&
+                step.reference_screenshot.length <= 460_000
+                    ? { reference_screenshot: step.reference_screenshot }
+                    : {}),
                 is_optional: step.is_optional === true,
                 optional_group: null,
                 target: {
@@ -2249,20 +2259,6 @@ export function buildPolishDraftPayload({ title = "", module = "", steps = [] } 
             const hint = typeof step?.hint === "string" ? trimText(step.hint, 500) : "";
             if (hint) {
                 item.hint = hint;
-            }
-            if (step?.visual_checkpoint === true) {
-                item.visual_checkpoint = true;
-            }
-            const visualCriteria =
-                typeof step?.visual_criteria === "string" ? trimText(step.visual_criteria, 500) : "";
-            if (visualCriteria) {
-                item.visual_criteria = visualCriteria;
-            }
-            if (
-                typeof step?.reference_screenshot === "string" &&
-                step.reference_screenshot.startsWith("data:image/")
-            ) {
-                item.reference_screenshot = step.reference_screenshot;
             }
             return item;
         })
