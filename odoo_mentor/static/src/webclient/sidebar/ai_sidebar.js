@@ -140,6 +140,10 @@ import {
     removeCreatorHudPill,
     setCreatorHudPill,
 } from "../../core/ai_creator_runner";
+import {
+    createRecordSnapshotFetcher,
+    extractOpenRecordRef,
+} from "../../core/record_snapshot_client";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -473,6 +477,7 @@ export class AiSidebar extends Component {
             aiCreatorError: "",
             aiCreatorBlueprint: null,
             aiCreatorRunResult: null,
+            adhocRecordReadEnabled: true,
             recorderReviewTab: false,
             reviewQueue: [],
             reviewLoading: false,
@@ -8400,6 +8405,17 @@ export class AiSidebar extends Component {
         }
     }
 
+    get openRecordRef() {
+        return extractOpenRecordRef(
+            this.state.currentContext || this.contextService?.getContext?.() || null,
+            globalThis.location?.href || ""
+        );
+    }
+
+    toggleAdhocRecordRead() {
+        this.state.adhocRecordReadEnabled = !this.state.adhocRecordReadEnabled;
+    }
+
     async sendMessage(message) {
         this._clearEmptyChatSuggestionActions();
         markFeatureQuestCompleted("question");
@@ -8410,12 +8426,25 @@ export class AiSidebar extends Component {
             ...currentContext,
             model: currentContext.model || this._getCurrentBreadcrumbPath() || "base",
         };
+        let payloadExtra = {};
+        if (!this.state.processActive && this.state.adhocRecordReadEnabled) {
+            const openRef = this.openRecordRef;
+            if (openRef) {
+                if (!this._recordSnapshotFetcher) {
+                    this._recordSnapshotFetcher = createRecordSnapshotFetcher({ rpcFn: rpc });
+                }
+                const snapshot = await this._recordSnapshotFetcher.fetch(openRef.model, openRef.resId);
+                if (snapshot) {
+                    payloadExtra = { record_snapshot: snapshot };
+                }
+            }
+        }
 
         try {
             if (!this.aiWs?.chat) {
                 throw new Error("El chat seguro no está conectado. Recarga Odoo AI Tutor e inténtalo de nuevo.");
             }
-            data = await this.aiWs.chat({ message, context: safeContext });
+            data = await this.aiWs.chat({ message, context: safeContext, payloadExtra });
             this._syncStepTargetFromPayload(data);
         } catch (error) {
             const isQuotaError = error?.code === "TRIAL_QUOTA_EXHAUSTED";

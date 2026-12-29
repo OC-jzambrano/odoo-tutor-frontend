@@ -548,6 +548,26 @@ class AiChatController(http.Controller):
         except requests.RequestException as exc:
             return {"error": str(exc), "session_id": session_id, "messages": []}
 
+    @http.route("/ai_chat/record_snapshot", type="jsonrpc", auth="user", methods=["POST"])
+    def ai_chat_record_snapshot(
+        self,
+        model=None,
+        res_id=None,
+        include_lines=True,
+        include_chatter=True,
+        **kwargs,
+    ):
+        """Read-only snapshot of the open Odoo record under the authenticated user's ACLs (never .sudo())."""
+        from ..services.record_snapshot import build_open_record_snapshot
+
+        return build_open_record_snapshot(
+            request.env,
+            model,
+            res_id,
+            include_lines=bool(include_lines),
+            include_chatter=bool(include_chatter),
+        )
+
     @http.route("/ai_chat/chat", type="jsonrpc", auth="user", methods=["POST"])
     def get_quickboard_item(self, **kwargs):
         """Main endpoint for the AI chatbot."""

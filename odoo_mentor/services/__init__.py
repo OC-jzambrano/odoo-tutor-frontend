@@ -1,1 +1,1 @@
-"""Server-side integrations for the Odoo Tutor addon."""
+from . import record_snapshot
