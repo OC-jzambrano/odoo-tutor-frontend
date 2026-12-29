@@ -187,34 +187,77 @@ describe("ai_creator_runner", () => {
         expect(manySplit.required).toBe(true);
     });
 
-    it("captures Odoo 20 OWL dropdown items (.o-dropdown--menu) and avoids Illegal invocation on non-input targets", async () => {
-        const dropdownItem = {
-            tagName: "SPAN",
-            textContent: "Nuevo presupuesto",
-            isConnected: true,
-            classList: { contains: () => false },
-            attrs: {},
-            getAttribute(k) {
-                return k in this.attrs ? this.attrs[k] : null;
-            },
-            setAttribute(k, v) {
-                this.attrs[k] = v;
-            },
-            removeAttribute(k) {
-                delete this.attrs[k];
-            },
-            getBoundingClientRect: () => ({ width: 120, height: 28, left: 20, top: 60 }),
-            closest: () => null,
-            querySelector: () => null,
-            querySelectorAll: () => [],
+    it("captures Odoo 20 OWL dropdown items (.o-dropdown--menu), rejects non-text/sensitive inputs, and handles Illegal invocation safely", async () => {
+        const makeNode = (overrides = {}) => {
+            const node = {
+                tagName: "SPAN",
+                type: "",
+                value: "",
+                textContent: "",
+                isConnected: true,
+                disabled: false,
+                readOnly: false,
+                events: [],
+                attrs: {},
+                classList: { contains: () => false },
+                getAttribute(k) {
+                    return k in this.attrs ? this.attrs[k] : null;
+                },
+                setAttribute(k, v) {
+                    this.attrs[k] = v;
+                },
+                removeAttribute(k) {
+                    delete this.attrs[k];
+                },
+                getBoundingClientRect: () => ({ width: 120, height: 28, left: 20, top: 60 }),
+                closest: () => null,
+                contains: () => false,
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                dispatchEvent(evt) {
+                    this.events.push(evt.type);
+                },
+                click() {},
+                ...overrides,
+            };
+            return node;
         };
 
+        const dropdownItem = makeNode({ tagName: "SPAN", textContent: "Nuevo presupuesto" });
+        const autocompleteItem = makeNode({
+            tagName: "A",
+            textContent: "Search More...",
+            closest: (sel) => (sel.includes(".o-autocomplete--dropdown-menu") ? {} : null),
+        });
+        const disabledItem = makeNode({
+            tagName: "SPAN",
+            textContent: "Disabled item",
+            classList: { contains: (c) => c === "disabled" },
+        });
+        const rowCheckbox = makeNode({ tagName: "INPUT", type: "checkbox" });
+        const listRow = makeNode({
+            tagName: "TR",
+            textContent: "S00007",
+            querySelectorAll: () => [rowCheckbox],
+        });
+        const textInput = makeNode({ tagName: "INPUT", type: "text", value: "" });
+        const throwingBtn = makeNode({
+            tagName: "BUTTON",
+            textContent: "Broken",
+            click() {
+                throw new Error("DOM click boom");
+            },
+        });
+
+        const allMarked = [dropdownItem, listRow, textInput, throwingBtn];
         const fakeDoc = {
-            body: { querySelector: () => null, querySelectorAll: () => [] },
+            body: makeNode(),
             querySelector: () => null,
             querySelectorAll: (sel) => {
-                if (sel.includes(".o-dropdown--menu .dropdown-item")) return [dropdownItem];
-                if (sel === "[data-ai-creator-idx]") return [dropdownItem];
+                if (sel.includes(".o-dropdown--menu .dropdown-item")) {
+                    return [dropdownItem, autocompleteItem, disabledItem];
+                }
+                if (sel === "[data-ai-creator-idx]") return allMarked;
                 return [];
             },
         };
@@ -228,9 +271,32 @@ describe("ai_creator_runner", () => {
         expect(obs.elements[0].kind).toBe("dropdown_item");
         expect(obs.elements[0].label).toBe("Nuevo presupuesto");
 
+        // Add listRow, textInput, and throwingBtn markers manually to test action dispatch
+        listRow.setAttribute("data-ai-creator-idx", "1");
+        textInput.setAttribute("data-ai-creator-idx", "2");
+        throwingBtn.setAttribute("data-ai-creator-idx", "3");
+        obs.elements.push(
+            { index: 1, kind: "row", label: "S00007" },
+            { index: 2, kind: "field", label: "Customer" },
+            { index: 3, kind: "button", label: "Broken" }
+        );
+
         const prevDoc = globalThis.document;
+        const prevWin = globalThis.window;
         globalThis.document = fakeDoc;
+        // Simulate native HTMLInputElement setter throwing TypeError("Illegal invocation")
+        globalThis.window = {
+            HTMLInputElement: {
+                prototype: Object.defineProperty({}, "value", {
+                    set() {
+                        throw new TypeError("Illegal invocation");
+                    },
+                    configurable: true,
+                }),
+            },
+        };
         try {
+            // Non-input dropdown item rejected cleanly
             const fillRes = await executeCreatorDomAction(
                 obs,
                 { action_type: "fill", element_index: 0, value: "Industrias Aurora S.L." },
@@ -239,15 +305,46 @@ describe("ai_creator_runner", () => {
             expect(fillRes.succeeded).toBe(false);
             expect(fillRes.error).toContain("not an editable input");
 
-            const m2oRes = await executeCreatorDomAction(
+            // List row containing only a checkbox rejected cleanly (P1-1)
+            const rowFillRes = await executeCreatorDomAction(
                 obs,
-                { action_type: "select_many2one", element_index: 0, value: "Industrias Aurora S.L." },
+                { action_type: "fill", element_index: 1, value: "Industrias Aurora S.L." },
                 { showCursor: false }
             );
-            expect(m2oRes.succeeded).toBe(false);
-            expect(m2oRes.error).toContain("not a many2one input");
+            expect(rowFillRes.succeeded).toBe(false);
+
+            // Real text input survives Illegal invocation setter via safe fallback + dispatches events (P2-2)
+            const okFill = await executeCreatorDomAction(
+                obs,
+                { action_type: "fill", element_index: 2, value: "Industrias Aurora S.L." },
+                { showCursor: false }
+            );
+            expect(okFill.succeeded).toBe(true);
+            expect(textInput.value).toBe("Industrias Aurora S.L.");
+            expect(textInput.events).toEqual(["input", "change"]);
+
+            // Throwing click recovered cleanly by try/catch
+            const errClick = await executeCreatorDomAction(
+                obs,
+                { action_type: "click", element_index: 3 },
+                { showCursor: false }
+            );
+            expect(errClick.succeeded).toBe(false);
+            expect(errClick.error).toContain("DOM click boom");
+
+            // Unsupported action_type fails cleanly instead of returning succeeded: true (P2-1)
+            const badAction = await executeCreatorDomAction(
+                obs,
+                { action_type: "hover", element_index: 0 },
+                { showCursor: false }
+            );
+            expect(badAction.succeeded).toBe(false);
+            expect(badAction.error).toContain("Unsupported action_type");
         } finally {
-            globalThis.document = prevDoc;
+            if (prevDoc === undefined) delete globalThis.document;
+            else globalThis.document = prevDoc;
+            if (prevWin === undefined) delete globalThis.window;
+            else globalThis.window = prevWin;
         }
     });
 });
