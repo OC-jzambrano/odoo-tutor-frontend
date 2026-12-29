@@ -396,6 +396,7 @@ async function executeDomAction(page, observation, action) {
     if (action.action_type === "click") {
         const isKanbanAdd = await loc.evaluate((el) => Boolean(el.closest(".o_kanban_quick_create") && el.classList.contains("o_kanban_add"))).catch(() => false);
         const isActionBtn = Boolean(candidate.name && candidate.kind === "button");
+        await showClickRipple(page, loc);
         await loc.click({ timeout: 8000 });
         await sleep(isActionBtn ? 1800 : 1000);
         await page.waitForSelector(".o_loading_indicator", { state: "hidden", timeout: 6000 }).catch(() => {});
@@ -412,6 +413,7 @@ async function executeDomAction(page, observation, action) {
         }
     } else if (action.action_type === "fill") {
         const tag = await loc.evaluate((el) => el.tagName.toLowerCase()).catch(() => "input");
+        await showClickRipple(page, loc);
         if (tag === "select") {
             await loc.selectOption({ label: String(action.value ?? "") }).catch(async () => {
                 await loc.selectOption(String(action.value ?? "")).catch(async () => {
@@ -430,6 +432,7 @@ async function executeDomAction(page, observation, action) {
             await sleep(500);
         }
     } else if (action.action_type === "select_many2one") {
+        await showClickRipple(page, loc);
         await loc.click({ timeout: 6000 });
         if (action.value) {
             await loc.fill(String(action.value));
@@ -440,6 +443,7 @@ async function executeDomAction(page, observation, action) {
             .filter({ hasNotText: /Search More|Create|Buscar más|Crear/i })
             .first();
         if (await opt.isVisible().catch(() => false)) {
+            await showClickRipple(page, opt);
             await opt.click({ timeout: 6000 });
         } else {
             await loc.press("ArrowDown").catch(() => {});
@@ -468,6 +472,68 @@ async function executeDomAction(page, observation, action) {
         return { succeeded: false, error: errText, candidate };
     }
     return { succeeded: true, error: null, candidate };
+}
+
+async function showClickRipple(page, loc) {
+    try {
+        const box = await loc.boundingBox({ timeout: 2000 });
+        if (!box) return;
+        const cx = Math.round(box.x + box.width / 2);
+        const cy = Math.round(box.y + box.height / 2);
+        await page.mouse.move(cx, cy, { steps: 10 }).catch(() => {});
+        await page.evaluate(
+            ({ x, y }) => {
+                let cursor = document.getElementById("odoo-tutor-demo-cursor");
+                if (!cursor) {
+                    cursor = document.createElement("div");
+                    cursor.id = "odoo-tutor-demo-cursor";
+                    cursor.setAttribute("data-ai-tutor-ignore-event", "true");
+                    Object.assign(cursor.style, {
+                        position: "fixed",
+                        width: "18px",
+                        height: "18px",
+                        borderRadius: "50%",
+                        background: "rgba(37, 99, 235, 0.85)",
+                        border: "2.5px solid #ffffff",
+                        boxShadow: "0 2px 10px rgba(37, 99, 235, 0.55)",
+                        pointerEvents: "none",
+                        zIndex: "999999",
+                        transform: "translate(-50%, -50%)",
+                        transition: "left 0.25s ease, top 0.25s ease",
+                    });
+                    document.body.appendChild(cursor);
+                }
+                cursor.style.left = `${x}px`;
+                cursor.style.top = `${y}px`;
+
+                const ring = document.createElement("div");
+                ring.setAttribute("data-ai-tutor-ignore-event", "true");
+                Object.assign(ring.style, {
+                    position: "fixed",
+                    left: `${x}px`,
+                    top: `${y}px`,
+                    width: "44px",
+                    height: "44px",
+                    borderRadius: "50%",
+                    border: "3px solid #2563eb",
+                    background: "rgba(37, 99, 235, 0.18)",
+                    pointerEvents: "none",
+                    zIndex: "999998",
+                    transform: "translate(-50%, -50%) scale(0.5)",
+                    opacity: "1",
+                    transition: "transform 0.55s ease-out, opacity 0.55s ease-out",
+                });
+                document.body.appendChild(ring);
+                requestAnimationFrame(() => {
+                    ring.style.transform = "translate(-50%, -50%) scale(1.45)";
+                    ring.style.opacity = "0";
+                });
+                setTimeout(() => ring.remove(), 650);
+            },
+            { x: cx, y: cy }
+        );
+        await sleep(650);
+    } catch {}
 }
 
 async function assertNoOdooErrorDialog(page) {
@@ -507,6 +573,7 @@ async function executeCompiledStepInDryRun(page, step, valueByStepIdx) {
             .catch(() => false);
         const val = valueByStepIdx ?? "Demo Value";
 
+        await showClickRipple(page, inp);
         if (tag === "select") {
             await inp.selectOption({ label: String(val) }).catch(async () => {
                 await inp.selectOption(String(val)).catch(async () => {
@@ -571,8 +638,9 @@ async function executeCompiledStepInDryRun(page, step, valueByStepIdx) {
 
     for (const loc of candidates) {
         if (await loc.isVisible().catch(() => false)) {
+            await showClickRipple(page, loc);
             await loc.click({ timeout: 6000 });
-            await sleep(1100);
+            await sleep(1400);
             await page.waitForSelector(".o_loading_indicator", { state: "hidden", timeout: 6000 }).catch(() => {});
             await assertNoOdooErrorDialog(page);
             return true;
@@ -787,7 +855,7 @@ async function main() {
                     `AI Created Exercise · Step ${i + 1}/${draftSteps.length}: ${draftSteps[i].instruction}`,
                     "rgba(17, 24, 39, 0.90)"
                 );
-                await sleep(600);
+                await sleep(1200);
 
                 let ok = false;
                 for (let attempt = 0; attempt < 3; attempt++) {

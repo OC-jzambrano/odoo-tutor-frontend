@@ -457,7 +457,12 @@ export class AiSidebar extends Component {
             showRecorderPanel: false,
             canSeeRecorderToggle: false,
             canReviewRecordings: false,
-            recorderTab: "record", // record | review | exercises
+            recorderTab: "record", // record | review | exercises | ai_creator
+            aiCreatorPrompt: "",
+            aiCreatorModule: "",
+            aiCreatorLoading: false,
+            aiCreatorError: "",
+            aiCreatorBlueprint: null,
             recorderReviewTab: false,
             reviewQueue: [],
             reviewLoading: false,
@@ -6227,14 +6232,66 @@ export class AiSidebar extends Component {
                 ? "review"
                 : tab === "exercises"
                   ? "exercises"
-                  : "record";
+                  : tab === "ai_creator"
+                    ? "ai_creator"
+                    : "record";
         this.state.recorderTab = target;
         this.state.recorderReviewTab = target === "review";
         if (target === "review") {
             await this.loadReviewQueue();
         } else if (target === "exercises") {
             await this.loadExplorerExercises();
+        } else if (target === "ai_creator" && !this.state.aiCreatorModule) {
+            const rawModel = String(this.state.currentContextModel || "").trim().toLowerCase();
+            this.state.aiCreatorModule = rawModel ? rawModel.split(".")[0] : "purchase";
         }
+    }
+
+    async generateAiCreatorBlueprint() {
+        const prompt = String(this.state.aiCreatorPrompt || "").trim();
+        if (prompt.length < 4 || this.state.aiCreatorLoading) return;
+        this.state.aiCreatorLoading = true;
+        this.state.aiCreatorError = "";
+        try {
+            const rawModel = String(this.state.currentContextModel || "").trim().toLowerCase();
+            const moduleName =
+                String(this.state.aiCreatorModule || "").trim() ||
+                (rawModel ? rawModel.split(".")[0] : "general");
+            const res = await rpc("/ai_chat/recording_drafts/ai_creator/plan", {
+                prompt,
+                module: moduleName,
+                max_steps: 10,
+            });
+            const bp = res?.blueprint || res?.data?.blueprint || null;
+            if (!bp) {
+                this.state.aiCreatorError =
+                    res?.error ||
+                    res?.detail ||
+                    this.translate("Could not generate exercise blueprint.");
+                return;
+            }
+            this.state.aiCreatorBlueprint = bp;
+        } catch (err) {
+            this.state.aiCreatorError =
+                err?.message || this.translate("Failed to reach AI Exercise Creator.");
+        } finally {
+            this.state.aiCreatorLoading = false;
+        }
+    }
+
+    applyAiCreatorBlueprintToRecorder() {
+        const bp = this.state.aiCreatorBlueprint;
+        if (!bp) return;
+        this.state.recorderTitle = bp.title || this.state.recorderTitle;
+        if (bp.module) {
+            this.state.recorderModule = bp.module;
+        }
+        this.state.recorderTab = "record";
+        this.state.recorderReviewTab = false;
+        this.notification?.add?.(
+            this.translate("Blueprint loaded into Recorder. Ready to record or verify!"),
+            { type: "success" }
+        );
     }
 
     get explorerModules() {
