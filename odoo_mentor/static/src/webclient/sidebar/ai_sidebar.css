@@ -4687,3 +4687,318 @@
         transition: none !important;
     }
 }
+
+
+/* ==================== Track Progress & Team Adoption UI ==================== */
+.ai-sidebar-progress-toggle {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: transparent;
+    color: inherit;
+    white-space: nowrap;
+}
+.ai-sidebar-progress-toggle.is-active {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #ffffff;
+}
+.o_ai_progress_panel {
+    padding: 12px;
+    gap: 12px;
+}
+.ai-progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.ai-progress-tabs {
+    display: flex;
+    gap: 6px;
+}
+.ai-progress-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 2px;
+}
+.ai-progress-empty {
+    padding: 28px 12px;
+    text-align: center;
+    font-size: 13px;
+    opacity: 0.75;
+}
+.ai-progress-hero,
+.ai-progress-card {
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 12px;
+    padding: 12px;
+    background: rgba(148, 163, 184, 0.06);
+}
+.ai-progress-hero-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.ai-progress-hero-pct {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+.ai-progress-hero-sub {
+    font-size: 12px;
+    opacity: 0.78;
+    margin-top: 2px;
+}
+.ai-progress-streak-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #d97706;
+}
+.ai-progress-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+}
+.ai-progress-bar.is-thin {
+    height: 6px;
+}
+.ai-progress-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563eb, #10b981);
+    transition: width 0.25s ease;
+}
+.ai-progress-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+}
+.ai-progress-mini-kpi {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px;
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.08);
+}
+.ai-progress-mini-kpi-val {
+    font-size: 14px;
+    font-weight: 700;
+}
+.ai-progress-mini-kpi-lbl {
+    font-size: 11px;
+    opacity: 0.75;
+}
+.ai-progress-section-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #2563eb;
+}
+.ai-progress-section-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+.ai-progress-rec-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 2px;
+}
+.ai-progress-rec-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+.ai-progress-module-chip {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.14);
+    color: #2563eb;
+}
+.ai-progress-focus-callout {
+    border-left: 3px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+.ai-progress-badge,
+.ai-progress-cell-pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.ai-progress-badge.is-success,
+.ai-progress-cell-pill.is-success {
+    background: rgba(16, 185, 129, 0.16);
+    color: #059669;
+}
+.ai-progress-badge.is-completed,
+.ai-progress-cell-pill.is-completed {
+    background: rgba(37, 99, 235, 0.15);
+    color: #2563eb;
+}
+.ai-progress-badge.is-warning,
+.ai-progress-cell-pill.is-warning {
+    background: rgba(245, 158, 11, 0.18);
+    color: #b45309;
+}
+.ai-progress-badge.is-danger,
+.ai-progress-cell-pill.is-danger {
+    background: rgba(239, 68, 68, 0.16);
+    color: #dc2626;
+}
+.ai-progress-badge.is-muted,
+.ai-progress-cell-pill.is-muted {
+    background: rgba(148, 163, 184, 0.18);
+    color: #64748b;
+}
+.ai-progress-activity-row,
+.ai-progress-bottleneck-row {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+.ai-progress-activity-row:last-child,
+.ai-progress-bottleneck-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+.ai-progress-team-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.ai-progress-role-input {
+    flex: 1 1 110px;
+    min-width: 100px;
+}
+.ai-progress-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+.ai-progress-kpi-tile {
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px;
+    padding: 10px;
+    background: rgba(148, 163, 184, 0.06);
+}
+.ai-progress-kpi-label {
+    font-size: 11px;
+    opacity: 0.78;
+}
+.ai-progress-kpi-value {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 2px;
+}
+.ai-progress-kpi-sub {
+    font-size: 11px;
+    opacity: 0.78;
+    margin-top: 2px;
+}
+.ai-progress-matrix-wrap {
+    overflow-x: auto;
+}
+.ai-progress-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.ai-progress-matrix th,
+.ai-progress-matrix td {
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    text-align: left;
+    white-space: nowrap;
+}
+.ai-progress-role-tag {
+    font-size: 10px;
+}
+
+/* Inline Rich Chat Progress Card */
+.ai-progress-chat-card {
+    margin-top: 8px;
+    border: 1px solid rgba(37, 99, 235, 0.28);
+    border-radius: 10px;
+    padding: 10px;
+    background: rgba(37, 99, 235, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ai-progress-chat-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+}
+.ai-progress-chat-pct {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    color: #059669;
+}
+.ai-progress-chat-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+.ai-progress-chat-kpi {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5px;
+    border-radius: 6px;
+    background: rgba(148, 163, 184, 0.1);
+}
+.ai-progress-chat-kpi-val {
+    font-size: 13px;
+    font-weight: 700;
+}
+.ai-progress-chat-kpi-lbl {
+    font-size: 10px;
+    opacity: 0.78;
+}
+.ai-progress-chat-mods {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ai-progress-chat-mod-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 2px;
+}
+.ai-progress-chat-focus {
+    font-size: 11px;
+    padding: 5px 8px;
+    border-left: 3px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+    border-radius: 4px;
+}

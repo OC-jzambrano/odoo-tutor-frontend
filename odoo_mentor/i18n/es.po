@@ -3224,3 +3224,250 @@ msgstr "Desactivar"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Turn on"
 msgstr "Activar"
+
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Learning progress and team adoption"
+msgstr "Progreso de aprendizaje y adopción del equipo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "My progress"
+msgstr "Mi progreso"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Team adoption"
+msgstr "Adopción del equipo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Loading your progress..."
+msgstr "Cargando tu progreso..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "exercises completed"
+msgstr "ejercicios completados"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Streak: %s d"
+msgstr "Racha: %s d"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Mastered"
+msgstr "Dominados"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "In progress"
+msgstr "En curso"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Avg time"
+msgstr "Tiempo prom."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Next recommended"
+msgstr "Siguiente recomendado"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Focus area"
+msgstr "Punto de mejora"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Progress by module"
+msgstr "Progreso por módulo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Complete your first exercise to unlock module stats."
+msgstr "Completa tu primer ejercicio para ver estadísticas por módulo."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Recent activity"
+msgstr "Actividad reciente"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "No recent exercise activity yet."
+msgstr "Aún no hay actividad reciente de ejercicios."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "%s hints"
+msgstr "%s pistas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Time range"
+msgstr "Rango de tiempo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Filter by role..."
+msgstr "Filtrar por rol..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Export CSV"
+msgstr "Exportar CSV"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Loading team adoption metrics..."
+msgstr "Cargando métricas de adopción del equipo..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Global adoption"
+msgstr "Adopción global"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "this week"
+msgstr "esta semana"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Go-Live ready"
+msgstr "Listos Go-Live"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Autonomous mastery"
+msgstr "Dominio autónomo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "No hints"
+msgstr "Sin pistas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Frictions resolved"
+msgstr "Fricciones resueltas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Team adoption matrix"
+msgstr "Matriz de adopción del equipo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "No learner records match this filter yet."
+msgstr "Aún no hay registros de usuarios para este filtro."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Learner"
+msgstr "Usuario"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Status"
+msgstr "Estado"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Friction bottlenecks"
+msgstr "Cuellos de botella y fricción"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "No friction bottlenecks detected in this window."
+msgstr "No se detectaron cuellos de botella en este periodo."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "%s blocks"
+msgstr "%s bloqueos"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "%s users"
+msgstr "%s usuarios"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Recommended action"
+msgstr "Acción recomendada"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not load your progress."
+msgstr "No se pudo cargar tu progreso."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not load team adoption metrics."
+msgstr "No se pudieron cargar las métricas de adopción del equipo."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Completed"
+msgstr "Completado"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Ready"
+msgstr "Listo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Needs support"
+msgstr "Requiere apoyo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Not started"
+msgstr "Pendiente"

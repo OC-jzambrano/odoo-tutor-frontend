@@ -383,5 +383,39 @@ def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
     assert calls[-1]["json"]["failed_step_index"] == 0
     assert calls[-1]["json"]["failure_reason"] == "Step verification failed"
 
+    # Track Progress proxies: student /progress/me & admin/reviewer /progress/team
+    get_calls = []
+
+    class _FakeGetResp:
+        status_code = 200
+        content = b'{"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}'
+        text = '{"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}'
+
+        def json(self):
+            return {"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}
+
+    def _fake_get(url, params=None, headers=None, timeout=None, allow_redirects=None):
+        get_calls.append({"url": url, "params": params, "allow_redirects": allow_redirects})
+        return _FakeGetResp()
+
+    monkeypatch.setattr(ai_chat_mod.requests, "get", _fake_get, raising=False)
+    monkeypatch.setattr(
+        ctrl,
+        "_onboarding_proxy_context",
+        lambda: (None, ("https://backend.example/onboarding", {"X-Test": "1"}, "https://odoo.example")),
+    )
+
+    me_res = ctrl.track_progress_me_proxy()
+    assert me_res["ok"] is True
+    assert get_calls[-1]["url"] == "https://backend.example/progress/me"
+    assert get_calls[-1]["allow_redirects"] is False
+
+    team_res = ctrl.track_progress_team_proxy(days=999, role="  sales  ")
+    assert team_res["ok"] is True
+    assert get_calls[-1]["url"] == "https://backend.example/progress/team"
+    assert get_calls[-1]["params"]["days"] == 365
+    assert get_calls[-1]["params"]["role"] == "sales"
+    assert get_calls[-1]["allow_redirects"] is False
+
 
 
