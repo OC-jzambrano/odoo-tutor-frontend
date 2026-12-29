@@ -2921,7 +2921,7 @@
     width: fit-content !important;
 }
 
-/* Allow manual copying only from message text (zero-specificity :where() so UI cards and buttons cleanly override). */
+/* Layer 1 — Specificity (1, 0, 0): Message prose text is selectable with text cursor. */
 
 #chat-ui-container :where(
     .nlux-markdown-container,
@@ -2944,93 +2944,64 @@
     cursor: text !important;
 }
 
-/* Non-editable UI panels and cards rendered inside chat containers use default cursor (specificity 1,1,0). */
+/* Layer 2 — Specificity (1, 1, 0): Non-editable cards, action containers, and static chrome use default cursor. */
 
-#chat-ui-container .ai-quest-card,
-#chat-ui-container .ai-quest-card *,
-#chat-ui-container .ai-creator-reward-card,
-#chat-ui-container .ai-creator-reward-card *,
-#chat-ui-container .ai-missing-module-card,
-#chat-ui-container .ai-missing-module-card *,
-#chat-ui-container .ai-progress-card,
-#chat-ui-container .ai-progress-card *,
-#chat-ui-container .ai-exercise-actions,
-#chat-ui-container .ai-exercise-actions *,
-#chat-ui-container .ai-quick-replies,
-#chat-ui-container .ai-quick-replies *,
-#chat-ui-container .ai-quota-actions,
-#chat-ui-container .ai-quota-actions * {
+#chat-ui-container :is(
+    .ai-quest-card,
+    .ai-creator-reward-card,
+    .ai-missing-module-card,
+    .ai-progress-chat-card,
+    .ai-exercise-actions,
+    .ai-quick-replies,
+    .ai-quota-actions,
+    .nlux-comp-avatarPicture,
+    .nlux-comp-chatItem-participantInfo,
+    .nlux-comp-messageFeedback,
+    .nlux-comp-chatItem-actions,
+    .nlux-comp-message-actions
+),
+#chat-ui-container :is(
+    .ai-quest-card,
+    .ai-creator-reward-card,
+    .ai-missing-module-card,
+    .ai-progress-chat-card,
+    .ai-exercise-actions,
+    .ai-quick-replies,
+    .ai-quota-actions,
+    .nlux-comp-avatarPicture,
+    .nlux-comp-chatItem-participantInfo,
+    .nlux-comp-messageFeedback,
+    .nlux-comp-chatItem-actions,
+    .nlux-comp-message-actions
+) * {
     user-select: none !important;
     -webkit-user-select: none !important;
     cursor: default !important;
 }
 
-/* Prevent text selection and enforce pointer cursor on all interactive controls (specificity >= 1,1,1). */
+/* Layer 3 — Specificity (1, 1, 0), later in source order: All interactive controls get pointer cursor. */
 
-#chat-ui-container button,
-#chat-ui-container button *,
-#chat-ui-container a,
-#chat-ui-container a *,
-#chat-ui-container [role="button"],
-#chat-ui-container [role="button"] *,
-#chat-ui-container .nlux-markdown-container button,
-#chat-ui-container .nlux-markdown-container button *,
-#chat-ui-container .nlux-markdown-container a,
-#chat-ui-container .nlux-markdown-container a *,
-#chat-ui-container .nlux-markdown-container [role="button"],
-#chat-ui-container .nlux-markdown-container [role="button"] *,
-#chat-ui-container .nlux-comp-messageContent button,
-#chat-ui-container .nlux-comp-messageContent button *,
-#chat-ui-container .nlux-comp-messageContent a,
-#chat-ui-container .nlux-comp-messageContent a *,
-#chat-ui-container .nlux-comp-messageContent [role="button"],
-#chat-ui-container .nlux-comp-messageContent [role="button"] *,
-#chat-ui-container .nlux-comp-messageText button,
-#chat-ui-container .nlux-comp-messageText button *,
-#chat-ui-container .nlux-comp-messageText a,
-#chat-ui-container .nlux-comp-messageText a *,
-#chat-ui-container .nlux-comp-bubble button,
-#chat-ui-container .nlux-comp-bubble button *,
-#chat-ui-container .nlux-comp-bubble a,
-#chat-ui-container .nlux-comp-bubble a *,
-#chat-ui-container .nlux-comp-bubble [role="button"],
-#chat-ui-container .nlux-comp-bubble [role="button"] *,
-#chat-ui-container .nlux-markdown-container .ai-copy-value,
-#chat-ui-container .nlux-comp-bubble .ai-copy-value,
-#chat-ui-container .ai-msg-action,
-#chat-ui-container .ai-msg-action *,
-#chat-ui-container .ai-copy-btn,
-#chat-ui-container .ai-copy-btn *,
-#chat-ui-container .nlux-comp-avatarPicture,
-#chat-ui-container .nlux-comp-avatarPicture *,
-#chat-ui-container .nlux-comp-chatItem-participantInfo,
-#chat-ui-container .nlux-comp-chatItem-participantInfo *,
-#chat-ui-container .nlux-comp-messageFeedback,
-#chat-ui-container .nlux-comp-messageFeedback *,
-#chat-ui-container .nlux-comp-chatItem-actions,
-#chat-ui-container .nlux-comp-chatItem-actions *,
-#chat-ui-container .nlux-comp-message-actions,
-#chat-ui-container .nlux-comp-message-actions * {
+#chat-ui-container :is(button, a, [role="button"], summary, .ai-copy-value, .ai-msg-action, .ai-copy-btn),
+#chat-ui-container :is(button, a, [role="button"], summary, .ai-copy-value, .ai-msg-action, .ai-copy-btn) * {
     user-select: none !important;
     -webkit-user-select: none !important;
     cursor: pointer !important;
 }
 
-#chat-ui-container button:disabled,
-#chat-ui-container button:disabled *,
-#chat-ui-container [aria-disabled="true"],
-#chat-ui-container [aria-disabled="true"] *,
-#chat-ui-container .nlux-markdown-container button:disabled,
-#chat-ui-container .nlux-markdown-container button:disabled *,
-#chat-ui-container .nlux-markdown-container [aria-disabled="true"],
-#chat-ui-container .nlux-markdown-container [aria-disabled="true"] *,
-#chat-ui-container .nlux-comp-bubble button:disabled,
-#chat-ui-container .nlux-comp-bubble button:disabled *,
-#chat-ui-container .nlux-markdown-container .ai-exercise-choice:disabled,
-#chat-ui-container .nlux-markdown-container .ai-exercise-choice:disabled *,
-#chat-ui-container .nlux-comp-bubble .ai-exercise-choice:disabled,
-#chat-ui-container .nlux-comp-bubble .ai-exercise-choice:disabled * {
+/* Layer 4 — Specificity (1, 2, 0): Disabled controls get not-allowed cursor everywhere in #chat-ui-container. */
+
+#chat-ui-container :is(button:disabled, button[aria-disabled="true"], a[aria-disabled="true"], [role="button"][aria-disabled="true"]),
+#chat-ui-container :is(button:disabled, button[aria-disabled="true"], a[aria-disabled="true"], [role="button"][aria-disabled="true"]) * {
     cursor: not-allowed !important;
+}
+
+#chat-ui-container .ai-missing-module-open-btn:disabled,
+#chat-ui-container .ai-missing-module-open-btn:disabled * {
+    cursor: wait !important;
+}
+
+#chat-ui-container .nlux-comp-composer > textarea:not(:disabled) {
+    cursor: text;
 }
 
 /* Copy button. */
@@ -3102,14 +3073,6 @@
     text-decoration: none !important;
 }
 
-#chat-ui-container button,
-#chat-ui-container .ai-msg-footer button,
-#chat-ui-container .ai_feedback_bar button,
-#chat-ui-container .ai_feedback_popover button {
-    user-select: none !important;
-    -webkit-user-select: none !important;
-    cursor: pointer !important;
-}
 
 /* Base chat colors. */
 

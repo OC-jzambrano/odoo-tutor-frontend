@@ -1497,10 +1497,21 @@ async function run() {
             cursors: {
               quotaBtn: btnStyle.cursor,
               missingBtn: missingBtnStyle ? missingBtnStyle.cursor : null,
+              missingBtnSpan: missingBtn?.querySelector("span")
+                ? getComputedStyle(missingBtn.querySelector("span")).cursor
+                : null,
+              missingCard: missingCard ? getComputedStyle(missingCard).cursor : null,
+              rewardCard: rewardCard ? getComputedStyle(rewardCard).cursor : null,
               rewardBtn: rewardBtnStyle ? rewardBtnStyle.cursor : null,
+              rewardBtnSpan: rewardBtn?.querySelector("span")
+                ? getComputedStyle(rewardBtn.querySelector("span")).cursor
+                : null,
               yesBtn: yesStyle.cursor,
               markdownParagraph: markdownItem?.querySelector("p")
                 ? getComputedStyle(markdownItem.querySelector("p")).cursor
+                : null,
+              markdownParagraphUserSelect: markdownItem?.querySelector("p")
+                ? getComputedStyle(markdownItem.querySelector("p")).userSelect
                 : null,
             },
             markdownBoldCount: strongCount,
@@ -1541,13 +1552,21 @@ async function run() {
       }
       if (scenario.kind === "sidebar") {
         if (metrics.cursors) {
-          for (const key of ["quotaBtn", "missingBtn", "rewardBtn", "yesBtn"]) {
+          for (const key of ["quotaBtn", "missingBtn", "missingBtnSpan", "rewardBtn", "rewardBtnSpan", "yesBtn"]) {
             if (metrics.cursors[key] !== "pointer") {
               failures.push(`${scenario.name}: interactive "${key}" cursor is "${metrics.cursors[key]}", expected "pointer"`);
             }
           }
+          for (const key of ["missingCard", "rewardCard"]) {
+            if (metrics.cursors[key] !== "default") {
+              failures.push(`${scenario.name}: non-editable "${key}" cursor is "${metrics.cursors[key]}", expected "default"`);
+            }
+          }
           if (metrics.cursors.markdownParagraph !== "text") {
             failures.push(`${scenario.name}: markdown paragraph cursor is "${metrics.cursors.markdownParagraph}", expected "text"`);
+          }
+          if (metrics.cursors.markdownParagraphUserSelect !== "text") {
+            failures.push(`${scenario.name}: markdown paragraph userSelect is "${metrics.cursors.markdownParagraphUserSelect}", expected "text"`);
           }
         }
         const mc = metrics.missingModuleCard;
