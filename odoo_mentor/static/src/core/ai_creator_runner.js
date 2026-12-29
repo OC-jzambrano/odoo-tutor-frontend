@@ -444,18 +444,55 @@ export async function observeOdooScreenForCreator({
     };
 }
 
+function isFillableInputElement(el) {
+    if (!el) return false;
+    const tag = String(el.tagName || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+function resolveFillTarget(el, doc) {
+    if (isFillableInputElement(el)) return el;
+    const nested = el?.querySelector?.("input, textarea, select");
+    if (nested && isElementVisible(nested) && !isTutorElement(nested)) {
+        return nested;
+    }
+    const active = doc?.activeElement;
+    if (isFillableInputElement(active) && isElementVisible(active) && !isTutorElement(active)) {
+        return active;
+    }
+    return null;
+}
+
 function setNativeInputValue(el, value) {
+    if (!el) return false;
     const strVal = String(value ?? "");
+    const tag = String(el.tagName || "").toUpperCase();
     const win = globalThis.window;
-    const proto =
-        el.tagName === "TEXTAREA"
-            ? win?.HTMLTextAreaElement?.prototype
-            : el.tagName === "SELECT"
-              ? win?.HTMLSelectElement?.prototype
-              : win?.HTMLInputElement?.prototype;
+    let proto = null;
+    if (tag === "TEXTAREA" && (!win?.HTMLTextAreaElement || el instanceof win.HTMLTextAreaElement)) {
+        proto = win?.HTMLTextAreaElement?.prototype || null;
+    } else if (tag === "SELECT" && (!win?.HTMLSelectElement || el instanceof win.HTMLSelectElement)) {
+        proto = win?.HTMLSelectElement?.prototype || null;
+    } else if (tag === "INPUT" && (!win?.HTMLInputElement || el instanceof win.HTMLInputElement)) {
+        proto = win?.HTMLInputElement?.prototype || null;
+    } else if (!isFillableInputElement(el)) {
+        if (el.isContentEditable) {
+            el.textContent = strVal;
+            const EventCtor = globalThis.Event;
+            if (EventCtor) {
+                el.dispatchEvent(new EventCtor("input", { bubbles: true }));
+            }
+            return true;
+        }
+        return false;
+    }
     const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, "value") : null;
     if (descriptor?.set) {
-        descriptor.set.call(el, strVal);
+        try {
+            descriptor.set.call(el, strVal);
+        } catch {
+            el.value = strVal;
+        }
     } else {
         el.value = strVal;
     }
@@ -464,6 +501,7 @@ function setNativeInputValue(el, value) {
         el.dispatchEvent(new EventCtor("input", { bubbles: true }));
         el.dispatchEvent(new EventCtor("change", { bubbles: true }));
     }
+    return true;
 }
 
 async function dismissOdooErrorModalIfPresent() {
@@ -534,22 +572,55 @@ export async function executeCreatorDomAction(
     } else if (action.action_type === "fill") {
         el.focus?.();
         el.click?.();
-        if (el.tagName.toLowerCase() === "select") {
+        if (!isFillableInputElement(el)) {
+            await sleep(250);
+            if (isAborted?.()) return { succeeded: false, error: "Aborted", candidate };
+        }
+        const targetInput = resolveFillTarget(el, doc);
+        if (!targetInput) {
+            return {
+                succeeded: false,
+                error: `Target "${candidate.label || idx}" is not a fillable input`,
+                candidate,
+            };
+        }
+        if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+            return { succeeded: false, error: "Refusing to fill sensitive field", candidate };
+        }
+        if (String(targetInput.tagName || "").toUpperCase() === "SELECT") {
             const targetText = String(action.value ?? "").toLowerCase();
-            const matched = Array.from(el.options || []).find(
+            const matched = Array.from(targetInput.options || []).find(
                 (o) => o.text.toLowerCase().includes(targetText) || o.value.toLowerCase() === targetText
             );
-            setNativeInputValue(el, matched ? matched.value : el.options?.[1]?.value || "");
+            setNativeInputValue(
+                targetInput,
+                matched ? matched.value : targetInput.options?.[1]?.value || ""
+            );
         } else {
-            setNativeInputValue(el, action.value ?? "");
-            el.blur?.();
+            setNativeInputValue(targetInput, action.value ?? "");
+            targetInput.blur?.();
         }
         await sleep(400);
     } else if (action.action_type === "select_many2one") {
         el.focus?.();
         el.click?.();
+        if (!isFillableInputElement(el)) {
+            await sleep(250);
+            if (isAborted?.()) return { succeeded: false, error: "Aborted", candidate };
+        }
+        const targetInput = resolveFillTarget(el, doc);
+        if (!targetInput) {
+            return {
+                succeeded: false,
+                error: `Target "${candidate.label || idx}" is not a fillable input`,
+                candidate,
+            };
+        }
+        if (isSensitiveCreatorField(targetInput.closest?.(".o_field_widget"), targetInput)) {
+            return { succeeded: false, error: "Refusing to fill sensitive field", candidate };
+        }
         if (action.value) {
-            setNativeInputValue(el, action.value);
+            setNativeInputValue(targetInput, action.value);
         }
         await sleep(650);
         const opts = Array.from(
@@ -569,8 +640,8 @@ export async function executeCreatorDomAction(
         } else {
             const KeyboardEventCtor = globalThis.KeyboardEvent;
             if (KeyboardEventCtor) {
-                el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "ArrowDown", bubbles: true }));
-                el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
+                targetInput.dispatchEvent(new KeyboardEventCtor("keydown", { key: "ArrowDown", bubbles: true }));
+                targetInput.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
             } else {
                 return { succeeded: false, error: "No autocomplete option available", candidate };
             }
@@ -581,11 +652,14 @@ export async function executeCreatorDomAction(
         await sleep(350);
     } else if (action.action_type === "press_enter") {
         el.focus?.();
-        if (action.value) setNativeInputValue(el, action.value);
+        const targetInput = resolveFillTarget(el, doc) || el;
+        if (action.value && isFillableInputElement(targetInput)) {
+            setNativeInputValue(targetInput, action.value);
+        }
         const KeyboardEventCtor = globalThis.KeyboardEvent;
         if (KeyboardEventCtor) {
-            el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
-            el.dispatchEvent(new KeyboardEventCtor("keyup", { key: "Enter", bubbles: true }));
+            targetInput.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
+            targetInput.dispatchEvent(new KeyboardEventCtor("keyup", { key: "Enter", bubbles: true }));
         }
         await sleep(600);
     } else {

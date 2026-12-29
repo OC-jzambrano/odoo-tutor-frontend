@@ -221,4 +221,76 @@ describe("ai_creator_runner", () => {
             globalThis.document = origDoc;
         }
     });
+
+    it("handles fill on non-input elements without throwing Illegal invocation and falls back to inline activeElement", async () => {
+        const origDoc = globalThis.document;
+        const origWin = globalThis.window;
+
+        class FakeHTMLInputElement {}
+        Object.defineProperty(FakeHTMLInputElement.prototype, "value", {
+            set(v) {
+                if (!(this instanceof FakeHTMLInputElement)) {
+                    throw new TypeError("Illegal invocation");
+                }
+                this._val = v;
+            },
+            get() {
+                return this._val || "";
+            },
+            configurable: true,
+        });
+
+        const anchorEl = {
+            tagName: "A",
+            isConnected: true,
+            classList: { contains: () => false },
+            getAttribute: (k) => (k === "data-ai-creator-idx" ? "0" : null),
+            getBoundingClientRect: () => ({ width: 100, height: 24, left: 0, top: 0 }),
+            closest: () => null,
+            querySelector: () => null,
+            focus: () => {},
+            click: () => {},
+        };
+
+        globalThis.window = { HTMLInputElement: FakeHTMLInputElement };
+        globalThis.document = {
+            activeElement: null,
+            querySelectorAll: (sel) => (sel === "[data-ai-creator-idx]" ? [anchorEl] : []),
+        };
+
+        try {
+            const resNoInput = await executeCreatorDomAction(
+                { elements: [{ index: 0, label: "Add a product", kind: "button" }] },
+                { action_type: "fill", element_index: 0, value: "Acoustic Bloc Screens" },
+                { showCursor: false }
+            );
+            expect(resNoInput.succeeded).toBe(false);
+            expect(resNoInput.error).toMatch(/not a fillable input/i);
+
+            const inlineInput = new FakeHTMLInputElement();
+            inlineInput.tagName = "INPUT";
+            inlineInput.type = "text";
+            inlineInput.isConnected = true;
+            inlineInput.classList = { contains: () => false };
+            inlineInput.getAttribute = () => null;
+            inlineInput.getBoundingClientRect = () => ({ width: 120, height: 28, left: 0, top: 0 });
+            inlineInput.closest = () => null;
+            inlineInput.dispatchEvent = () => {};
+            inlineInput.blur = () => {};
+            anchorEl.click = () => {
+                globalThis.document.activeElement = inlineInput;
+            };
+
+            const resWithInline = await executeCreatorDomAction(
+                { elements: [{ index: 0, label: "Add a product", kind: "button" }] },
+                { action_type: "fill", element_index: 0, value: "Acoustic Bloc Screens" },
+                { showCursor: false }
+            );
+            expect(resWithInline.succeeded).toBe(true);
+            expect(inlineInput.value).toBe("Acoustic Bloc Screens");
+        } finally {
+            globalThis.document = origDoc;
+            globalThis.window = origWin;
+        }
+    });
 });
