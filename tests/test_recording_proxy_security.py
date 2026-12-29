@@ -229,6 +229,11 @@ def test_ai_creator_plan_proxy_runtime_execution(monkeypatch):
     monkeypatch.setitem(sys.modules, "odoo", fake_odoo)
     monkeypatch.setitem(sys.modules, "odoo.http", fake_http)
     monkeypatch.setitem(sys.modules, "odoo.release", fake_odoo.release)
+    if "requests" not in sys.modules:
+        fake_requests = types.ModuleType("requests")
+        fake_requests.RequestException = Exception
+        fake_requests.post = lambda *a, **kw: None
+        monkeypatch.setitem(sys.modules, "requests", fake_requests)
     monkeypatch.setitem(sys.modules, "odoo_mentor", fake_pkg)
     monkeypatch.setitem(sys.modules, "odoo_mentor.controllers", fake_ctrl_pkg)
     monkeypatch.delitem(sys.modules, "odoo_mentor.constants", raising=False)
@@ -287,6 +292,65 @@ def test_ai_creator_plan_proxy_runtime_execution(monkeypatch):
     assert captured["json"]["odoo_version"] == "19"
     assert captured["json"]["lang"] == "es"
     assert captured["json"]["max_steps"] == 10
+    assert captured["json"]["mission_mode"] == "auto"
+
+    # Explicit multi and invalid mission_mode handling
+    ctrl.ai_creator_plan_proxy(
+        prompt="Create a purchase RFQ", module="purchase", mission_mode="multi"
+    )
+    assert captured["json"]["mission_mode"] == "multi"
+    ctrl.ai_creator_plan_proxy(
+        prompt="Create a purchase RFQ", module="purchase", mission_mode="invalid_mode"
+    )
+    assert captured["json"]["mission_mode"] == "auto"
+
+    # Stage 2 decide_action forwards remaining_steps and strips SVG screenshot
+    dec_res = ctrl.ai_creator_decide_action_proxy(
+        blueprint={"title": "Test"},
+        observation={
+            "url": "http://odoo/odoo/hr",
+            "elements": [],
+            "screenshot_data_uri": "data:image/svg+xml;base64,PHN2Zz4=",
+        },
+        history=[],
+        remaining_steps=6,
+    )
+    assert dec_res["ok"] is True
+    assert captured["url"] == "https://backend.example/recording-drafts/ai-creator/decide-action"
+    assert captured["json"]["remaining_steps"] == 6
+    assert captured["json"]["observation"]["screenshot_data_uri"] is None
+
+    # Stage 3 compile rejects empty raw_steps or SVG final_screenshot with 422
+    assert ctrl.ai_creator_compile_proxy(blueprint={}, raw_steps=[])["status"] == 422
+    assert (
+        ctrl.ai_creator_compile_proxy(
+            blueprint={},
+            raw_steps=[{"action": "click", "label": "New"}],
+            final_screenshot="data:image/svg+xml;base64,PHN2Zz4=",
+        )["status"]
+        == 422
+    )
+    comp_res = ctrl.ai_creator_compile_proxy(
+        blueprint={"title": "Test"},
+        raw_steps=[{"action": "click", "label": "New", "reference_screenshot": "data:image/jpeg;base64,/9j/4AAQ"}],
+        final_screenshot="data:image/jpeg;base64,/9j/4AAQ",
+    )
+    assert comp_res["ok"] is True
+    assert captured["url"] == "https://backend.example/recording-drafts/ai-creator/compile"
+    assert captured["json"]["final_screenshot"] == "data:image/jpeg;base64,/9j/4AAQ"
+
+    # Stage 4 heal_step clamps failed_step_index and defaults blank failure_reason
+    heal_res = ctrl.ai_creator_heal_step_proxy(
+        blueprint={"title": "Test"},
+        failed_step_index=-5,
+        failed_step={"id": "s1"},
+        failure_reason="   ",
+        observation={"url": "http://odoo/odoo/hr", "elements": []},
+    )
+    assert heal_res["ok"] is True
+    assert captured["url"] == "https://backend.example/recording-drafts/ai-creator/heal-step"
+    assert captured["json"]["failed_step_index"] == 0
+    assert captured["json"]["failure_reason"] == "Step verification failed"
 
 
 

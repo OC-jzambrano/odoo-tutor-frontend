@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from collections.abc import Mapping
@@ -999,7 +1000,9 @@ class AiChatController(http.Controller):
         auth="user",
         methods=["POST"],
     )
-    def ai_creator_plan_proxy(self, prompt="", module="", max_steps=10, **kwargs):
+    def ai_creator_plan_proxy(
+        self, prompt="", module="", max_steps=10, mission_mode="auto", **kwargs
+    ):
         """Proxy AI Exercise Creator Stage 1 planning with auto-detected Odoo version & lang."""
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
@@ -1019,6 +1022,12 @@ class AiChatController(http.Controller):
                 resolved_max_steps = max(2, min(int(max_steps or 10), 12))
             except (TypeError, ValueError):
                 resolved_max_steps = 10
+        raw_mission_mode = (
+            mission_mode.strip().lower() if isinstance(mission_mode, str) else ""
+        )
+        clean_mission_mode = (
+            raw_mission_mode if raw_mission_mode in {"auto", "single", "multi"} else "auto"
+        )
         lang_short, _ = self._get_user_lang_info()
         detected_version = current_odoo_major_version()
 
@@ -1030,6 +1039,7 @@ class AiChatController(http.Controller):
             "lang": lang_short,
             "max_steps": resolved_max_steps,
             "include_golden_examples": True,
+            "mission_mode": clean_mission_mode,
         }
         try:
             response = requests.post(
@@ -1046,6 +1056,171 @@ class AiChatController(http.Controller):
                 "error": "AI Exercise Creator service unavailable",
                 "status": 502,
             }
+
+    _RASTER_DATA_URI_RE = re.compile(
+        r"^data:image/(?:jpeg|jpg|png|webp);base64,", re.IGNORECASE
+    )
+
+    @classmethod
+    def _sanitize_raster_data_uri(cls, raw):
+        if not isinstance(raw, str):
+            return None
+        stripped = raw.strip()
+        if not stripped or len(stripped) > 477891 or not cls._RASTER_DATA_URI_RE.match(stripped):
+            return None
+        return stripped
+
+    def _ai_creator_json_proxy(self, suffix, payload, timeout=(3, 25)):
+        """Shared authenticated proxy helper for AI Exercise Creator tenant routes."""
+        if suffix not in {"decide-action", "compile", "heal-step"}:
+            return {"ok": False, "error": "Invalid AI Creator endpoint", "status": 400}
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        if not isinstance(payload, dict):
+            return {"ok": False, "error": "JSON object payload is required", "status": 422}
+        base_path, headers = ctx
+        try:
+            response = requests.post(
+                f"{base_path}/ai-creator/{suffix}",
+                json=payload,
+                headers=headers,
+                timeout=timeout,
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "error": "AI Exercise Creator service unavailable",
+                "status": 502,
+            }
+
+    @classmethod
+    def _sanitize_creator_observation(cls, obs):
+        if not isinstance(obs, dict):
+            return {"url": "", "elements": []}
+        sanitized = dict(obs)
+        if isinstance(sanitized.get("elements"), list):
+            sanitized["elements"] = sanitized["elements"][:65]
+        if "screenshot_data_uri" in sanitized:
+            sanitized["screenshot_data_uri"] = cls._sanitize_raster_data_uri(
+                sanitized.get("screenshot_data_uri")
+            )
+        return sanitized
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/decide_action",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_decide_action_proxy(
+        self, blueprint=None, observation=None, history=None, remaining_steps=8, **kwargs
+    ):
+        """Proxy Stage 2 next-action decision for the in-browser AI Creator."""
+        if isinstance(remaining_steps, bool):
+            safe_remaining = 8
+        else:
+            try:
+                safe_remaining = max(0, min(int(remaining_steps), 30))
+            except (TypeError, ValueError):
+                safe_remaining = 8
+        return self._ai_creator_json_proxy(
+            "decide-action",
+            {
+                "blueprint": blueprint if isinstance(blueprint, dict) else {},
+                "observation": self._sanitize_creator_observation(observation),
+                "history": history[:40] if isinstance(history, list) else [],
+                "remaining_steps": safe_remaining,
+            },
+            timeout=(3, 25),
+        )
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/compile",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_compile_proxy(
+        self,
+        blueprint=None,
+        raw_steps=None,
+        final_screenshot=None,
+        orm_oracle_passed=None,
+        orm_oracle_detail=None,
+        run_visual_oracle=True,
+        **kwargs,
+    ):
+        """Proxy Stage 3 trace compilation + Business Visual Oracle for in-browser AI Creator."""
+        if not isinstance(raw_steps, list) or not raw_steps:
+            return {"ok": False, "error": "At least one explored step is required", "status": 422}
+        clean_steps = []
+        screenshot_count = 0
+        for step in raw_steps[:60]:
+            if not isinstance(step, dict):
+                continue
+            item = dict(step)
+            if item.get("reference_screenshot"):
+                valid_uri = self._sanitize_raster_data_uri(item.get("reference_screenshot"))
+                if valid_uri and screenshot_count < 12:
+                    item["reference_screenshot"] = valid_uri
+                    screenshot_count += 1
+                else:
+                    item["reference_screenshot"] = None
+            clean_steps.append(item)
+        if not clean_steps:
+            return {"ok": False, "error": "At least one valid explored step is required", "status": 422}
+        clean_final_ss = None
+        if isinstance(final_screenshot, str) and final_screenshot.strip():
+            clean_final_ss = self._sanitize_raster_data_uri(final_screenshot)
+            if not clean_final_ss:
+                return {"ok": False, "error": "Invalid final_screenshot data URI", "status": 422}
+        payload = {
+            "blueprint": blueprint if isinstance(blueprint, dict) else {},
+            "raw_steps": clean_steps,
+            "final_screenshot": clean_final_ss,
+            "run_visual_oracle": bool(run_visual_oracle),
+        }
+        if isinstance(orm_oracle_passed, bool):
+            payload["orm_oracle_passed"] = orm_oracle_passed
+        if isinstance(orm_oracle_detail, str) and orm_oracle_detail.strip():
+            payload["orm_oracle_detail"] = orm_oracle_detail.strip()[:400]
+        return self._ai_creator_json_proxy("compile", payload, timeout=(3, 60))
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/heal_step",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_heal_step_proxy(
+        self,
+        blueprint=None,
+        failed_step_index=0,
+        failed_step=None,
+        failure_reason="",
+        observation=None,
+        **kwargs,
+    ):
+        """Proxy Stage 4 self-heal decision for in-browser AI Creator verification."""
+        if isinstance(failed_step_index, int) and not isinstance(failed_step_index, bool):
+            safe_idx = max(0, min(failed_step_index, 20))
+        else:
+            safe_idx = 0
+        clean_reason = str(failure_reason or "").strip()[:400] or "Step verification failed"
+        return self._ai_creator_json_proxy(
+            "heal-step",
+            {
+                "blueprint": blueprint if isinstance(blueprint, dict) else {},
+                "failed_step_index": safe_idx,
+                "failed_step": failed_step if isinstance(failed_step, dict) else {},
+                "failure_reason": clean_reason,
+                "observation": self._sanitize_creator_observation(observation),
+            },
+            timeout=(3, 25),
+        )
 
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
     def save_recording_draft_proxy(self, draft=None, **kwargs):
