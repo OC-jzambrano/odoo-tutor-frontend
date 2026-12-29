@@ -536,139 +536,154 @@ async function main() {
     console.log(`[Stage 1] Blueprint: "${blueprint.title}" (goldens=${blueprint.golden_example_ids?.length || 0})`);
 
     const browser = await chromium.launch({ headless: true });
-    const rawSteps = [];
-    const history = [];
-    const recordedValues = new Map();
+    let rawSteps = [];
+    let history = [];
+    let recordedValues = new Map();
     let finalScreenshot = null;
     let ormOraclePassed = true;
+    let compiled = null;
 
     try {
-        // ---------------------------------------------------------
-        // STAGE 2: LIVE ODOO EXPLORER
-        // ---------------------------------------------------------
-        const exploreCtx = await browser.newContext({
-            viewport: { width: 1600, height: 900 },
-            ignoreHTTPSErrors: true,
-        });
-        const explorePage = await exploreCtx.newPage();
-        await loginAndOpenApp(explorePage, APP_MENU_XMLID || blueprint.app_menu_xmlid || "");
+        for (let exploreAttempt = 1; exploreAttempt <= 2; exploreAttempt++) {
+            rawSteps = [];
+            history = [];
+            recordedValues = new Map();
+            finalScreenshot = null;
+            ormOraclePassed = true;
 
-        const maxExploreSteps = 12;
-        for (let stepNum = 1; stepNum <= maxExploreSteps; stepNum++) {
-            const obs = await observeScreen(explorePage, { includeScreenshot: true });
-            const decision = await callCreatorApi("/ai-creator/decide-action", {
+            // ---------------------------------------------------------
+            // STAGE 2: LIVE ODOO EXPLORER
+            // ---------------------------------------------------------
+            const exploreCtx = await browser.newContext({
+                viewport: { width: 1600, height: 900 },
+                ignoreHTTPSErrors: true,
+            });
+            const explorePage = await exploreCtx.newPage();
+            await loginAndOpenApp(explorePage, APP_MENU_XMLID || blueprint.app_menu_xmlid || "");
+
+            const maxExploreSteps = 12;
+            for (let stepNum = 1; stepNum <= maxExploreSteps; stepNum++) {
+                const obs = await observeScreen(explorePage, { includeScreenshot: true });
+                const decision = await callCreatorApi("/ai-creator/decide-action", {
+                    blueprint,
+                    observation: obs,
+                    history,
+                    remaining_steps: maxExploreSteps - stepNum + 1,
+                });
+                console.log(
+                    `[Stage 2 · Attempt ${exploreAttempt} · Step ${stepNum}] ${decision.action_type} idx=${decision.element_index} val=${decision.value ?? ""} -> "${decision.instruction}"`
+                );
+
+                if (decision.action_type === "done") {
+                    finalScreenshot = obs.screenshot_data_uri;
+                    break;
+                }
+                if (decision.action_type === "backtrack" || decision.element_index == null) {
+                    history.push({
+                        step_num: stepNum,
+                        action_type: decision.action_type,
+                        label: "",
+                        succeeded: false,
+                        error: "No valid element_index chosen",
+                    });
+                    continue;
+                }
+
+                let execRes;
+                try {
+                    execRes = await executeDomAction(explorePage, obs, decision);
+                } catch (err) {
+                    history.push({
+                        step_num: stepNum,
+                        action_type: decision.action_type,
+                        label: obs.elements[decision.element_index]?.label || "",
+                        value: decision.value,
+                        succeeded: false,
+                        error: String(err?.message || err).slice(0, 200),
+                    });
+                    continue;
+                }
+
+                history.push({
+                    step_num: stepNum,
+                    action_type: decision.action_type,
+                    label: execRes.candidate.label || "",
+                    value: decision.value,
+                    succeeded: execRes.succeeded,
+                    error: execRes.error,
+                });
+
+                const postSs = decision.is_business_milestone ? await captureJpegDataUri(explorePage) : null;
+                const mappedAction =
+                    decision.action_type === "fill" ||
+                    decision.action_type === "select_many2one" ||
+                    decision.action_type === "checkbox"
+                        ? "change"
+                        : "click";
+                const mappedKind =
+                    execRes.candidate.kind === "menu" || execRes.candidate.kind === "dropdown_item"
+                        ? "menu"
+                        : execRes.candidate.kind === "tab"
+                          ? "tab"
+                          : execRes.candidate.kind === "row"
+                            ? "record"
+                            : mappedAction === "change"
+                              ? "field"
+                              : "button";
+
+                const stepKeyTag = `${execRes.candidate.xmlid || execRes.candidate.name || execRes.candidate.label}`;
+                if (decision.value != null) {
+                    recordedValues.set(stepKeyTag, decision.value);
+                }
+
+                rawSteps.push({
+                    action: mappedAction,
+                    instruction: decision.instruction || `${mappedAction} ${execRes.candidate.label}`,
+                    model: obs.model || blueprint.business_oracle?.expected_model || null,
+                    field: mappedAction === "change" ? execRes.candidate.name : null,
+                    target_key: execRes.candidate.xmlid || execRes.candidate.name || null,
+                    label: execRes.candidate.label || execRes.candidate.name || null,
+                    kind: mappedKind,
+                    value_mode: mappedAction === "change" ? "non_empty" : null,
+                    visual_checkpoint: Boolean(decision.is_business_milestone),
+                    visual_criteria: decision.visual_criteria || null,
+                    reference_screenshot: postSs,
+                    succeeded: execRes.succeeded,
+                    backtracked: false,
+                });
+            }
+
+            if (!finalScreenshot) {
+                finalScreenshot = await captureJpegDataUri(explorePage);
+            }
+            const finalErr = await explorePage
+                .locator(".o_error_dialog, .o_warning_dialog")
+                .first()
+                .isVisible()
+                .catch(() => false);
+            ormOraclePassed = !finalErr && rawSteps.some((s) => s.succeeded);
+            await exploreCtx.close();
+
+            // ---------------------------------------------------------
+            // STAGE 3: COMPILE TRACE + BUSINESS ORACLE + QUALITY GATE
+            // ---------------------------------------------------------
+            compiled = await callCreatorApi("/ai-creator/compile", {
                 blueprint,
-                observation: obs,
-                history,
-                remaining_steps: maxExploreSteps - stepNum + 1,
+                raw_steps: rawSteps.length ? rawSteps : [{ action: "click", instruction: "No steps", succeeded: false }],
+                final_screenshot: finalScreenshot,
+                orm_oracle_passed: ormOraclePassed,
+                run_visual_oracle: true,
             });
             console.log(
-                `[Stage 2 · Step ${stepNum}] ${decision.action_type} idx=${decision.element_index} val=${decision.value ?? ""} -> "${decision.instruction}"`
+                `[Stage 3 · Attempt ${exploreAttempt}] Compiled ok=${compiled.ok} score=${compiled.quality_score} steps=${compiled.draft?.steps?.length || 0} pruned=${compiled.pruned_step_count} oracle=${JSON.stringify(compiled.visual_oracle)}`
             );
-
-            if (decision.action_type === "done") {
-                finalScreenshot = obs.screenshot_data_uri;
+            if (compiled.ok && compiled.draft?.steps?.length) {
                 break;
             }
-            if (decision.action_type === "backtrack" || decision.element_index == null) {
-                history.push({
-                    step_num: stepNum,
-                    action_type: decision.action_type,
-                    label: "",
-                    succeeded: false,
-                    error: "No valid element_index chosen",
-                });
-                continue;
+            if (exploreAttempt < 2) {
+                console.log(`[Stage 3] Retrying exploration once after quality gate rejection...`);
             }
-
-            let execRes;
-            try {
-                execRes = await executeDomAction(explorePage, obs, decision);
-            } catch (err) {
-                history.push({
-                    step_num: stepNum,
-                    action_type: decision.action_type,
-                    label: obs.elements[decision.element_index]?.label || "",
-                    value: decision.value,
-                    succeeded: false,
-                    error: String(err?.message || err).slice(0, 200),
-                });
-                continue;
-            }
-
-            history.push({
-                step_num: stepNum,
-                action_type: decision.action_type,
-                label: execRes.candidate.label || "",
-                value: decision.value,
-                succeeded: execRes.succeeded,
-                error: execRes.error,
-            });
-
-            const postSs = decision.is_business_milestone ? await captureJpegDataUri(explorePage) : null;
-            const mappedAction =
-                decision.action_type === "fill" ||
-                decision.action_type === "select_many2one" ||
-                decision.action_type === "checkbox"
-                    ? "change"
-                    : "click";
-            const mappedKind =
-                execRes.candidate.kind === "menu" || execRes.candidate.kind === "dropdown_item"
-                    ? "menu"
-                    : execRes.candidate.kind === "tab"
-                      ? "tab"
-                      : execRes.candidate.kind === "row"
-                        ? "record"
-                        : mappedAction === "change"
-                          ? "field"
-                          : "button";
-
-            const stepKeyTag = `${execRes.candidate.xmlid || execRes.candidate.name || execRes.candidate.label}`;
-            if (decision.value != null) {
-                recordedValues.set(stepKeyTag, decision.value);
-            }
-
-            rawSteps.push({
-                action: mappedAction,
-                instruction: decision.instruction || `${mappedAction} ${execRes.candidate.label}`,
-                model: obs.model || blueprint.business_oracle?.expected_model || null,
-                field: mappedAction === "change" ? execRes.candidate.name : null,
-                target_key: execRes.candidate.xmlid || execRes.candidate.name || null,
-                label: execRes.candidate.label || execRes.candidate.name || null,
-                kind: mappedKind,
-                value_mode: mappedAction === "change" ? "non_empty" : null,
-                visual_checkpoint: Boolean(decision.is_business_milestone),
-                visual_criteria: decision.visual_criteria || null,
-                reference_screenshot: postSs,
-                succeeded: execRes.succeeded,
-                backtracked: false,
-            });
         }
-
-        if (!finalScreenshot) {
-            finalScreenshot = await captureJpegDataUri(explorePage);
-        }
-        const finalErr = await explorePage
-            .locator(".o_error_dialog, .o_warning_dialog")
-            .first()
-            .isVisible()
-            .catch(() => false);
-        ormOraclePassed = !finalErr && rawSteps.some((s) => s.succeeded);
-        await exploreCtx.close();
-
-        // ---------------------------------------------------------
-        // STAGE 3: COMPILE TRACE + BUSINESS ORACLE + QUALITY GATE
-        // ---------------------------------------------------------
-        const compiled = await callCreatorApi("/ai-creator/compile", {
-            blueprint,
-            raw_steps: rawSteps.length ? rawSteps : [{ action: "click", instruction: "No steps", succeeded: false }],
-            final_screenshot: finalScreenshot,
-            orm_oracle_passed: ormOraclePassed,
-            run_visual_oracle: true,
-        });
-        console.log(
-            `[Stage 3] Compiled ok=${compiled.ok} score=${compiled.quality_score} steps=${compiled.draft?.steps?.length || 0} pruned=${compiled.pruned_step_count} oracle=${JSON.stringify(compiled.visual_oracle)}`
-        );
 
         if (!compiled.ok || !compiled.draft?.steps?.length) {
             fs.writeFileSync(
