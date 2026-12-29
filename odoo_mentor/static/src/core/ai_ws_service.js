@@ -1069,6 +1069,25 @@ export const aiWsService = {
       await connect({ newSession: Boolean(newSession || clearSession) });
     }
 
+    function sendVisualFallbackCheck({ actual_screenshot, step_key = null, lang = null } = {}) {
+      if (!isOpen()) return false;
+      if (typeof actual_screenshot !== "string" || !actual_screenshot.trim()) return false;
+      try {
+        st.ws.send(
+          JSON.stringify({
+            type: "visual_fallback_check",
+            actual_screenshot,
+            ...(step_key ? { step_key } : {}),
+            ...(lang ? { lang } : {}),
+          })
+        );
+        return true;
+      } catch (e) {
+        console.warn("[ai_ws] sendVisualFallbackCheck failed:", e);
+        return false;
+      }
+    }
+
     const api = {
       ensureConnected: connect,
       connect,
@@ -1079,6 +1098,7 @@ export const aiWsService = {
       sendLiveContext,
       getInstalledModules,
       invalidateInstalledModules,
+      sendVisualFallbackCheck,
       subscribe: (fn) => st.listeners.add(fn),
       unsubscribe: (fn) => st.listeners.delete(fn),
       get connected() {

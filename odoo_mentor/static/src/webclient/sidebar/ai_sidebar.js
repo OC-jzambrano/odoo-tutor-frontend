@@ -123,6 +123,11 @@ import {
     PROACTIVE_EXERCISE_LAUNCH_EVENT,
 } from "../../core/friction_detector";
 import { detectOdooUserLang } from "../../core/user_lang";
+import {
+    captureOdooActionScreenshot,
+    createStudentVisualFallbackTracker,
+    isBusinessMilestoneTarget,
+} from "../../core/visual_check";
 
 const INITIAL_FORCE_ONBOARDING_URL_FLAG = readForceOnboardingUrlFlag();
 
@@ -358,6 +363,13 @@ export class AiSidebar extends Component {
         this._savedStepHashes = new Set();
         this._polishRequestSeq = 0;
         this._editedDuringPolishStepIds = new Set();
+        this._visualFallbackTracker = createStudentVisualFallbackTracker();
+        this._referenceCaptureTimers = new Set();
+        this._dryRunVisualTimers = new Set();
+        this._recorderSessionGen = 0;
+        this._dryRunRunGen = 0;
+        this._studentFallbackGen = 0;
+        this._isUnmounted = false;
 
         // placeholders per model
         this.modelPlaceholders = {
@@ -445,7 +457,12 @@ export class AiSidebar extends Component {
             showRecorderPanel: false,
             canSeeRecorderToggle: false,
             canReviewRecordings: false,
-            recorderTab: "record", // record | review | exercises
+            recorderTab: "record", // record | review | exercises | ai_creator
+            aiCreatorPrompt: "",
+            aiCreatorModule: "",
+            aiCreatorLoading: false,
+            aiCreatorError: "",
+            aiCreatorBlueprint: null,
             recorderReviewTab: false,
             reviewQueue: [],
             reviewLoading: false,
@@ -803,6 +820,9 @@ export class AiSidebar extends Component {
                     if (res.insertedCount > 0) {
                         this.state.recorderSteps = res.steps;
                         this.state.recorderMissionSplit = null;
+                        if (isBusinessMilestoneTarget(ev.step)) {
+                            this._captureReferenceScreenshotForStep(stepId);
+                        }
                         if (insertIdx !== null) {
                             this._reconcileDryRunForInsertion(res.insertedIndex, res.insertedCount);
                             this._flashInsertedStep(stepId);
@@ -1024,6 +1044,10 @@ export class AiSidebar extends Component {
                 this._conversationReadSyncTimer = null;
             }
             this._clearOnboardingTimers();
+            this._isUnmounted = true;
+            this._clearReferenceCaptureTimers();
+            this._clearDryRunVisualTimers();
+            this._visualFallbackTracker?.reset?.();
 
             this._teardownAntiAutoScroll();
             this._teardownFeedbackObserver();
@@ -4317,6 +4341,7 @@ export class AiSidebar extends Component {
             );
             return;
         }
+        this._clearReferenceCaptureTimers();
 
         const apps = this.menuService?.getApps?.() || [];
         const selectedApp = findAppForModule(apps, mod);
@@ -4541,6 +4566,7 @@ export class AiSidebar extends Component {
 
     async onRecorderFinish() {
         const sid = this.state.recorderSessionId;
+        this._clearReferenceCaptureTimers();
         this._polishRequestSeq += 1;
         this.state.recorderPolishing = false;
         this.state.recorderPrePolishSnapshot = null;
@@ -5381,8 +5407,20 @@ export class AiSidebar extends Component {
             );
         }
 
+        const completedStep = steps[match.matchedIndex ?? this.state.dryRunStepIndex] || null;
+        if (
+            completedStep &&
+            (completedStep.visual_checkpoint ||
+                completedStep.reference_screenshot ||
+                isBusinessMilestoneTarget(completedStep, {
+                    isLastStep: match.nextIndex >= steps.length,
+                }))
+        ) {
+            this._scheduleDryRunVisualCheck(completedStep);
+        }
+
         if (match.nextIndex >= steps.length) {
-            this.onRecorderStopDryRun();
+            this.onRecorderStopDryRun({ preservePendingCheck: true });
             this.notification.add(_t("Dry-Run completed! All steps verified."), { type: "success" });
             return;
         }
@@ -5397,6 +5435,7 @@ export class AiSidebar extends Component {
             this.notification.add(_t("Record at least one step before testing."), { type: "warning" });
             return;
         }
+        this._clearDryRunVisualTimers();
         if (this.state.recorderStatus === "recording") {
             await this.onRecorderPause();
         }
@@ -5420,9 +5459,12 @@ export class AiSidebar extends Component {
         this._emitDryRunState();
     }
 
-    onRecorderStopDryRun() {
+    onRecorderStopDryRun({ preservePendingCheck = false } = {}) {
         this._detachDryRunListeners();
         hideTargetHintOverlay();
+        if (!preservePendingCheck) {
+            this._clearDryRunVisualTimers();
+        }
         const wasActive = this.state.dryRunActive;
         this.state.dryRunActive = false;
         this.state.dryRunPaused = false;
@@ -5433,6 +5475,135 @@ export class AiSidebar extends Component {
         this.state.dryRunAlreadySatisfied = null;
         if (wasActive) {
             this._emitDryRunState();
+        }
+    }
+
+    _clearReferenceCaptureTimers() {
+        this._recorderSessionGen += 1;
+        for (const timer of this._referenceCaptureTimers || []) {
+            clearTimeout(timer);
+        }
+        this._referenceCaptureTimers?.clear?.();
+    }
+
+    _clearDryRunVisualTimers() {
+        this._dryRunRunGen += 1;
+        for (const timer of this._dryRunVisualTimers || []) {
+            clearTimeout(timer);
+        }
+        this._dryRunVisualTimers?.clear?.();
+    }
+
+    _captureReferenceScreenshotForStep(stepId) {
+        if (!stepId) return;
+        const captureGen = this._recorderSessionGen;
+        const timer = setTimeout(async () => {
+            this._referenceCaptureTimers.delete(timer);
+            if (this._isUnmounted || captureGen !== this._recorderSessionGen) return;
+            try {
+                const dataUri = await captureOdooActionScreenshot();
+                if (!dataUri || this._isUnmounted || captureGen !== this._recorderSessionGen) {
+                    return;
+                }
+                const current = this.state.recorderSteps || [];
+                if (!current.some((s) => s?.id === stepId)) return;
+                const updated = current.map((s) =>
+                    s?.id === stepId
+                        ? { ...s, visual_checkpoint: true, reference_screenshot: dataUri }
+                        : s
+                );
+                this.state.recorderSteps = updated;
+                this.aiRecorder?.syncSessionMeta?.({ steps: updated });
+            } catch {
+                // Non-blocking reference screenshot capture.
+            }
+        }, 650);
+        this._referenceCaptureTimers.add(timer);
+    }
+
+    _scheduleDryRunVisualCheck(step) {
+        if (!step) return;
+        const runGen = this._dryRunRunGen;
+        const timer = setTimeout(async () => {
+            this._dryRunVisualTimers.delete(timer);
+            if (this._isUnmounted || runGen !== this._dryRunRunGen) return;
+            try {
+                const actualScreenshot = await captureOdooActionScreenshot();
+                if (!actualScreenshot || this._isUnmounted || runGen !== this._dryRunRunGen) {
+                    return;
+                }
+                const lang = this.aiWs?.userLang || detectOdooUserLang() || "en";
+                const res = await rpc("/ai_chat/recording_drafts/visual_check", {
+                    actual_screenshot: actualScreenshot,
+                    reference_screenshot: step.reference_screenshot || null,
+                    instruction: step.instruction || "",
+                    visual_criteria: step.visual_criteria || null,
+                    goal: this.state.recorderTitle || "",
+                    model: step.target?.model || null,
+                    lang,
+                });
+                if (this._isUnmounted || runGen !== this._dryRunRunGen) return;
+                if (!res || res.error || res.ok === false) return;
+                const payload = res.data && typeof res.data === "object" ? res.data : res;
+                if (!payload || payload.degraded) return;
+                if (payload.verdict === "pass") {
+                    this.notification.add(
+                        payload.reason
+                            ? `${_t("Visual check OK")}: ${payload.reason}`
+                            : _t("Visual check OK"),
+                        { type: "success" }
+                    );
+                } else if (payload.verdict === "fail") {
+                    this.notification.add(
+                        payload.reason
+                            ? `${_t("Visual check needs review")}: ${payload.reason}`
+                            : _t("Visual check needs review"),
+                        { type: "warning" }
+                    );
+                }
+            } catch {
+                // Degrade silently if visual check endpoint is unavailable.
+            }
+        }, 700);
+        this._dryRunVisualTimers.add(timer);
+    }
+
+    async _triggerStudentVisualFallback(stepKey) {
+        if (!this.state.processActive || !this.aiWs?.isOpen?.() || !this.aiWs?.sendVisualFallbackCheck) {
+            this._visualFallbackTracker?.rollbackCooldown?.();
+            return;
+        }
+        const gen = this._studentFallbackGen;
+        this._visualFallbackTracker.setInFlight(true);
+        let sent = false;
+        try {
+            const actualScreenshot = await captureOdooActionScreenshot();
+            if (
+                !actualScreenshot ||
+                this._isUnmounted ||
+                !this.state.processActive ||
+                gen !== this._studentFallbackGen ||
+                this._reinforceStepKey !== stepKey
+            ) {
+                return;
+            }
+            const lang = this.aiWs?.userLang || detectOdooUserLang() || "en";
+            sent = Boolean(
+                this.aiWs.sendVisualFallbackCheck({
+                    actual_screenshot: actualScreenshot,
+                    step_key: stepKey,
+                    lang,
+                })
+            );
+        } catch {
+            // Silent degradation on capture failure.
+        } finally {
+            if (gen === this._studentFallbackGen) {
+                this._visualFallbackTracker.setInFlight(false);
+                if (!sent) {
+                    this._visualFallbackTracker?.rollbackCooldown?.();
+                }
+            }
         }
     }
 
@@ -5808,6 +5979,7 @@ export class AiSidebar extends Component {
     }
 
     async _resetRecorderSessionAfterSave() {
+        this._clearReferenceCaptureTimers();
         this._editingExerciseId = null;
         this._editingReviewDraft = null;
         this.state.reviewDetail = null;
@@ -6066,14 +6238,125 @@ export class AiSidebar extends Component {
                 ? "review"
                 : tab === "exercises"
                   ? "exercises"
-                  : "record";
+                  : tab === "ai_creator"
+                    ? "ai_creator"
+                    : "record";
         this.state.recorderTab = target;
         this.state.recorderReviewTab = target === "review";
         if (target === "review") {
             await this.loadReviewQueue();
         } else if (target === "exercises") {
             await this.loadExplorerExercises();
+        } else if (target === "ai_creator" && !this.state.aiCreatorModule) {
+            this.state.aiCreatorModule = this._detectActiveAiCreatorModule();
         }
+    }
+
+    _detectActiveAiCreatorModule() {
+        const currentApp = this.menuService?.getCurrentApp?.();
+        const appModule = extractModuleFromApp(currentApp);
+        if (appModule) {
+            return appModule;
+        }
+        const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
+        if (recorderMod && recorderMod !== "general") {
+            return recorderMod;
+        }
+        const rawModel = String(this.state.currentContext?.model || "").trim().toLowerCase();
+        if (rawModel) {
+            const prefix = rawModel.split(".")[0];
+            if (prefix && !["res", "ir", "base", "mail", "bus", "web"].includes(prefix)) {
+                return prefix;
+            }
+        }
+        return "";
+    }
+
+    async generateAiCreatorBlueprint() {
+        if (!this.state.canSeeRecorderToggle) return;
+        const prompt = String(this.state.aiCreatorPrompt || "").trim();
+        if (prompt.length < 4 || this.state.aiCreatorLoading) return;
+        const seq = (this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1);
+        this.state.aiCreatorLoading = true;
+        this.state.aiCreatorError = "";
+        this.state.aiCreatorBlueprint = null;
+        try {
+            const moduleName =
+                String(this.state.aiCreatorModule || "").trim().toLowerCase() ||
+                this._detectActiveAiCreatorModule() ||
+                "general";
+            const res = await rpc("/ai_chat/recording_drafts/ai_creator/plan", {
+                prompt,
+                module: moduleName,
+                max_steps: 10,
+            });
+            if (this._isUnmounted || seq !== this._aiCreatorRequestSeq) return;
+            const bp = res?.blueprint || res?.data?.blueprint || null;
+            if (!bp) {
+                this.state.aiCreatorError =
+                    res?.error ||
+                    res?.detail ||
+                    res?.data?.detail ||
+                    this.translate("Could not generate exercise blueprint.");
+                return;
+            }
+            this.state.aiCreatorBlueprint = bp;
+        } catch (err) {
+            if (this._isUnmounted || seq !== this._aiCreatorRequestSeq) return;
+            this.state.aiCreatorError =
+                err?.message || this.translate("Failed to reach AI Exercise Creator.");
+        } finally {
+            if (!this._isUnmounted && seq === this._aiCreatorRequestSeq) {
+                this.state.aiCreatorLoading = false;
+            }
+        }
+    }
+
+    applyAiCreatorBlueprintToRecorder() {
+        const bp = this.state.aiCreatorBlueprint;
+        if (!this.state.canSeeRecorderToggle || !bp) return;
+        if (this.state.recorderStatus === "recording") {
+            this.notification?.add?.(
+                this.translate("Stop the active recording before loading a blueprint."),
+                { type: "warning" }
+            );
+            return;
+        }
+        if (!(this.state.recorderModuleOptions || []).length) {
+            this._loadRecorderModuleOptions();
+        }
+        this.state.recorderTitle = bp.title || this.state.recorderTitle;
+        const normalizedMod = String(bp.module || "").trim().toLowerCase();
+        const apps = this.menuService?.getApps?.() || [];
+        let matchedApp = null;
+        if (normalizedMod && normalizedMod !== "general") {
+            const options = this.state.recorderModuleOptions || [];
+            if (options.some((opt) => opt.value === normalizedMod)) {
+                this.state.recorderModule = normalizedMod;
+                matchedApp = findAppForModule(apps, normalizedMod);
+            } else {
+                matchedApp = findAppForModule(apps, normalizedMod);
+                const appMod = extractModuleFromApp(matchedApp);
+                if (appMod && options.some((opt) => opt.value === appMod)) {
+                    this.state.recorderModule = appMod;
+                }
+            }
+        }
+        if (this.state.recorderStatus === "paused") {
+            const selectedApp =
+                matchedApp || findAppForModule(apps, this.state.recorderModule);
+            this.aiRecorder?.syncSessionMeta?.({
+                title: this.state.recorderTitle,
+                module: this.state.recorderModule,
+                moduleRootXmlid: selectedApp?.xmlid || null,
+            });
+        }
+        this.state.recorderTab = "record";
+        this.state.recorderReviewTab = false;
+        this.notification?.add?.(
+            this.translate("Blueprint loaded into Recorder. Ready to record or verify!"),
+            { type: "success" }
+        );
     }
 
     get explorerModules() {
@@ -6257,6 +6540,7 @@ export class AiSidebar extends Component {
         });
         if (!hydrated) return;
 
+        this._clearReferenceCaptureTimers();
         this.onRecorderStopDryRun();
         this._polishRequestSeq += 1;
         this.state.recorderPolishing = false;
@@ -6510,6 +6794,7 @@ export class AiSidebar extends Component {
         const hydrated = hydrateDraftForEditing(targetDetail.draft);
         if (!hydrated) return;
 
+        this._clearReferenceCaptureTimers();
         this.onRecorderStopDryRun();
         this._polishRequestSeq += 1;
         this.state.recorderPolishing = false;
@@ -7096,6 +7381,12 @@ export class AiSidebar extends Component {
                 if (autoTarget && shouldAutoShowTargetHint({ reinforceCount: this._reinforceCount })) {
                     showTargetHintOverlay(autoTarget);
                 }
+                if (
+                    this.state.processActive &&
+                    this._visualFallbackTracker?.recordFailureAndShouldTrigger(stepKey)
+                ) {
+                    this._triggerStudentVisualFallback(stepKey);
+                }
             } else if (
                 msg.type === "instruction_push" ||
                 msg.type === "exercise_completed_push" ||
@@ -7103,6 +7394,7 @@ export class AiSidebar extends Component {
             ) {
                 this._reinforceStepKey = stepKey;
                 this._reinforceCount = 0;
+                this._visualFallbackTracker?.onStepChanged(stepKey);
                 hideTargetHintOverlay();
                 this.state.hintTarget = null;
                 this.state.activeStepTarget = msg.type === "instruction_push" ? (stepTarget || null) : null;
@@ -7565,6 +7857,8 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
+        this._studentFallbackGen += 1;
+        this._visualFallbackTracker?.reset?.();
         this._clearTargetHintState?.();
         this.aiChatStore?.markRead?.();
         this.aiChatStore?.clearTutorPushes?.();
@@ -7998,6 +8292,8 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
+        this._studentFallbackGen += 1;
+        this._visualFallbackTracker?.reset?.();
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;
@@ -8058,6 +8354,8 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelRedirectStepWaiter();
         this.state.proactiveLaunchActive = false;
+        this._studentFallbackGen += 1;
+        this._visualFallbackTracker?.reset?.();
         this._clearTargetHintState?.();
         this.state.showButtons = false;
         this.state.processActive = false;

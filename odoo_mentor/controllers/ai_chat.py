@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -871,14 +872,25 @@ class AiChatController(http.Controller):
             return None, []
         lower = (error_text or "").lower()
         drop_keys = set()
-        if "label" in lower:
-            drop_keys.add("label")
-        if "is_optional" in lower:
-            drop_keys.add("is_optional")
-        if "hint" in lower:
-            drop_keys.add("hint")
+        for field in (
+            "label",
+            "is_optional",
+            "hint",
+            "visual_checkpoint",
+            "visual_criteria",
+            "reference_screenshot",
+        ):
+            if field in lower:
+                drop_keys.add(field)
         if not drop_keys:
-            drop_keys = {"label", "is_optional", "hint"}
+            drop_keys = {
+                "label",
+                "is_optional",
+                "hint",
+                "visual_checkpoint",
+                "visual_criteria",
+                "reference_screenshot",
+            }
         stripped_steps = []
         changed = False
         for step in steps:
@@ -890,6 +902,124 @@ class AiChatController(http.Controller):
         if not changed:
             return None, []
         return {**draft, "steps": stripped_steps}, sorted(drop_keys)
+
+    @http.route("/ai_chat/recording_drafts/visual_check", type="jsonrpc", auth="user", methods=["POST"])
+    def recording_draft_visual_check_proxy(
+        self,
+        actual_screenshot=None,
+        reference_screenshot=None,
+        instruction="",
+        visual_criteria=None,
+        goal=None,
+        model=None,
+        lang=None,
+        **kwargs,
+    ):
+        """Proxy Dry-Run semantic visual check requests for expert/reviewer users."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        raster_uri_re = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,", re.IGNORECASE)
+        if (
+            not isinstance(actual_screenshot, str)
+            or not raster_uri_re.match(actual_screenshot.strip())
+            or len(actual_screenshot.strip()) > 477891
+        ):
+            return {"error": "Valid actual_screenshot data URI (<= 350 KB) is required", "status": 422}
+        clean_ref = None
+        if isinstance(reference_screenshot, str) and reference_screenshot.strip():
+            stripped_ref = reference_screenshot.strip()
+            if not raster_uri_re.match(stripped_ref) or len(stripped_ref) > 477891:
+                return {"error": "Invalid reference_screenshot data URI", "status": 422}
+            clean_ref = stripped_ref
+        base_path, headers = ctx
+        payload = {
+            "actual_screenshot": actual_screenshot.strip(),
+            "reference_screenshot": clean_ref,
+            "instruction": str(instruction or "")[:1000],
+            "visual_criteria": (
+                str(visual_criteria)[:500]
+                if isinstance(visual_criteria, str) and visual_criteria.strip()
+                else None
+            ),
+            "goal": str(goal)[:300] if isinstance(goal, str) and goal.strip() else None,
+            "model": str(model)[:120] if isinstance(model, str) and model.strip() else None,
+            "lang": str(lang)[:16] if isinstance(lang, str) and lang.strip() else None,
+        }
+        try:
+            response = requests.post(
+                f"{base_path}/visual-check",
+                json=payload,
+                headers=headers,
+                timeout=(2, 6),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "data": {"verdict": "uncertain", "confidence": 0.0, "degraded": True},
+                "degraded": True,
+            }
+
+    @http.route(
+        "/ai_chat/recording_drafts/ai_creator/plan",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def ai_creator_plan_proxy(self, prompt="", module="", max_steps=10, **kwargs):
+        """Proxy AI Exercise Creator Stage 1 planning with auto-detected Odoo version & lang."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
+        if not isinstance(prompt, str):
+            return {"error": "Prompt must be at least 4 characters", "status": 422}
+        clean_prompt = prompt.strip()[:600]
+        if len(clean_prompt) < 4:
+            return {"error": "Prompt must be at least 4 characters", "status": 422}
+        clean_module = (
+            module.strip()[:80] if isinstance(module, str) else ""
+        ) or "general"
+        if isinstance(max_steps, bool):
+            resolved_max_steps = 10
+        else:
+            try:
+                resolved_max_steps = max(2, min(int(max_steps or 10), 12))
+            except (TypeError, ValueError):
+                resolved_max_steps = 10
+        lang_short, _ = self._get_user_lang_info()
+        try:
+            from odoo import release as odoo_release
+        except ImportError:
+            odoo_release = None
+        version_info = getattr(odoo_release, "version_info", None)
+        detected_version = str(version_info[0]) if version_info else "20"
+
+        base_path, headers = ctx
+        payload = {
+            "prompt": clean_prompt,
+            "module": clean_module,
+            "odoo_version": detected_version,
+            "lang": lang_short,
+            "max_steps": resolved_max_steps,
+            "include_golden_examples": True,
+        }
+        try:
+            response = requests.post(
+                f"{base_path}/ai-creator/plan",
+                json=payload,
+                headers=headers,
+                timeout=(3, 25),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {
+                "ok": False,
+                "error": "AI Exercise Creator service unavailable",
+                "status": 502,
+            }
 
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
     def save_recording_draft_proxy(self, draft=None, **kwargs):
