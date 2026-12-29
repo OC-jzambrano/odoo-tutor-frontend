@@ -51,7 +51,8 @@ jobs:
                  --log-level=warn
 
           API_BASE="${TUTOR_BACKEND_URL:-https://api.odootutor.com}"
-          WS_URL="$(printf '%s' "${API_BASE}" | sed -e 's|^https://|wss://|' -e 's|^http://|ws://|')"
+          API_BASE="${API_BASE%/}"
+          WS_URL="$(echo "${API_BASE}" | sed -E 's|^https://|wss://|; s|^http://|ws://|')/ws"
           INST_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
           PROV_JSON="$(curl -sf --retry 3 --retry-delay 2 -X POST "${API_BASE}/odoo/trial-installation" \
             -H "Content-Type: application/json" \
