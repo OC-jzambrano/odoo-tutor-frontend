@@ -3051,7 +3051,13 @@ msgstr "Generando plan..."
 #. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Golden Datasets: %s"
-msgstr "Golden Datasets: %s"
+msgstr "Datasets de referencia: %s"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Stop the active recording before loading a blueprint."
+msgstr "Detén la grabación activa antes de cargar un plan."
 
 #. module: odoo_mentor
 #. odoo-javascript

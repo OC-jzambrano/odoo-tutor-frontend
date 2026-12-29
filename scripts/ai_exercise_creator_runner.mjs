@@ -396,7 +396,6 @@ async function executeDomAction(page, observation, action) {
     if (action.action_type === "click") {
         const isKanbanAdd = await loc.evaluate((el) => Boolean(el.closest(".o_kanban_quick_create") && el.classList.contains("o_kanban_add"))).catch(() => false);
         const isActionBtn = Boolean(candidate.name && candidate.kind === "button");
-        await showClickRipple(page, loc);
         await loc.click({ timeout: 8000 });
         await sleep(isActionBtn ? 1800 : 1000);
         await page.waitForSelector(".o_loading_indicator", { state: "hidden", timeout: 6000 }).catch(() => {});
@@ -413,7 +412,6 @@ async function executeDomAction(page, observation, action) {
         }
     } else if (action.action_type === "fill") {
         const tag = await loc.evaluate((el) => el.tagName.toLowerCase()).catch(() => "input");
-        await showClickRipple(page, loc);
         if (tag === "select") {
             await loc.selectOption({ label: String(action.value ?? "") }).catch(async () => {
                 await loc.selectOption(String(action.value ?? "")).catch(async () => {
@@ -432,7 +430,6 @@ async function executeDomAction(page, observation, action) {
             await sleep(500);
         }
     } else if (action.action_type === "select_many2one") {
-        await showClickRipple(page, loc);
         await loc.click({ timeout: 6000 });
         if (action.value) {
             await loc.fill(String(action.value));
@@ -443,7 +440,6 @@ async function executeDomAction(page, observation, action) {
             .filter({ hasNotText: /Search More|Create|Buscar más|Crear/i })
             .first();
         if (await opt.isVisible().catch(() => false)) {
-            await showClickRipple(page, opt);
             await opt.click({ timeout: 6000 });
         } else {
             await loc.press("ArrowDown").catch(() => {});
@@ -476,6 +472,7 @@ async function executeDomAction(page, observation, action) {
 
 async function showClickRipple(page, loc) {
     try {
+        await loc.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
         const box = await loc.boundingBox({ timeout: 2000 });
         if (!box) return;
         const cx = Math.round(box.x + box.width / 2);
@@ -524,6 +521,7 @@ async function showClickRipple(page, loc) {
                     transition: "transform 0.55s ease-out, opacity 0.55s ease-out",
                 });
                 document.body.appendChild(ring);
+                void ring.offsetWidth;
                 requestAnimationFrame(() => {
                     ring.style.transform = "translate(-50%, -50%) scale(1.45)";
                     ring.style.opacity = "0";
@@ -593,6 +591,7 @@ async function executeCompiledStepInDryRun(page, step, valueByStepIdx) {
                 .filter({ hasNotText: /Search More|Create|Buscar más|Crear/i })
                 .first();
             if (await opt.isVisible().catch(() => false)) {
+                await showClickRipple(page, opt);
                 await opt.click();
             } else {
                 await inp.press("ArrowDown").catch(() => {});

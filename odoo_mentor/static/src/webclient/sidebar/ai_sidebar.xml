@@ -138,7 +138,7 @@
                                 </div>
                             </div>
 
-                            <t t-if="this.state.recorderTab === 'ai_creator'">
+                            <t t-if="this.state.recorderTab === 'ai_creator' and this.state.canSeeRecorderToggle">
                                 <div class="o_ai_creator_panel d-flex flex-column gap-2 p-2">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <strong>
@@ -155,18 +155,22 @@
                                     </div>
 
                                     <div class="d-flex flex-column gap-1">
-                                        <label class="form-label small fw-semibold mb-0" t-out="this.translate('What should the student learn?')"/>
-                                        <textarea class="form-control form-control-sm"
+                                        <label for="o_ai_creator_prompt" class="form-label small fw-semibold mb-0" t-out="this.translate('What should the student learn?')"/>
+                                        <textarea id="o_ai_creator_prompt"
+                                                  class="form-control form-control-sm"
                                                   rows="3"
+                                                  maxlength="600"
                                                   t-att-value="this.state.aiCreatorPrompt"
                                                   t-on-input="(ev) => this.state.aiCreatorPrompt = ev.target.value"
                                                   t-att-placeholder="this.translate('e.g. Create a new department in Employees and assign a manager')"></textarea>
                                     </div>
 
                                     <div class="d-flex flex-column gap-1">
-                                        <label class="form-label small fw-semibold mb-0" t-out="this.translate('Module (auto-detected from current screen)')"/>
-                                        <input type="text"
+                                        <label for="o_ai_creator_module" class="form-label small fw-semibold mb-0" t-out="this.translate('Module (auto-detected from current screen)')"/>
+                                        <input id="o_ai_creator_module"
+                                               type="text"
                                                class="form-control form-control-sm"
+                                               maxlength="80"
                                                t-att-value="this.state.aiCreatorModule"
                                                t-on-input="(ev) => this.state.aiCreatorModule = ev.target.value"
                                                t-att-placeholder="this.translate('e.g. purchase, stock, crm, sale, hr, account')"/>
@@ -175,7 +179,7 @@
                                     <div class="d-flex gap-2">
                                         <button type="button"
                                                 class="btn btn-sm btn-primary flex-grow-1"
-                                                t-att-disabled="this.state.aiCreatorLoading or !(this.state.aiCreatorPrompt || '').trim()"
+                                                t-att-disabled="this.state.aiCreatorLoading or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
                                                 t-on-click.stop.prevent="this.generateAiCreatorBlueprint">
                                             <i t-att-class="this.state.aiCreatorLoading ? 'fa fa-refresh me-1 tutor-oi-spinner' : 'fa fa-magic me-1'" aria-hidden="true"/>
                                             <t t-if="this.state.aiCreatorLoading" t-out="this.translate('Generating blueprint...')"/>
@@ -187,10 +191,10 @@
                                         <t t-out="this.state.aiCreatorError"/>
                                     </div>
 
-                                    <div t-if="this.state.aiCreatorBlueprint" class="border rounded p-2 bg-light d-flex flex-column gap-2">
+                                    <div t-if="this.state.aiCreatorBlueprint" class="o_ai_creator_blueprint border rounded p-2 d-flex flex-column gap-2">
                                         <div class="d-flex justify-content-between align-items-start gap-2">
                                             <strong class="small" t-out="this.state.aiCreatorBlueprint.title"/>
-                                            <span class="badge bg-info text-dark" t-out="'Odoo ' + (this.state.aiCreatorBlueprint.odoo_version || '')"/>
+                                            <span t-if="this.state.aiCreatorBlueprint.odoo_version" class="badge bg-info text-dark" t-out="'Odoo ' + this.state.aiCreatorBlueprint.odoo_version"/>
                                         </div>
                                         <div class="small text-muted" t-out="this.state.aiCreatorBlueprint.goal"/>
 

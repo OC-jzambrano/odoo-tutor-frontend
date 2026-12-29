@@ -1,9 +1,9 @@
-from collections.abc import Mapping
 import json
 import logging
 import os
 import time
 import uuid
+from collections.abc import Mapping
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
@@ -1004,17 +1004,23 @@ class AiChatController(http.Controller):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
             return err
-        clean_prompt = str(prompt or "").strip()[:600]
+        if not isinstance(prompt, str):
+            return {"error": "Prompt must be at least 4 characters", "status": 422}
+        clean_prompt = prompt.strip()[:600]
         if len(clean_prompt) < 4:
             return {"error": "Prompt must be at least 4 characters", "status": 422}
-        clean_module = str(module or "").strip()[:80] or "general"
-        try:
-            resolved_max_steps = max(2, min(int(max_steps or 10), 12))
-        except (TypeError, ValueError):
+        clean_module = (
+            module.strip()[:80] if isinstance(module, str) else ""
+        ) or "general"
+        if isinstance(max_steps, bool):
             resolved_max_steps = 10
-        user_lang = str(request.env.user.lang or "en_US").strip().lower()
-        lang_short = "es" if user_lang.startswith("es") else "en"
-        detected_version = str(release.version_info[0]) if release.version_info else "19"
+        else:
+            try:
+                resolved_max_steps = max(2, min(int(max_steps or 10), 12))
+            except (TypeError, ValueError):
+                resolved_max_steps = 10
+        lang_short, _ = self._get_user_lang_info()
+        detected_version = current_odoo_major_version()
 
         base_path, headers = ctx
         payload = {

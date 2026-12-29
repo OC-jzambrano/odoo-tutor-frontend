@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-
 ROOT = Path(__file__).parents[1]
 
 
@@ -176,5 +175,118 @@ def test_owl_xml_templates_do_not_call_unreserved_js_globals():
         if bad_pattern.search(text):
             offenders.append(str(xml_path.relative_to(ROOT)))
     assert not offenders, f"Unreserved Owl template globals found in: {offenders}"
+
+
+def test_ai_creator_plan_proxy_security_and_version_resolution():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    assert "/ai_chat/recording_drafts/ai_creator/plan" in controller
+    route = controller.split("def ai_creator_plan_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert 'self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")' in route
+    assert "current_odoo_major_version()" in route
+    assert "release.version_info" not in route
+    assert "self._get_user_lang_info()" in route
+    assert "isinstance(prompt, str)" in route
+    assert "isinstance(max_steps, bool)" in route
+    assert "allow_redirects=False" in route
+    assert 'f"{base_path}/ai-creator/plan"' in route
+
+
+def test_ai_creator_plan_proxy_runtime_execution(monkeypatch):
+    import importlib.util
+    import sys
+    import types
+
+    # Provide lightweight odoo + package stubs so ai_chat.py can be imported without Odoo runtime
+    fake_odoo = types.ModuleType("odoo")
+    fake_http = types.ModuleType("odoo.http")
+
+    class _FakeController:
+        pass
+
+    def _fake_route(*args, **kwargs):
+        return lambda fn: fn
+
+    fake_http.Controller = _FakeController
+    fake_http.route = _fake_route
+    fake_http.request = types.SimpleNamespace(
+        env=types.SimpleNamespace(
+            user=types.SimpleNamespace(lang="es_ES"),
+            context={"lang": "es_ES"},
+        )
+    )
+    fake_odoo.http = fake_http
+    fake_odoo.release = types.SimpleNamespace(version_info=(19, 0, 0, "final", 0, ""))
+
+    fake_pkg = types.ModuleType("odoo_mentor")
+    fake_pkg.__path__ = [str(ROOT / "odoo_mentor")]
+    fake_ctrl_pkg = types.ModuleType("odoo_mentor.controllers")
+    fake_ctrl_pkg.__path__ = [str(ROOT / "odoo_mentor/controllers")]
+
+    monkeypatch.setitem(sys.modules, "odoo", fake_odoo)
+    monkeypatch.setitem(sys.modules, "odoo.http", fake_http)
+    monkeypatch.setitem(sys.modules, "odoo.release", fake_odoo.release)
+    monkeypatch.setitem(sys.modules, "odoo_mentor", fake_pkg)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.controllers", fake_ctrl_pkg)
+    monkeypatch.delitem(sys.modules, "odoo_mentor.constants", raising=False)
+    monkeypatch.delitem(sys.modules, "odoo_mentor.controllers.ai_chat", raising=False)
+
+    const_spec = importlib.util.spec_from_file_location(
+        "odoo_mentor.constants", ROOT / "odoo_mentor/constants.py"
+    )
+    const_mod = importlib.util.module_from_spec(const_spec)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.constants", const_mod)
+    const_spec.loader.exec_module(const_mod)
+
+    spec = importlib.util.spec_from_file_location(
+        "odoo_mentor.controllers.ai_chat", ROOT / "odoo_mentor/controllers/ai_chat.py"
+    )
+    ai_chat_mod = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.controllers.ai_chat", ai_chat_mod)
+    spec.loader.exec_module(ai_chat_mod)
+
+    ctrl = ai_chat_mod.AiChatController()
+
+    monkeypatch.setattr(
+        ctrl,
+        "_recording_proxy_context",
+        lambda group: (None, ("https://backend.example/recording-drafts", {"X-Test": "1"})),
+    )
+
+    # Non-string prompt must be rejected with 422
+    bad_res = ctrl.ai_creator_plan_proxy(prompt=True, module="purchase")
+    assert bad_res["status"] == 422
+
+    captured = {}
+
+    class _FakeResp:
+        status_code = 200
+        content = b'{"blueprint": {"title": "Test"}}'
+        text = '{"blueprint": {"title": "Test"}}'
+
+        def json(self):
+            return {"blueprint": {"title": "Test"}}
+
+    def _fake_post(url, json=None, headers=None, timeout=None, allow_redirects=None):
+        captured["url"] = url
+        captured["json"] = json
+        captured["allow_redirects"] = allow_redirects
+        return _FakeResp()
+
+    monkeypatch.setattr(ai_chat_mod.requests, "post", _fake_post)
+
+    res = ctrl.ai_creator_plan_proxy(
+        prompt="Create a purchase RFQ", module="purchase", max_steps=True
+    )
+    assert res["ok"] is True
+    assert captured["url"] == "https://backend.example/recording-drafts/ai-creator/plan"
+    assert captured["allow_redirects"] is False
+    assert captured["json"]["odoo_version"] == "19"
+    assert captured["json"]["lang"] == "es"
+    assert captured["json"]["max_steps"] == 10
+
 
 

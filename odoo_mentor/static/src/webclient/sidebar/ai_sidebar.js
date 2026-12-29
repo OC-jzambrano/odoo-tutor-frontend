@@ -6235,49 +6235,108 @@ export class AiSidebar extends Component {
         } else if (target === "exercises") {
             await this.loadExplorerExercises();
         } else if (target === "ai_creator" && !this.state.aiCreatorModule) {
-            const rawModel = String(this.state.currentContextModel || "").trim().toLowerCase();
-            this.state.aiCreatorModule = rawModel ? rawModel.split(".")[0] : "purchase";
+            this.state.aiCreatorModule = this._detectActiveAiCreatorModule();
         }
     }
 
+    _detectActiveAiCreatorModule() {
+        const currentApp = this.menuService?.getCurrentApp?.();
+        const appModule = extractModuleFromApp(currentApp);
+        if (appModule) {
+            return appModule;
+        }
+        const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
+        if (recorderMod && recorderMod !== "general") {
+            return recorderMod;
+        }
+        const rawModel = String(this.state.currentContext?.model || "").trim().toLowerCase();
+        if (rawModel) {
+            const prefix = rawModel.split(".")[0];
+            if (prefix && !["res", "ir", "base", "mail", "bus", "web"].includes(prefix)) {
+                return prefix;
+            }
+        }
+        return "";
+    }
+
     async generateAiCreatorBlueprint() {
+        if (!this.state.canSeeRecorderToggle) return;
         const prompt = String(this.state.aiCreatorPrompt || "").trim();
         if (prompt.length < 4 || this.state.aiCreatorLoading) return;
+        const seq = (this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1);
         this.state.aiCreatorLoading = true;
         this.state.aiCreatorError = "";
+        this.state.aiCreatorBlueprint = null;
         try {
-            const rawModel = String(this.state.currentContextModel || "").trim().toLowerCase();
             const moduleName =
-                String(this.state.aiCreatorModule || "").trim() ||
-                (rawModel ? rawModel.split(".")[0] : "general");
+                String(this.state.aiCreatorModule || "").trim().toLowerCase() ||
+                this._detectActiveAiCreatorModule() ||
+                "general";
             const res = await rpc("/ai_chat/recording_drafts/ai_creator/plan", {
                 prompt,
                 module: moduleName,
                 max_steps: 10,
             });
+            if (seq !== this._aiCreatorRequestSeq) return;
             const bp = res?.blueprint || res?.data?.blueprint || null;
             if (!bp) {
                 this.state.aiCreatorError =
                     res?.error ||
                     res?.detail ||
+                    res?.data?.detail ||
                     this.translate("Could not generate exercise blueprint.");
                 return;
             }
             this.state.aiCreatorBlueprint = bp;
         } catch (err) {
+            if (seq !== this._aiCreatorRequestSeq) return;
             this.state.aiCreatorError =
                 err?.message || this.translate("Failed to reach AI Exercise Creator.");
         } finally {
-            this.state.aiCreatorLoading = false;
+            if (seq === this._aiCreatorRequestSeq) {
+                this.state.aiCreatorLoading = false;
+            }
         }
     }
 
     applyAiCreatorBlueprintToRecorder() {
         const bp = this.state.aiCreatorBlueprint;
-        if (!bp) return;
+        if (!this.state.canSeeRecorderToggle || !bp) return;
+        if (this.state.recorderStatus === "recording") {
+            this.notification?.add?.(
+                this.translate("Stop the active recording before loading a blueprint."),
+                { type: "warning" }
+            );
+            return;
+        }
+        if (!(this.state.recorderModuleOptions || []).length) {
+            this._loadRecorderModuleOptions();
+        }
         this.state.recorderTitle = bp.title || this.state.recorderTitle;
-        if (bp.module) {
-            this.state.recorderModule = bp.module;
+        const normalizedMod = String(bp.module || "").trim().toLowerCase();
+        const apps = this.menuService?.getApps?.() || [];
+        let matchedApp = null;
+        if (normalizedMod && normalizedMod !== "general") {
+            const options = this.state.recorderModuleOptions || [];
+            if (options.some((opt) => opt.value === normalizedMod)) {
+                this.state.recorderModule = normalizedMod;
+                matchedApp = findAppForModule(apps, normalizedMod);
+            } else {
+                matchedApp = findAppForModule(apps, normalizedMod);
+                const appMod = extractModuleFromApp(matchedApp);
+                if (appMod && options.some((opt) => opt.value === appMod)) {
+                    this.state.recorderModule = appMod;
+                }
+            }
+        }
+        if (this.state.recorderStatus === "paused") {
+            const selectedApp =
+                matchedApp || findAppForModule(apps, this.state.recorderModule);
+            this.aiRecorder?.syncSessionMeta?.({
+                title: this.state.recorderTitle,
+                module: this.state.recorderModule,
+                moduleRootXmlid: selectedApp?.xmlid || null,
+            });
         }
         this.state.recorderTab = "record";
         this.state.recorderReviewTab = false;
