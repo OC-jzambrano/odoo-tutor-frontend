@@ -352,5 +352,211 @@ def test_ai_creator_plan_proxy_runtime_execution(monkeypatch):
     assert captured["json"]["failed_step_index"] == 0
     assert captured["json"]["failure_reason"] == "Step verification failed"
 
+    # Track Progress proxies: portal 403, student /progress/me, admin /progress/team & /export
+    get_calls = []
+
+    class _FakeGetResp:
+        def __init__(self, content=b'{"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}', content_type="application/json"):
+            self.status_code = 200
+            self.content = content
+            self.text = content.decode("utf-8", errors="ignore")
+            self.headers = {"Content-Type": content_type}
+
+        def json(self):
+            return {"overall": {"completion_pct": 50}, "kpis": {"global_adoption_pct": 70}}
+
+        def iter_content(self, chunk_size=65536):
+            yield self.content
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_get(url, params=None, headers=None, timeout=None, allow_redirects=None, stream=False):
+        get_calls.append({"url": url, "params": params, "headers": headers, "allow_redirects": allow_redirects, "stream": stream})
+        if url.endswith("/export"):
+            return _FakeGetResp(content=b"user,pct\nana,80\n", content_type="text/csv; charset=utf-8")
+        return _FakeGetResp()
+
+    monkeypatch.setattr(ai_chat_mod.requests, "get", _fake_get, raising=False)
+    monkeypatch.setattr(
+        ctrl,
+        "_onboarding_proxy_context",
+        lambda: (None, ("https://backend.example/onboarding", {"X-Test": "1"}, "https://odoo.example")),
+    )
+
+    ai_chat_mod.request.env.user.has_group = lambda g: False
+    portal_res = ctrl.track_progress_me_proxy()
+    assert portal_res["status"] == 403
+
+    ai_chat_mod.request.env.user.has_group = lambda g: g in {
+        "base.group_user",
+        "base.group_system",
+        "odoo_mentor.group_odoo_tutor_reviewer",
+    }
+    me_res = ctrl.track_progress_me_proxy()
+    assert me_res["ok"] is True
+    assert get_calls[-1]["url"] == "https://backend.example/progress/me"
+    assert get_calls[-1]["allow_redirects"] is False
+
+    team_res = ctrl.track_progress_team_proxy(days=999, role="  sales\r\n  ")
+    assert team_res["ok"] is True
+    assert get_calls[-1]["url"] == "https://backend.example/progress/team"
+    assert get_calls[-1]["params"]["days"] == 365
+    assert get_calls[-1]["params"]["role"] == "sales"
+    assert get_calls[-1]["allow_redirects"] is False
+
+    ai_chat_mod.request.make_response = lambda body, headers=None, status=200: {
+        "body": body,
+        "headers": dict(headers or []),
+        "status": status,
+    }
+    exp_res = ctrl.track_progress_team_export_proxy(days=float("inf"), role="operations")
+    assert exp_res["status"] == 200
+    assert exp_res["headers"]["Content-Type"] == "text/csv; charset=utf-8"
+    assert exp_res["headers"]["Cache-Control"] == "no-store"
+    assert exp_res["headers"]["X-Content-Type-Options"] == "nosniff"
+    assert exp_res["headers"]["Cross-Origin-Resource-Policy"] == "same-origin"
+    assert get_calls[-1]["stream"] is True
+    assert get_calls[-1]["params"]["days"] == 30
 
 
+
+
+
+def test_track_progress_unmocked_rbac_headers_and_csv_guards(monkeypatch):
+    import importlib.util
+    import sys
+    import types
+
+    fake_odoo = types.ModuleType("odoo")
+    fake_http = types.ModuleType("odoo.http")
+
+    class _FakeController:
+        pass
+
+    fake_http.Controller = _FakeController
+    fake_http.route = lambda *a, **kw: (lambda fn: fn)
+
+    params_map = {
+        "odoo_tutor.activation_status": "active",
+        "odoo_tutor.installation_id": "11111111-1111-4111-8111-111111111111",
+        "odoo_tutor.installation_credential": "c" * 48,
+        "odoo_tutor.chatbot_ws_base_url": "wss://api.odootutor.com/ws",
+    }
+
+    class _FakeParams:
+        def sudo(self):
+            return self
+
+        def get_param(self, key, default=""):
+            return params_map.get(key, default)
+
+    user_groups = set()
+    fake_user = types.SimpleNamespace(
+        id=7,
+        login="admin@example.com",
+        name="Admin User",
+        lang="es_ES",
+        has_group=lambda g: g in user_groups,
+    )
+    class _FakeEnv:
+        user = fake_user
+        cr = types.SimpleNamespace(dbname="prod_db")
+        context = {"lang": "es_ES"}
+
+        def __getitem__(self, k):
+            return _FakeParams()
+
+    fake_env = _FakeEnv()
+    fake_http.request = types.SimpleNamespace(
+        env=fake_env,
+        make_response=lambda body, headers=None, status=200: {
+            "body": body,
+            "headers": dict(headers or []),
+            "status": status,
+        },
+    )
+    fake_odoo.http = fake_http
+    fake_odoo.release = types.SimpleNamespace(version_info=(19, 0, 0, "final", 0, ""))
+
+    fake_pkg = types.ModuleType("odoo_mentor")
+    fake_pkg.__path__ = [str(ROOT / "odoo_mentor")]
+    fake_ctrl_pkg = types.ModuleType("odoo_mentor.controllers")
+    fake_ctrl_pkg.__path__ = [str(ROOT / "odoo_mentor/controllers")]
+
+    fake_requests = types.ModuleType("requests")
+    fake_requests.RequestException = Exception
+
+    monkeypatch.setitem(sys.modules, "requests", fake_requests)
+    monkeypatch.setitem(sys.modules, "odoo", fake_odoo)
+    monkeypatch.setitem(sys.modules, "odoo.http", fake_http)
+    monkeypatch.setitem(sys.modules, "odoo.release", fake_odoo.release)
+    monkeypatch.setitem(sys.modules, "odoo_mentor", fake_pkg)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.controllers", fake_ctrl_pkg)
+    monkeypatch.delitem(sys.modules, "odoo_mentor.constants", raising=False)
+    monkeypatch.delitem(sys.modules, "odoo_mentor.controllers.ai_chat", raising=False)
+
+    const_spec = importlib.util.spec_from_file_location(
+        "odoo_mentor.constants", ROOT / "odoo_mentor/constants.py"
+    )
+    const_mod = importlib.util.module_from_spec(const_spec)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.constants", const_mod)
+    const_spec.loader.exec_module(const_mod)
+
+    spec = importlib.util.spec_from_file_location(
+        "odoo_mentor.controllers.ai_chat", ROOT / "odoo_mentor/controllers/ai_chat.py"
+    )
+    ai_chat_mod = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.controllers.ai_chat", ai_chat_mod)
+    spec.loader.exec_module(ai_chat_mod)
+
+    ctrl = ai_chat_mod.AiChatController()
+
+    # Non-reviewer is rejected with 403 by real _recording_proxy_context
+    assert ctrl.track_progress_team_proxy()["status"] == 403
+    assert ctrl.track_progress_team_export_proxy()["status"] == 403
+
+    # Reviewer + system admin emits server-derived X-Odoo-User-Roles
+    user_groups.update({"base.group_system", "odoo_mentor.group_odoo_tutor_reviewer"})
+    err, ctx = ctrl._recording_proxy_context("odoo_mentor.group_odoo_tutor_reviewer")
+    assert err is None
+    _base, hdrs = ctx
+    assert hdrs["X-Odoo-User-Roles"] == "admin,reviewer"
+    assert hdrs["X-Odoo-Version"] == "19"
+
+    # Non-CSV Content-Type rejected with 502
+    class _BadTypeResp:
+        status_code = 200
+        headers = {"Content-Type": "text/html"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(ai_chat_mod.requests, "get", lambda *a, **kw: _BadTypeResp(), raising=False)
+    bad_type = ctrl.track_progress_team_export_proxy()
+    assert bad_type["status"] == 502
+    assert bad_type["headers"]["Cache-Control"] == "no-store"
+
+    # >5 MB CSV export rejected with 502
+    class _HugeResp:
+        status_code = 200
+        headers = {"Content-Type": "text/csv; charset=utf-8"}
+
+        def iter_content(self, chunk_size=65536):
+            yield b"a" * (6 * 1024 * 1024)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(ai_chat_mod.requests, "get", lambda *a, **kw: _HugeResp(), raising=False)
+    huge_res = ctrl.track_progress_team_export_proxy()
+    assert huge_res["status"] == 502
