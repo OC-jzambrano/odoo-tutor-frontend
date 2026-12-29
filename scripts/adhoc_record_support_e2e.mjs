@@ -168,21 +168,29 @@ async function run() {
         await sleep(2000);
         await page.screenshot({ path: path.join(OUT_DIR, "01_draft_quotation_diagnosis.png") });
 
-        // Navigate to next record via Form pager to test reactive live URL resId
-        const nextBtn = page.locator(".o_cp_pager button.o_pager_next").first();
-        if (await nextBtn.isVisible().catch(() => false)) {
-            await nextBtn.click();
-            await sleep(2000);
+        // Navigate to a different Sales Order (e.g. /odoo/sales/4) and reopen sidebar to test reactive live URL resId
+        await page.goto(`${ODOO_BASE_URL}/odoo/sales/4`, { waitUntil: "domcontentloaded", timeout: 60000 });
+        await page.waitForSelector(".o_form_view", { timeout: 20000 });
+        await sleep(1500);
+        const toggleBtn2 = page.locator("[data-ai-sidebar-toggle]").first();
+        if (await toggleBtn2.isVisible().catch(() => false)) {
+            await toggleBtn2.click();
+            await page.waitForSelector("#offcanvasAiSidebar.show, #offcanvasAiSidebar", { timeout: 20000 });
+            await sleep(1500);
         }
         report.secondOrderRef = (
             await page.locator('.o_form_view [name="name"], .o_breadcrumb .o_last_breadcrumb_item').first().innerText().catch(() => "")
         ).trim();
-        console.log(`[ADHOC-E2E] Paged to second order: ${report.secondOrderRef} (${page.url()})`);
+        console.log(`[ADHOC-E2E] Opened second order: ${report.secondOrderRef} (${page.url()})`);
+        const countBeforeQ2 = await page
+            .locator("#offcanvasAiSidebar .nlux-comp-chatItem--received")
+            .count()
+            .catch(() => 0);
 
         // Question 2: Ask about customer & total of the newly opened record
         const q2 = "¿Qué cliente y qué importe total tiene este pedido abierto?";
         console.log(`[ADHOC-E2E] Asking Q2: ${q2}`);
-        const r2 = await sendChatAndWaitReply(page, q2, r1.count);
+        const r2 = await sendChatAndWaitReply(page, q2, countBeforeQ2);
         report.secondReply = r2.text;
         console.log(`[ADHOC-E2E] Reply 2: ${r2.text}`);
         await sleep(2500);
