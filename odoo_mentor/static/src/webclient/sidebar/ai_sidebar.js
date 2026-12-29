@@ -20,6 +20,10 @@ import {
     getQuickReplyVariantClass,
 } from "../../core/quick_replies";
 import {
+    isActiveExerciseStepPayload,
+    shouldAttachExercisePromptActions,
+} from "../../core/exercise_prompt_guard";
+import {
     extractMissingModule,
     openAppsForModule,
 } from "../../core/missing_module";
@@ -2593,6 +2597,12 @@ export class AiSidebar extends Component {
             ?.forEach((node) => node.remove());
     }
 
+    _clearStaleExerciseActions() {
+        this._getChatContainer()
+            ?.querySelectorAll?.(".ai-exercise-actions")
+            ?.forEach((node) => node.remove());
+    }
+
     _scheduleQuickRepliesForLastMessage(
         quickReplies,
         attempts = 80,
@@ -2974,9 +2984,17 @@ export class AiSidebar extends Component {
                 !this._isDuplicateAssistantText(responseText, { stepKey })
             ) {
                 // Queue the response while the sidebar is closed to preserve chat order.
+                const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
+                const promptExId = shouldAttachExercisePromptActions(rawPayload, {
+                    isExerciseCompleted: isChoiceCompleted,
+                })
+                    ? isChoiceCompleted
+                        ? this._normalizeExerciseId(rawPayload?.next_exercise_id)
+                        : this._normalizeExerciseId(rawPayload?.exercise_id || normalizedExerciseId)
+                    : null;
                 if (shouldQueueTutorMessage({ aiChat: this.aiChat, isSidebarOpen: this._isSidebarOpen() })) {
                     this._queueTutorMessage(responseText, response?.raw?.timestamp || response?.timestamp, {
-                        exerciseId: response?.raw?.exercise_id || normalizedExerciseId,
+                        ...(promptExId ? { exerciseId: promptExId } : {}),
                         stepKey,
                         missingModule,
                     });
@@ -8498,10 +8516,39 @@ export class AiSidebar extends Component {
             }
 
             const allowExercisePromptWhileActive = this._isExerciseResumePromptText(cleaned);
-            let exerciseId = this._registerExercisePrompt(this._extractExerciseId(msg), {
-                allowWhileActive: allowExercisePromptWhileActive,
-            });
+            const incomingExerciseId = this._extractExerciseId(msg);
             const isWelcomePrompt = this._isWelcomePromptPayload(msg);
+            let exerciseId = null;
+
+            if (isExerciseCompleted) {
+                this.completeProcess({
+                    preservePreview: true,
+                    completedMessage: cleaned || "",
+                });
+                const nextMissionId = this._normalizeExerciseId(msg.next_exercise_id);
+                if (nextMissionId) {
+                    exerciseId = this._registerExercisePrompt(nextMissionId);
+                }
+            } else if (isActiveExerciseStepPayload(msg)) {
+                if (incomingExerciseId && !this.state.processActive) {
+                    this.startProcess(incomingExerciseId);
+                } else {
+                    this._cancelPendingExerciseActions();
+                    this._clearStaleExerciseActions();
+                    if (incomingExerciseId) {
+                        this.state.exerciseId = incomingExerciseId;
+                    }
+                }
+            } else if (
+                shouldAttachExercisePromptActions(msg, {
+                    isExerciseCompleted: false,
+                    allowWhileActive: allowExercisePromptWhileActive,
+                })
+            ) {
+                exerciseId = this._registerExercisePrompt(incomingExerciseId, {
+                    allowWhileActive: allowExercisePromptWhileActive,
+                });
+            }
 
             if (
                 isWelcomePrompt &&
@@ -8522,17 +8569,6 @@ export class AiSidebar extends Component {
 
             if (exerciseId && isWelcomePrompt) {
                 this._pauseExerciseTimer({ reason: "welcome" });
-            }
-
-            if (isExerciseCompleted) {
-                this.completeProcess({
-                    preservePreview: true,
-                    completedMessage: cleaned || "",
-                });
-                const nextMissionId = this._normalizeExerciseId(msg.next_exercise_id);
-                if (nextMissionId) {
-                    exerciseId = this._registerExercisePrompt(nextMissionId);
-                }
             }
 
             const normalized = normalizeAssistantTextForCompare(cleaned);
@@ -8958,6 +8994,7 @@ export class AiSidebar extends Component {
         this._lastInjectedTutorStepKey = null;
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
+        this._clearStaleExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelPendingProgressCards();
@@ -9020,6 +9057,7 @@ export class AiSidebar extends Component {
         this._cancelPendingMissingModuleCards();
         this._cancelPendingProgressCards();
         this._clearStaleQuickReplies();
+        this._clearStaleExerciseActions();
         const receivedCountBefore = this._getReceivedMessageCount();
 
         try {
@@ -9031,11 +9069,13 @@ export class AiSidebar extends Component {
             const navExerciseId = this._normalizeExerciseId(
                 rawPayload?.exercise_id || response.result.exercise_id
             );
+            const isExerciseCompleted = this._isExerciseCompletedPayload(
+                response.raw || response.result || response
+            );
 
             if (
-                navTarget &&
                 navExerciseId &&
-                (rawMode === "module_gate" || rawMode === "exercise_active")
+                isActiveExerciseStepPayload(rawPayload, { isExerciseCompleted })
             ) {
                 if (!this.state.processActive) {
                     this.startProcess(navExerciseId);
@@ -9064,9 +9104,15 @@ export class AiSidebar extends Component {
             const quickReplies = extractQuickReplies(rawPayload);
             const missingModule = extractMissingModule(rawPayload);
             const progressCard = extractProgressCard(rawPayload);
-            const exercise_id = this._getPromptExerciseId(response.result.exercise_id);
+            const candidatePromptExId = isExerciseCompleted
+                ? this._normalizeExerciseId(rawPayload?.next_exercise_id)
+                : response.result.exercise_id;
+            const exercise_id = shouldAttachExercisePromptActions(rawPayload, {
+                isExerciseCompleted,
+            })
+                ? this._getPromptExerciseId(candidatePromptExId)
+                : null;
             const isWelcomePrompt = this._isWelcomePromptPayload(response.result || response);
-            const isExerciseCompleted = this._isExerciseCompletedPayload(response.raw || response.result || response);
 
             if (rawMode === "idle" && this.state.processActive) {
                 this.cancelProcess();
@@ -9379,6 +9425,7 @@ export class AiSidebar extends Component {
         const normalizedExerciseId = this._normalizeExerciseId(exerciseId) || this._normalizeExerciseId(this.state.exerciseId);
         const startedAt = Number(options.startedAt) || Date.now();
         this._cancelPendingExerciseActions();
+        this._clearStaleExerciseActions();
         if (normalizedExerciseId) {
             this.state.exerciseId = normalizedExerciseId;
         }
@@ -9408,6 +9455,7 @@ export class AiSidebar extends Component {
         this._timerStartedAtMs = null;
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
+        this._clearStaleExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelPendingProgressCards();
@@ -9471,6 +9519,7 @@ export class AiSidebar extends Component {
         this._timerStartedAtMs = null;
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
+        this._clearStaleExerciseActions();
         this._cancelPendingQuickReplies();
         this._cancelPendingMissingModuleCards();
         this._cancelPendingProgressCards();
