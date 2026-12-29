@@ -57,6 +57,7 @@ async function run() {
     const browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
         viewport: { width: 1440, height: 900 },
+        ignoreHTTPSErrors: true,
         recordVideo: { dir: OUT_DIR, size: { width: 1440, height: 900 } },
     });
     const page = await context.newPage();
@@ -201,8 +202,8 @@ async function run() {
             report.firstReply
         );
         const notUnavailable =
-            !/unavailable|no disponible/i.test(report.firstReply) &&
-            !/unavailable|no disponible/i.test(report.secondReply);
+            !/unavailable|no disponible|requires an https origin/i.test(report.firstReply) &&
+            !/unavailable|no disponible|requires an https origin/i.test(report.secondReply);
         report.ok =
             report.recordBarVisible &&
             snapOk &&

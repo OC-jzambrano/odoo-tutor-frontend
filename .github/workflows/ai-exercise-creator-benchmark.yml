@@ -94,9 +94,25 @@ jobs:
             sleep 2
           done
 
+          echo "127.0.0.1 ci-demo.odoo-tutor.example" | sudo tee -a /etc/hosts >/dev/null
+          docker run -d --name tutor-demo-https --network tutor-demo-net \
+            -p 127.0.0.1:443:443 \
+            caddy:2-alpine \
+            caddy reverse-proxy \
+              --from https://ci-demo.odoo-tutor.example \
+              --to http://tutor-demo-odoo:8069 \
+              --internal-certs
+          for i in $(seq 1 30); do
+            if curl -sfk https://ci-demo.odoo-tutor.example/web/login >/dev/null 2>&1; then
+              echo "HTTPS reverse proxy https://ci-demo.odoo-tutor.example is ready!"
+              break
+            fi
+            sleep 1
+          done
+
       - name: Run Ad-hoc Open Record Support E2E Demo
         env:
-          ODOO_BASE_URL: http://127.0.0.1:8069
+          ODOO_BASE_URL: https://ci-demo.odoo-tutor.example
           OUT_DIR: ${{ github.workspace }}/test-results/adhoc-record/es
         run: |
           set -euo pipefail
@@ -120,7 +136,7 @@ jobs:
       - name: Clean up disposable containers
         if: always()
         run: |
-          docker rm -f tutor-demo-odoo tutor-demo-pg >/dev/null 2>&1 || true
+          docker rm -f tutor-demo-https tutor-demo-odoo tutor-demo-pg >/dev/null 2>&1 || true
           docker network rm tutor-demo-net >/dev/null 2>&1 || true
 
       - name: Upload Ad-hoc Record Demo Video & Report
