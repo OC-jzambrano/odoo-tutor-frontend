@@ -3336,6 +3336,12 @@ msgstr "Error inesperado del servidor"
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not start exercise."
+msgstr "No se pudo iniciar el ejercicio."
+
+#. module: odoo_mentor
+#. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Next recommended"
 msgstr "Siguiente recomendado"
