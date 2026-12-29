@@ -659,13 +659,28 @@ class AiChatController(http.Controller):
         ):
             return {"error": "Tutor service installation is not active", "status": 401}, None
         user_lang, _odoo_lang = self._get_user_lang_info()
+        roles = []
+        if request.env.user.has_group("base.group_system"):
+            roles.append("admin")
+        if request.env.user.has_group("odoo_mentor.group_odoo_tutor_reviewer"):
+            roles.append("reviewer")
+        if request.env.user.has_group("odoo_mentor.group_odoo_tutor_expert"):
+            roles.append("creator")
+        if not roles:
+            roles.append("learner")
+        try:
+            from odoo import release as odoo_release
+        except ImportError:
+            odoo_release = None
         headers = {
             "Authorization": "Bearer " + credential,
             "X-Odoo-Database": request.env.cr.dbname,
             "X-Odoo-User-Id": str(request.env.user.id),
             "X-Odoo-User-Login": self._safe_header_value(request.env.user.login),
             "X-Odoo-User-Name": self._safe_header_value(request.env.user.name),
+            "X-Odoo-User-Roles": ",".join(roles),
             "X-Odoo-Lang": user_lang,
+            "X-Odoo-Version": self._safe_header_value(getattr(odoo_release, "version", "")),
         }
         base_path = f"{api_base}/odoo/installations/{installation_id}/recording-drafts"
         return None, (base_path, headers)
@@ -1848,6 +1863,177 @@ class AiChatController(http.Controller):
             return self._proxy_backend_response(response)
         except requests.RequestException:
             return {"error": "Exercise progress is unavailable", "status": 503}
+
+    @http.route("/ai_chat/progress/me", type="jsonrpc", auth="user", methods=["POST"])
+    def track_progress_me_proxy(self, **kwargs):
+        """Return the authenticated internal student's Track Progress summary."""
+        if not request.env.user.has_group("base.group_user"):
+            return {"error": "Internal user access required", "status": 403}
+        err, ctx = self._onboarding_proxy_context()
+        if err:
+            return err
+        base_path, headers, _origin = ctx
+        lang_short, _ = self._get_user_lang_info()
+        installed_modules_csv = None
+        try:
+            mods = self._run_in_savepoint(
+                lambda: request.env["ir.module.module"]
+                .sudo()
+                .search_read([("state", "=", "installed")], ["name", "application"])
+            )
+            # Prioritize Odoo application modules first and stay well under 4 KB after %2C encoding
+            ordered = sorted(
+                (m for m in mods if m.get("name")),
+                key=lambda m: (0 if m.get("application") else 1, str(m["name"])),
+            )
+            parts = []
+            budget = 3500
+            used = 0
+            for m in ordered:
+                name = str(m["name"]).strip()
+                if not name:
+                    continue
+                add_len = len(name) + (1 if parts else 0)
+                if used + add_len > budget:
+                    break
+                parts.append(name)
+                used += add_len
+            if parts:
+                installed_modules_csv = ",".join(parts)
+        except Exception:
+            installed_modules_csv = None
+
+        query_params = {"lang": lang_short}
+        if installed_modules_csv:
+            query_params["installed_modules"] = installed_modules_csv
+        try:
+            response = requests.get(
+                base_path.rsplit("/onboarding", 1)[0] + "/progress/me",
+                params=query_params,
+                headers=headers,
+                timeout=(3, 10),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"error": "Progress service unavailable", "status": 503}
+
+    @staticmethod
+    def _parse_team_progress_filters(days=30, role=""):
+        if isinstance(days, bool):
+            safe_days = 30
+        else:
+            try:
+                safe_days = max(1, min(int(days or 30), 365))
+            except (TypeError, ValueError, OverflowError):
+                safe_days = 30
+        clean_role = (
+            "".join(ch for ch in role if ord(ch) >= 32).strip()[:64]
+            if isinstance(role, str)
+            else ""
+        )
+        return safe_days, clean_role
+
+    @http.route("/ai_chat/progress/team", type="jsonrpc", auth="user", methods=["POST"])
+    def track_progress_team_proxy(self, days=30, role="", **kwargs):
+        """Return installation-scoped Team Adoption Dashboard (admin/reviewer only)."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_reviewer")
+        if err:
+            return err
+        base_path, headers = ctx
+        lang_short, _ = self._get_user_lang_info()
+        safe_days, clean_role = self._parse_team_progress_filters(days=days, role=role)
+        query_params = {"days": safe_days, "lang": lang_short}
+        if clean_role:
+            query_params["role"] = clean_role
+        progress_url = base_path.rsplit("/recording-drafts", 1)[0] + "/progress/team"
+        try:
+            response = requests.get(
+                progress_url,
+                params=query_params,
+                headers=headers,
+                timeout=(3, 12),
+                allow_redirects=False,
+            )
+            return self._proxy_backend_response(response)
+        except requests.RequestException:
+            return {"error": "Team adoption service unavailable", "status": 503}
+
+    _TEAM_EXPORT_MAX_BYTES = 5 * 1024 * 1024
+
+    @http.route("/ai_chat/progress/team/export", type="http", auth="user", methods=["GET"])
+    def track_progress_team_export_proxy(self, days=30, role="", **kwargs):
+        """Stream Go-Live Team Adoption CSV report (admin/reviewer only)."""
+        sec_headers = [
+            ("Cache-Control", "no-store"),
+            ("X-Content-Type-Options", "nosniff"),
+            ("Cross-Origin-Resource-Policy", "same-origin"),
+        ]
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_reviewer")
+        if err:
+            return request.make_response(
+                err.get("error", "Forbidden"),
+                headers=[("Content-Type", "text/plain; charset=utf-8")] + sec_headers,
+                status=err.get("status", 403),
+            )
+        base_path, headers = ctx
+        lang_short, _ = self._get_user_lang_info()
+        safe_days, clean_role = self._parse_team_progress_filters(days=days, role=role)
+        query_params = {"days": safe_days, "lang": lang_short}
+        if clean_role:
+            query_params["role"] = clean_role
+        export_url = base_path.rsplit("/recording-drafts", 1)[0] + "/progress/team/export"
+        try:
+            with requests.get(
+                export_url,
+                params=query_params,
+                headers=headers,
+                timeout=(3, 15),
+                allow_redirects=False,
+                stream=True,
+            ) as response:
+                if response.status_code != 200:
+                    return request.make_response(
+                        "Could not export team adoption report",
+                        headers=[("Content-Type", "text/plain; charset=utf-8")] + sec_headers,
+                        status=response.status_code if 400 <= response.status_code < 600 else 502,
+                    )
+                content_type = str(response.headers.get("Content-Type") or "").lower()
+                if "text/csv" not in content_type:
+                    return request.make_response(
+                        "Unexpected export content type",
+                        headers=[("Content-Type", "text/plain; charset=utf-8")] + sec_headers,
+                        status=502,
+                    )
+                chunks = []
+                total_bytes = 0
+                for chunk in response.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    total_bytes += len(chunk)
+                    if total_bytes > self._TEAM_EXPORT_MAX_BYTES:
+                        return request.make_response(
+                            "Team adoption export exceeds maximum size",
+                            headers=[("Content-Type", "text/plain; charset=utf-8")] + sec_headers,
+                            status=502,
+                        )
+                    chunks.append(chunk)
+                csv_bytes = b"".join(chunks)
+        except requests.RequestException:
+            return request.make_response(
+                "Team adoption export unavailable",
+                headers=[("Content-Type", "text/plain; charset=utf-8")] + sec_headers,
+                status=503,
+            )
+        return request.make_response(
+            csv_bytes,
+            headers=[
+                ("Content-Type", "text/csv; charset=utf-8"),
+                ("Content-Disposition", 'attachment; filename="odoo-tutor-team-adoption.csv"'),
+            ]
+            + sec_headers,
+            status=200,
+        )
 
     @http.route("/ai_chat/onboarding/profile", type="jsonrpc", auth="user", methods=["POST"])
     def onboarding_profile_proxy(self, profile=None, visitor_id=None, **kwargs):
