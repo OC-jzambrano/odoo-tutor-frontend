@@ -2986,3 +2986,105 @@ msgstr "Verificación visual correcta"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Visual check needs review"
 msgstr "La verificación visual requiere revisión"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "AI Creator"
+msgstr "Creador IA"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Auto version and language"
+msgstr "Versión e idioma automáticos"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Blueprint loaded into Recorder. Ready to record or verify!"
+msgstr "Plan cargado en el Grabador. ¡Listo para grabar o verificar!"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Business Oracle:"
+msgstr "Oráculo de negocio:"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Could not generate exercise blueprint."
+msgstr "No se pudo generar el plan del ejercicio."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Create Exercise with AI"
+msgstr "Crear ejercicio con IA"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Describe the Odoo workflow to teach. Version and language are detected automatically from your current Odoo instance."
+msgstr "Describe el flujo de Odoo que quieres enseñar. La versión y el idioma se detectan automáticamente desde tu instancia actual de Odoo."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Failed to reach AI Exercise Creator."
+msgstr "No se pudo conectar con el Creador de Ejercicios IA."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Generate Exercise Blueprint"
+msgstr "Generar plan del ejercicio"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Generating blueprint..."
+msgstr "Generando plan..."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Golden Datasets: %s"
+msgstr "Golden Datasets: %s"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Load into Recorder"
+msgstr "Cargar en el Grabador"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Module (auto-detected from current screen)"
+msgstr "Módulo (detectado automáticamente de la pantalla actual)"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Odoo Docs Grounded"
+msgstr "Basado en Docs de Odoo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "What should the student learn?"
+msgstr "¿Qué debe aprender el estudiante?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "e.g. Create a new department in Employees and assign a manager"
+msgstr "ej. Crear un nuevo departamento en Empleados y asignar un responsable"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "e.g. purchase, stock, crm, sale, hr, account"
+msgstr "ej. purchase, stock, crm, sale, hr, account"
