@@ -176,3 +176,138 @@ def test_owl_xml_templates_do_not_call_unreserved_js_globals():
     assert not offenders, f"Unreserved Owl template globals found in: {offenders}"
 
 
+def test_visual_check_and_ai_creator_proxies_security_contracts():
+    controller = (ROOT / "odoo_mentor/controllers/ai_chat.py").read_text(
+        encoding="utf-8"
+    )
+    visual_route = controller.split("def recording_draft_visual_check_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert 'self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")' in visual_route
+    assert "data:image/(?:jpeg|jpg|png|webp);base64," in visual_route
+    assert "allow_redirects=False" in visual_route
+
+    plan_route = controller.split("def ai_creator_plan_proxy", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert 'self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")' in plan_route
+    assert "self._get_user_lang_info()" in plan_route
+    assert "isinstance(prompt, str)" in plan_route
+    assert "isinstance(max_steps, bool)" in plan_route
+    assert "allow_redirects=False" in plan_route
+    assert 'f"{base_path}/ai-creator/plan"' in plan_route
+
+    strip_helper = controller.split("def _strip_rejected_draft_step_fields", 1)[1].split(
+        "@http.route", 1
+    )[0]
+    assert '"visual_checkpoint"' in strip_helper
+    assert '"reference_screenshot"' in strip_helper
+    assert '"visual_criteria"' in strip_helper
+
+
+def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
+    import importlib.util
+    import sys
+    import types
+
+    fake_odoo = types.ModuleType("odoo")
+    fake_http = types.ModuleType("odoo.http")
+
+    class _FakeController:
+        pass
+
+    def _fake_route(*args, **kwargs):
+        return lambda fn: fn
+
+    fake_http.Controller = _FakeController
+    fake_http.route = _fake_route
+    fake_http.request = types.SimpleNamespace(
+        env=types.SimpleNamespace(
+            user=types.SimpleNamespace(lang="es_ES"),
+            context={"lang": "es_ES"},
+        )
+    )
+    fake_odoo.http = fake_http
+    fake_odoo.release = types.SimpleNamespace(version_info=(20, 0, 0, "final", 0, ""))
+
+    fake_pkg = types.ModuleType("odoo_mentor")
+    fake_pkg.__path__ = [str(ROOT / "odoo_mentor")]
+    fake_ctrl_pkg = types.ModuleType("odoo_mentor.controllers")
+    fake_ctrl_pkg.__path__ = [str(ROOT / "odoo_mentor/controllers")]
+
+    monkeypatch.setitem(sys.modules, "odoo", fake_odoo)
+    monkeypatch.setitem(sys.modules, "odoo.http", fake_http)
+    monkeypatch.setitem(sys.modules, "odoo.release", fake_odoo.release)
+    monkeypatch.setitem(sys.modules, "odoo_mentor", fake_pkg)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.controllers", fake_ctrl_pkg)
+    monkeypatch.delitem(sys.modules, "odoo_mentor.constants", raising=False)
+    monkeypatch.delitem(sys.modules, "odoo_mentor.controllers.ai_chat", raising=False)
+
+    const_spec = importlib.util.spec_from_file_location(
+        "odoo_mentor.constants", ROOT / "odoo_mentor/constants.py"
+    )
+    const_mod = importlib.util.module_from_spec(const_spec)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.constants", const_mod)
+    const_spec.loader.exec_module(const_mod)
+
+    spec = importlib.util.spec_from_file_location(
+        "odoo_mentor.controllers.ai_chat", ROOT / "odoo_mentor/controllers/ai_chat.py"
+    )
+    ai_chat_mod = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "odoo_mentor.controllers.ai_chat", ai_chat_mod)
+    spec.loader.exec_module(ai_chat_mod)
+
+    ctrl = ai_chat_mod.AiChatController()
+    monkeypatch.setattr(
+        ctrl,
+        "_recording_proxy_context",
+        lambda group: (None, ("https://backend.example/recording-drafts", {"X-Test": "1"})),
+    )
+
+    # SVG data URI must be rejected with 422
+    svg_res = ctrl.recording_draft_visual_check_proxy(
+        actual_screenshot="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="
+    )
+    assert svg_res["status"] == 422
+
+    # Non-string prompt must be rejected with 422
+    bad_plan = ctrl.ai_creator_plan_proxy(prompt=True, module="purchase")
+    assert bad_plan["status"] == 422
+
+    calls = []
+
+    class _FakeResp:
+        status_code = 200
+        content = b'{"blueprint": {"title": "Test"}, "verdict": "pass"}'
+        text = '{"blueprint": {"title": "Test"}, "verdict": "pass"}'
+
+        def json(self):
+            return {"blueprint": {"title": "Test"}, "verdict": "pass"}
+
+    def _fake_post(url, json=None, headers=None, timeout=None, allow_redirects=None):
+        calls.append({"url": url, "json": json, "allow_redirects": allow_redirects})
+        return _FakeResp()
+
+    monkeypatch.setattr(ai_chat_mod.requests, "post", _fake_post)
+
+    vis_res = ctrl.recording_draft_visual_check_proxy(
+        actual_screenshot="data:image/jpeg;base64,/9j/4AAQ",
+        reference_screenshot="data:image/png;base64,iVBORw0K",
+        instruction="Confirm PO",
+    )
+    assert vis_res["ok"] is True
+    assert calls[-1]["url"] == "https://backend.example/recording-drafts/visual-check"
+    assert calls[-1]["allow_redirects"] is False
+
+    plan_res = ctrl.ai_creator_plan_proxy(
+        prompt="Create a purchase RFQ", module="purchase", max_steps=True
+    )
+    assert plan_res["ok"] is True
+    assert calls[-1]["url"] == "https://backend.example/recording-drafts/ai-creator/plan"
+    assert calls[-1]["json"]["odoo_version"] == "20"
+    assert calls[-1]["json"]["lang"] == "es"
+    assert calls[-1]["json"]["max_steps"] == 10
+    assert calls[-1]["allow_redirects"] is False
+
+
+

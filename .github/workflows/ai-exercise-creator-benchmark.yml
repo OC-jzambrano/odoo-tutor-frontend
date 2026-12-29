@@ -20,77 +20,67 @@ jobs:
             modules_init: "purchase,odoo_mentor"
             app_xmlid: "purchase.menu_purchase_root"
             lang: "en_US"
-            load_lang: ""
             prompt: "Create a new Request for Quotation for a vendor, add a product line, and confirm the Purchase Order"
           - scenario: "02_purchase_rfq_es"
             module: "purchase"
             modules_init: "purchase,odoo_mentor"
             app_xmlid: "purchase.menu_purchase_root"
             lang: "es_ES"
-            load_lang: "--load-language=es_ES"
             prompt: "Crear una nueva solicitud de presupuesto para un proveedor, añadir una línea de producto y confirmar el pedido de compra"
           - scenario: "03_inventory_scrap_en"
             module: "stock"
             modules_init: "stock,odoo_mentor"
             app_xmlid: "stock.menu_stock_root"
             lang: "en_US"
-            load_lang: ""
             prompt: "Open Scrap Orders in Inventory, create a new Scrap Order for a product, and validate it"
           - scenario: "04_inventory_scrap_es"
             module: "stock"
             modules_init: "stock,odoo_mentor"
             app_xmlid: "stock.menu_stock_root"
             lang: "es_ES"
-            load_lang: "--load-language=es_ES"
             prompt: "Abrir Órdenes de desecho en Inventario, crear una nueva orden de desecho para un producto y validarla"
           - scenario: "05_crm_opportunity_en"
             module: "crm"
             modules_init: "crm,odoo_mentor"
             app_xmlid: "crm.crm_menu_root"
             lang: "en_US"
-            load_lang: ""
             prompt: "Create a new CRM Opportunity with a title and expected revenue and save it"
           - scenario: "06_crm_opportunity_es"
             module: "crm"
             modules_init: "crm,odoo_mentor"
             app_xmlid: "crm.crm_menu_root"
             lang: "es_ES"
-            load_lang: "--load-language=es_ES"
             prompt: "Crear una nueva oportunidad en CRM con título e ingreso esperado y guardarla"
           - scenario: "07_sales_quotation_en"
             module: "sale"
             modules_init: "sale_management,odoo_mentor"
             app_xmlid: "sale.sale_menu_root"
             lang: "en_US"
-            load_lang: ""
             prompt: "Create a new Sales Quotation for a customer, add a product line, and save it"
           - scenario: "08_sales_quotation_es"
             module: "sale"
             modules_init: "sale_management,odoo_mentor"
             app_xmlid: "sale.sale_menu_root"
             lang: "es_ES"
-            load_lang: "--load-language=es_ES"
             prompt: "Crear un nuevo presupuesto de venta para un cliente, añadir una línea de producto y guardarlo"
           - scenario: "09_project_task_en"
             module: "project"
             modules_init: "project,odoo_mentor"
             app_xmlid: "project.menu_main_pm"
             lang: "en_US"
-            load_lang: ""
             prompt: "Open an existing Project, create a new Task with a title, and save it"
           - scenario: "10_inventory_product_es"
             module: "stock"
             modules_init: "stock,odoo_mentor"
             app_xmlid: "stock.menu_stock_root"
             lang: "es_ES"
-            load_lang: "--load-language=es_ES"
             prompt: "Ir a Productos en Inventario, crear un nuevo producto con nombre y guardarlo"
     steps:
       - name: Checkout odoo-tutor-frontend (20.0)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js 22 & install Playwright
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -138,11 +128,12 @@ jobs:
                  --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
                  --log-level=warn
 
-          docker exec tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -v lang="${DEMO_LANG}" -c \
-            "UPDATE res_partner SET lang = :'lang' WHERE id = (SELECT partner_id FROM res_users WHERE login = 'admin');
-             INSERT INTO ir_config_parameter (key, value) VALUES
-              ('iap.partner_autocomplete.endpoint', 'http://127.0.0.1:9/disabled')
-            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+          docker exec -i tutor-demo-pg psql -U odoo -d odoo_demo_e2e -v ON_ERROR_STOP=1 -v lang="${DEMO_LANG}" <<'SQL'
+          UPDATE res_partner SET lang = :'lang' WHERE id = (SELECT partner_id FROM res_users WHERE login = 'admin');
+          INSERT INTO ir_config_parameter (key, value) VALUES
+            ('iap.partner_autocomplete.endpoint', 'http://127.0.0.1:9/disabled')
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+          SQL
 
           docker run -d --name tutor-demo-odoo --network tutor-demo-net \
             -p 127.0.0.1:8069:8069 \
@@ -192,8 +183,12 @@ jobs:
             if [ -f "${OUT_DIR}/trim_start_sec.txt" ]; then
               trim="$(tr -d '[:space:]' < "${OUT_DIR}/trim_start_sec.txt")"
             fi
-            if ffmpeg -y -ss "$trim" -i "$webm" -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart "${OUT_DIR}/AI_Creator_${SCENARIO_ID}.mp4"; then
-              ls -lh "${OUT_DIR}/AI_Creator_${SCENARIO_ID}.mp4"
+            mp4_out="${OUT_DIR}/AI_Creator_${SCENARIO_ID}.mp4"
+            if ffmpeg -y -ss "$trim" -i "$webm" -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$mp4_out" && [ -s "$mp4_out" ]; then
+              ls -lh "$mp4_out"
+            elif ffmpeg -y -i "$webm" -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$mp4_out" && [ -s "$mp4_out" ]; then
+              echo "::warning::Trim offset ${trim}s produced empty video; fell back to untrimmed MP4 for ${SCENARIO_ID}"
+              ls -lh "$mp4_out"
             else
               echo "::warning::ffmpeg conversion failed for ${SCENARIO_ID}"
             fi
@@ -212,7 +207,7 @@ jobs:
 
       - name: Upload Benchmark Video & Report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-creator-${{ matrix.scenario }}
           path: |

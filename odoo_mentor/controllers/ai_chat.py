@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -918,16 +919,17 @@ class AiChatController(http.Controller):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
             return err
+        raster_uri_re = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,", re.IGNORECASE)
         if (
             not isinstance(actual_screenshot, str)
-            or not actual_screenshot.strip().startswith("data:image/")
+            or not raster_uri_re.match(actual_screenshot.strip())
             or len(actual_screenshot.strip()) > 477891
         ):
             return {"error": "Valid actual_screenshot data URI (<= 350 KB) is required", "status": 422}
         clean_ref = None
         if isinstance(reference_screenshot, str) and reference_screenshot.strip():
             stripped_ref = reference_screenshot.strip()
-            if not stripped_ref.startswith("data:image/") or len(stripped_ref) > 477891:
+            if not raster_uri_re.match(stripped_ref) or len(stripped_ref) > 477891:
                 return {"error": "Invalid reference_screenshot data URI", "status": 422}
             clean_ref = stripped_ref
         base_path, headers = ctx
@@ -971,17 +973,28 @@ class AiChatController(http.Controller):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
             return err
-        clean_prompt = str(prompt or "").strip()[:600]
+        if not isinstance(prompt, str):
+            return {"error": "Prompt must be at least 4 characters", "status": 422}
+        clean_prompt = prompt.strip()[:600]
         if len(clean_prompt) < 4:
             return {"error": "Prompt must be at least 4 characters", "status": 422}
-        clean_module = str(module or "").strip()[:80] or "general"
-        try:
-            resolved_max_steps = max(2, min(int(max_steps or 10), 12))
-        except (TypeError, ValueError):
+        clean_module = (
+            module.strip()[:80] if isinstance(module, str) else ""
+        ) or "general"
+        if isinstance(max_steps, bool):
             resolved_max_steps = 10
-        user_lang = str(request.env.user.lang or "en_US").strip().lower()
-        lang_short = "es" if user_lang.startswith("es") else "en"
-        detected_version = str(release.version_info[0]) if release.version_info else "20"
+        else:
+            try:
+                resolved_max_steps = max(2, min(int(max_steps or 10), 12))
+            except (TypeError, ValueError):
+                resolved_max_steps = 10
+        lang_short, _ = self._get_user_lang_info()
+        try:
+            from odoo import release as odoo_release
+        except ImportError:
+            odoo_release = None
+        version_info = getattr(odoo_release, "version_info", None)
+        detected_version = str(version_info[0]) if version_info else "20"
 
         base_path, headers = ctx
         payload = {
