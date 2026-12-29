@@ -515,6 +515,47 @@ class AiChatController(http.Controller):
         except requests.RequestException as exc:
             return {"error": str(exc), "session_id": session_id, "messages": []}
 
+    @http.route("/ai_chat/record_snapshot", type="jsonrpc", auth="user", methods=["POST"])
+    def ai_chat_record_snapshot(
+        self,
+        model=None,
+        res_id=None,
+        include_lines=True,
+        include_chatter=True,
+        **kwargs,
+    ):
+        """Read-only snapshot of the open Odoo record under the authenticated user's ACLs (never .sudo())."""
+        import re as _re
+
+        from ..services.record_snapshot import build_open_record_snapshot
+
+        env = request.env
+        raw_cids = ""
+        try:
+            raw_cids = request.httprequest.cookies.get("cids", "") or ""
+        except Exception:
+            raw_cids = ""
+        if raw_cids:
+            try:
+                allowed_user_cids = set(env.user.company_ids.ids)
+                valid_cids = [
+                    int(tok)
+                    for tok in _re.split(r"[-,]", raw_cids)
+                    if tok.isdigit() and int(tok) in allowed_user_cids
+                ]
+                if valid_cids:
+                    env = env(context={**env.context, "allowed_company_ids": valid_cids})
+            except Exception:
+                pass
+
+        return build_open_record_snapshot(
+            env,
+            model,
+            res_id,
+            include_lines=bool(include_lines),
+            include_chatter=bool(include_chatter),
+        )
+
     @http.route("/ai_chat/chat", type="jsonrpc", auth="user", methods=["POST"])
     def get_quickboard_item(self, **kwargs):
         """Main endpoint for the AI chatbot."""

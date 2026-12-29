@@ -1535,6 +1535,7 @@
                         'has-skip-step': this.state.skipStepEnabled and this.state.processActive,
                         'has-dry-run': this.state.dryRunActive and !!this.dryRunCurrentStep,
                         'has-contextual-card': this.contextualCardVisible,
+                        'has-record-context': this.recordContextBarVisible,
                         'is-onboarding-revealed': this.state.onboardingJustCompleted,
                     }"
                          t-ref="this.chatPanelRef">
@@ -1665,6 +1666,31 @@
                                         t-on-click.stop.prevent="this.onDismissContextualSuggestion"
                                         t-att-aria-label="this.translate('Dismiss suggestion')">×</button>
                             </div>
+                        </div>
+
+                        <div t-if="this.recordContextBarVisible"
+                             class="ai-chat-record-context-bar"
+                             data-ai-tutor-ignore-event="true">
+                            <span class="d-flex align-items-center gap-1">
+                                <i t-att-class="this.state.adhocRecordReadEnabled ? 'fa fa-dot-circle-o text-primary' : 'fa fa-circle text-secondary'"
+                                   aria-hidden="true"/>
+                                <t t-if="this.state.adhocRecordReadEnabled">
+                                    <t t-out="this.translate('Reading open record')"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-out="this.translate('Record context off')"/>
+                                </t>
+                            </span>
+                            <button type="button"
+                                    class="btn btn-link btn-sm p-0 text-decoration-none"
+                                    t-on-click.stop.prevent="this.toggleAdhocRecordRead">
+                                <t t-if="this.state.adhocRecordReadEnabled">
+                                    <t t-out="this.translate('Turn off')"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-out="this.translate('Turn on')"/>
+                                </t>
+                            </button>
                         </div>
 
                         <!-- Keep this as a normal element so libraries can mount into it. -->
