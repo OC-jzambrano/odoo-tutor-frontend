@@ -3170,3 +3170,15 @@ msgstr "¡Ejercicio IA creado y verificado! Cargado en el Grabador."
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "AI Exercise created and loaded into Recorder (review steps)."
 msgstr "Ejercicio IA creado y cargado en el Grabador (revisar pasos)."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Score: %s/100"
+msgstr "Puntuación: %s/100"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Open in Recorder"
+msgstr "Abrir en el Grabador"

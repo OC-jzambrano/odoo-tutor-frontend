@@ -188,6 +188,8 @@
                                         <button t-if="this.state.aiCreatorRunning"
                                                 type="button"
                                                 class="btn btn-sm btn-outline-danger"
+                                                t-att-title="this.translate('Stop')"
+                                                t-att-aria-label="this.translate('Stop')"
                                                 t-on-click.stop.prevent="this.stopAiCreatorRun">
                                             <i class="fa fa-stop" aria-hidden="true"/>
                                         </button>
@@ -211,9 +213,9 @@
                                     </div>
 
                                     <div t-if="this.state.aiCreatorRunResult" class="alert py-2 px-2 mb-0 small"
-                                         t-att-class="this.state.aiCreatorRunResult.dry_run_passed ? 'alert-success' : 'alert-warning'">
+                                         t-att-class="this.state.aiCreatorRunResult.verified ? 'alert-success' : 'alert-warning'">
                                         <div class="fw-semibold">
-                                            <t t-if="this.state.aiCreatorRunResult.dry_run_passed" t-out="this.translate('Exercise Created and Verified!')"/>
+                                            <t t-if="this.state.aiCreatorRunResult.verified" t-out="this.translate('Exercise Created and Verified!')"/>
                                             <t t-else="" t-out="this.translate('Exercise Created (Review Needed)')"/>
                                         </div>
                                         <div class="d-flex flex-wrap gap-1 mt-1">
@@ -221,8 +223,12 @@
                                                 <t t-out="this.state.aiCreatorRunResult.steps_count + ' ' + this.translate('steps')"/>
                                             </span>
                                             <span class="badge bg-success" t-if="this.state.aiCreatorRunResult.quality_score != null">
-                                                <t t-out="'Score: ' + this.state.aiCreatorRunResult.quality_score + '/100'"/>
+                                                <t t-out="this.translate('Score: %s/100', this.state.aiCreatorRunResult.quality_score)"/>
                                             </span>
+                                        </div>
+                                        <div t-if="!this.state.aiCreatorRunResult.verified and (this.state.aiCreatorRunResult.dry_run_error or (this.state.aiCreatorRunResult.visual_oracle and this.state.aiCreatorRunResult.visual_oracle.reason))"
+                                             class="mt-1 small">
+                                            <t t-out="this.state.aiCreatorRunResult.dry_run_error or this.state.aiCreatorRunResult.visual_oracle.reason"/>
                                         </div>
                                     </div>
 
@@ -254,7 +260,15 @@
                                             </t>
                                         </ol>
 
-                                        <button type="button"
+                                        <button t-if="this.state.aiCreatorRunResult"
+                                                type="button"
+                                                class="btn btn-sm btn-success"
+                                                t-on-click.stop.prevent="this.openAiCreatorInRecorder">
+                                            <i class="fa fa-check me-1" aria-hidden="true"/>
+                                            <t t-out="this.translate('Open in Recorder')"/>
+                                        </button>
+                                        <button t-else=""
+                                                type="button"
                                                 class="btn btn-sm btn-success"
                                                 t-on-click.stop.prevent="this.applyAiCreatorBlueprintToRecorder">
                                             <i class="fa fa-check me-1" aria-hidden="true"/>
