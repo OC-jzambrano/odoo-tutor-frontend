@@ -1070,13 +1070,14 @@ class AiChatController(http.Controller):
             return None
         return stripped
 
-    def _ai_creator_json_proxy(self, suffix, payload, timeout=(3, 25)):
+    def _ai_creator_json_proxy(self, suffix, payload, timeout=(3, 25), ctx=None):
         """Shared authenticated proxy helper for AI Exercise Creator tenant routes."""
         if suffix not in {"decide-action", "compile", "heal-step"}:
             return {"ok": False, "error": "Invalid AI Creator endpoint", "status": 400}
-        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
-        if err:
-            return err
+        if ctx is None:
+            err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+            if err:
+                return err
         if not isinstance(payload, dict):
             return {"ok": False, "error": "JSON object payload is required", "status": 422}
         base_path, headers = ctx
@@ -1119,6 +1120,9 @@ class AiChatController(http.Controller):
         self, blueprint=None, observation=None, history=None, remaining_steps=8, **kwargs
     ):
         """Proxy Stage 2 next-action decision for the in-browser AI Creator."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
         if isinstance(remaining_steps, bool):
             safe_remaining = 8
         else:
@@ -1135,6 +1139,7 @@ class AiChatController(http.Controller):
                 "remaining_steps": safe_remaining,
             },
             timeout=(3, 25),
+            ctx=ctx,
         )
 
     @http.route(
@@ -1154,6 +1159,9 @@ class AiChatController(http.Controller):
         **kwargs,
     ):
         """Proxy Stage 3 trace compilation + Business Visual Oracle for in-browser AI Creator."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
         if not isinstance(raw_steps, list) or not raw_steps:
             return {"ok": False, "error": "At least one explored step is required", "status": 422}
         clean_steps = []
@@ -1187,7 +1195,7 @@ class AiChatController(http.Controller):
             payload["orm_oracle_passed"] = orm_oracle_passed
         if isinstance(orm_oracle_detail, str) and orm_oracle_detail.strip():
             payload["orm_oracle_detail"] = orm_oracle_detail.strip()[:400]
-        return self._ai_creator_json_proxy("compile", payload, timeout=(3, 60))
+        return self._ai_creator_json_proxy("compile", payload, timeout=(3, 60), ctx=ctx)
 
     @http.route(
         "/ai_chat/recording_drafts/ai_creator/heal_step",
@@ -1205,6 +1213,9 @@ class AiChatController(http.Controller):
         **kwargs,
     ):
         """Proxy Stage 4 self-heal decision for in-browser AI Creator verification."""
+        err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
+        if err:
+            return err
         if isinstance(failed_step_index, int) and not isinstance(failed_step_index, bool):
             safe_idx = max(0, min(failed_step_index, 20))
         else:
@@ -1220,6 +1231,7 @@ class AiChatController(http.Controller):
                 "observation": self._sanitize_creator_observation(observation),
             },
             timeout=(3, 25),
+            ctx=ctx,
         )
 
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])

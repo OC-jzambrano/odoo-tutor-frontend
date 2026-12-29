@@ -228,7 +228,7 @@ export async function showBlueCursorRipple(el, { isAborted = null } = {}) {
             transition: "transform 0.48s ease-out, opacity 0.48s ease-out",
         });
         doc.body.appendChild(ring);
-        void ring.offsetWidth;
+        ring.getBoundingClientRect();
         const raf = globalThis.requestAnimationFrame || ((fn) => globalThis.setTimeout(fn, 16));
         raf(() => {
             ring.style.transform = "translate(-50%, -50%) scale(1.45)";
@@ -340,12 +340,17 @@ export async function observeOdooScreenForCreator({
         const navSelectors = [
             { sel: ".o_main_navbar .o_menu_sections button", scope: doc, kind: "menu" },
             { sel: ".o_main_navbar .o_menu_sections a", scope: doc, kind: "menu" },
-            { sel: ".dropdown-menu.show .dropdown-item", scope: doc, kind: "dropdown_item" },
+            {
+                sel: ".o-dropdown--menu .o-dropdown-item, .o-dropdown--menu .dropdown-item, .dropdown-menu.show .dropdown-item, .o-dropdown--menu [role='menuitem']",
+                scope: doc,
+                kind: "dropdown_item",
+            },
             { sel: ".o_control_panel .o_list_button_add", scope: root, kind: "button" },
             { sel: ".o_control_panel .o-kanban-button-new", scope: root, kind: "button" },
             { sel: ".o_control_panel .o_form_button_save", scope: root, kind: "button" },
             { sel: ".o_control_panel .o_form_button_create", scope: root, kind: "button" },
             { sel: ".o_statusbar_buttons button", scope: root, kind: "button" },
+            { sel: ".o_form_view button[name]", scope: root, kind: "button" },
             { sel: ".o_notebook .nav-link", scope: root, kind: "tab" },
             { sel: ".o_form_sheet_bg .o_field_x2many_list_row_add a", scope: root, kind: "button" },
             { sel: ".o_kanban_quick_create .o_kanban_add", scope: root, kind: "button" },
@@ -548,7 +553,9 @@ export async function executeCreatorDomAction(
         }
         await sleep(650);
         const opts = Array.from(
-            doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
+            doc.querySelectorAll(
+                ".o-autocomplete--dropdown-item a, .o-autocomplete--dropdown-item, .o-autocomplete .dropdown-item, .ui-autocomplete .ui-menu-item a"
+            )
         ).filter(
             (o) =>
                 !isTutorElement(o) &&
@@ -557,6 +564,7 @@ export async function executeCreatorDomAction(
         );
         if (opts[0]) {
             if (showCursor) await showBlueCursorRipple(opts[0], { isAborted });
+            if (isAborted?.()) return { succeeded: false, error: "Aborted", candidate };
             opts[0].click();
         } else {
             const KeyboardEventCtor = globalThis.KeyboardEvent;
@@ -580,6 +588,8 @@ export async function executeCreatorDomAction(
             el.dispatchEvent(new KeyboardEventCtor("keyup", { key: "Enter", bubbles: true }));
         }
         await sleep(600);
+    } else {
+        return { succeeded: false, error: `Unsupported action_type: ${action.action_type}`, candidate };
     }
 
     const errText = await dismissOdooErrorModalIfPresent();
@@ -617,6 +627,9 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
         if (!inp || !isElementVisible(inp)) {
             throw new Error(`Field "${field}" not visible`);
         }
+        if (isSensitiveCreatorField(widget, inp)) {
+            throw new Error(`Refusing to interact with sensitive field "${field}"`);
+        }
         await showBlueCursorRipple(inp, { isAborted });
         if (isAborted?.()) return false;
 
@@ -636,7 +649,9 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
             if (val && val !== "Demo Value") setNativeInputValue(inp, val);
             await sleep(650);
             const opt = Array.from(
-                doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
+                doc.querySelectorAll(
+                    ".o-autocomplete--dropdown-item a, .o-autocomplete--dropdown-item, .o-autocomplete .dropdown-item, .ui-autocomplete .ui-menu-item a"
+                )
             ).find(
                 (o) =>
                     !isTutorElement(o) &&
@@ -645,6 +660,7 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
             );
             if (opt) {
                 await showBlueCursorRipple(opt, { isAborted });
+                if (isAborted?.()) return false;
                 opt.click();
             } else {
                 const KeyboardEventCtor = globalThis.KeyboardEvent;
@@ -700,7 +716,9 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
     if (!targetEl && label) {
         for (const sc of scopes) {
             targetEl = Array.from(
-                sc.querySelectorAll("button, a, .dropdown-item, .o_menu_sections button, .o_menu_sections a")
+                sc.querySelectorAll(
+                    "button, a, .o-dropdown-item, .dropdown-item, [role='menuitem'], .o_menu_sections button, .o_menu_sections a"
+                )
             ).find(
                 (el) =>
                     !isTutorElement(el) &&

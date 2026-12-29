@@ -1055,6 +1055,11 @@ export class AiSidebar extends Component {
             }
             this._clearOnboardingTimers();
             this._isUnmounted = true;
+            this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1;
+            this._aiCreatorAbort = true;
+            removeBlueCursor();
+            removeCreatorHudPill();
+            clearCreatorDomMarkers();
             this._clearReferenceCaptureTimers();
             this._clearDryRunVisualTimers();
             this._visualFallbackTracker?.reset?.();
@@ -6585,13 +6590,13 @@ export class AiSidebar extends Component {
 
                 // Stage 3: Compile & Business Visual Oracle for this mission
                 if (isAborted()) return;
-                updateHud(
-                    `${missionPrefix}${this.translate("Stage 3/4: Compiling & verifying with Visual Oracle...")}`
-                );
                 removeBlueCursor();
                 removeCreatorHudPill();
                 const finalSs = await captureOdooActionScreenshot().catch(() => null);
                 if (isAborted()) return;
+                updateHud(
+                    `${missionPrefix}${this.translate("Stage 3/4: Compiling & verifying with Visual Oracle...")}`
+                );
 
                 const compRes = await rpc("/ai_chat/recording_drafts/ai_creator/compile", {
                     blueprint: missionBp,
@@ -6679,7 +6684,8 @@ export class AiSidebar extends Component {
                         mRecorded.get(st.target?.target_key) ??
                         mRecorded.get(st.target?.label);
                     try {
-                        await executeCompiledStepInBrowser(st, val, { isAborted });
+                        const ran = await executeCompiledStepInBrowser(st, val, { isAborted });
+                        if (isAborted() || ran === false) return;
                         stepOk = true;
                         break;
                     } catch (err) {
@@ -6687,78 +6693,89 @@ export class AiSidebar extends Component {
                             dryRunError = err?.message || String(err);
                             break;
                         }
-                        removeBlueCursor();
-                        removeCreatorHudPill();
-                        const healObs = await observeOdooScreenForCreator({
-                            includeScreenshot: true,
-                            currentModel: this.state.currentContext?.model || null,
-                        });
-                        if (isAborted()) return;
-                        let missionLocalIdx = 0;
-                        let currentMissionStepCount = 0;
-                        for (let j = 0; j < replayEntries.length; j += 1) {
-                            if (replayEntries[j].missionIdx === entry.missionIdx) {
-                                if (j < i) missionLocalIdx += 1;
-                                currentMissionStepCount += 1;
+                        try {
+                            removeBlueCursor();
+                            removeCreatorHudPill();
+                            const healObs = await observeOdooScreenForCreator({
+                                includeScreenshot: true,
+                                currentModel: this.state.currentContext?.model || null,
+                            });
+                            if (isAborted()) return;
+                            updateHud(
+                                `${mPrefix}Dry-Run · ${i + 1}/${replayEntries.length}: ${entry.step.instruction || ""}`
+                            );
+                            let missionLocalIdx = 0;
+                            let currentMissionStepCount = 0;
+                            for (let j = 0; j < replayEntries.length; j += 1) {
+                                if (replayEntries[j].missionIdx === entry.missionIdx) {
+                                    if (j < i) missionLocalIdx += 1;
+                                    currentMissionStepCount += 1;
+                                }
                             }
-                        }
-                        const healRes = await rpc("/ai_chat/recording_drafts/ai_creator/heal_step", {
-                            blueprint: currentMissionBp,
-                            failed_step_index: Math.min(missionLocalIdx, 20),
-                            failed_step: st,
-                            failure_reason: err?.message || String(err),
-                            observation: healObs,
-                        });
-                        if (isAborted()) return;
-                        const heal =
-                            healRes?.data && typeof healRes.data === "object" ? healRes.data : healRes;
-                        if (
-                            heal?.strategy === "visual_already_satisfied" ||
-                            heal?.strategy === "mark_optional_and_skip"
-                        ) {
-                            selfHeals += 1;
-                            if (heal.patched_step) {
+                            const healRes = await rpc("/ai_chat/recording_drafts/ai_creator/heal_step", {
+                                blueprint: currentMissionBp,
+                                failed_step_index: Math.min(missionLocalIdx, 20),
+                                failed_step: st,
+                                failure_reason: err?.message || String(err),
+                                observation: healObs,
+                            });
+                            if (isAborted()) return;
+                            const heal =
+                                healRes?.data && typeof healRes.data === "object" ? healRes.data : healRes;
+                            if (
+                                heal?.strategy === "visual_already_satisfied" ||
+                                heal?.strategy === "mark_optional_and_skip"
+                            ) {
+                                selfHeals += 1;
+                                if (heal.patched_step) {
+                                    replayEntries[i] = {
+                                        missionIdx: entry.missionIdx,
+                                        step: heal.patched_step,
+                                    };
+                                }
+                                stepOk = true;
+                                break;
+                            } else if (heal?.strategy === "remap_target" && heal.patched_step) {
+                                selfHeals += 1;
                                 replayEntries[i] = {
                                     missionIdx: entry.missionIdx,
                                     step: heal.patched_step,
                                 };
+                            } else if (
+                                heal?.strategy === "insert_prerequisite_step" &&
+                                heal.prerequisite_step &&
+                                currentMissionStepCount < 20
+                            ) {
+                                selfHeals += 1;
+                                const pre = heal.prerequisite_step;
+                                const preVal =
+                                    mRecorded.get(pre.target?.field) ??
+                                    mRecorded.get(pre.target?.target_key) ??
+                                    mRecorded.get(pre.target?.label);
+                                const preRan = await executeCompiledStepInBrowser(pre, preVal, { isAborted });
+                                if (isAborted() || preRan === false) return;
+                                replayEntries.splice(i, 0, {
+                                    missionIdx: entry.missionIdx,
+                                    step: pre,
+                                });
+                                i += 1;
+                            } else {
+                                dryRunError = heal?.reason || err?.message || String(err);
+                                break;
                             }
-                            stepOk = true;
-                            break;
-                        } else if (heal?.strategy === "remap_target" && heal.patched_step) {
-                            selfHeals += 1;
-                            replayEntries[i] = {
-                                missionIdx: entry.missionIdx,
-                                step: heal.patched_step,
-                            };
-                        } else if (
-                            heal?.strategy === "insert_prerequisite_step" &&
-                            heal.prerequisite_step &&
-                            currentMissionStepCount < 20
-                        ) {
-                            selfHeals += 1;
-                            const pre = heal.prerequisite_step;
-                            const preVal =
-                                mRecorded.get(pre.target?.field) ??
-                                mRecorded.get(pre.target?.target_key) ??
-                                mRecorded.get(pre.target?.label);
-                            await executeCompiledStepInBrowser(pre, preVal, { isAborted });
-                            replayEntries.splice(i, 0, {
-                                missionIdx: entry.missionIdx,
-                                step: pre,
-                            });
-                            i += 1;
-                        } else {
-                            dryRunError = heal?.reason || err?.message || String(err);
+                        } catch (healErr) {
+                            dryRunError = healErr?.message || err?.message || String(err);
                             break;
                         }
                     }
                 }
+                if (isAborted()) return;
                 if (!stepOk) {
                     dryRunPassed = false;
                     break;
                 }
             }
+            if (isAborted()) return;
 
             // Hydrate final (potentially healed) draft cleanly into Recorder
             const normalizedEntries = assignUniqueReplayStepIds(replayEntries);
@@ -6776,12 +6793,19 @@ export class AiSidebar extends Component {
                 module: resolvedDraftModule,
                 steps: normalizedEntries.map((e) => e.step),
             });
+            if (!hydrated || !hydrated.steps?.length) {
+                this.state.aiCreatorError = this.translate(
+                    "Could not compile exercise from recorded steps."
+                );
+                await this.showSidebar();
+                return;
+            }
             let appliedMissionCount = 1;
-            if (hydrated && missionSpecs.length >= 2) {
+            if (missionSpecs.length >= 2) {
                 const reconciled = reconcileHydratedMissionSplits(
                     missionSpecs,
                     normalizedEntries,
-                    hydrated.steps || [],
+                    hydrated.steps,
                     resolvedDraftModule
                 );
                 const candidateSplit = reconciled
@@ -6792,12 +6816,12 @@ export class AiSidebar extends Component {
                     : null;
                 if (
                     candidateSplit &&
-                    this._validateMissionSplitPartition(candidateSplit, hydrated.steps || []).valid
+                    this._validateMissionSplitPartition(candidateSplit, hydrated.steps).valid
                 ) {
                     this.state.recorderMissionSplit = candidateSplit;
                     appliedMissionCount = candidateSplit.missions.length;
                 } else {
-                    const fallbackSplit = this._buildFallbackMissionSplit(hydrated.steps || []);
+                    const fallbackSplit = this._buildFallbackMissionSplit(hydrated.steps);
                     if (fallbackSplit) {
                         this.state.recorderMissionSplit = fallbackSplit;
                         appliedMissionCount = fallbackSplit.missions.length;
@@ -6814,7 +6838,7 @@ export class AiSidebar extends Component {
                 ok: allCompiledOk,
                 verified,
                 quality_score: avgScore,
-                steps_count: normalizedEntries.length,
+                steps_count: hydrated.steps.length,
                 missions_count: appliedMissionCount,
                 visual_oracle: firstFailedOracle || lastOracle,
                 dry_run_passed: dryRunPassed,
@@ -6853,11 +6877,12 @@ export class AiSidebar extends Component {
     async generateAiCreatorBlueprint() {
         if (!this.state.canSeeRecorderToggle) return;
         const prompt = String(this.state.aiCreatorPrompt || "").trim();
-        if (prompt.length < 4 || this.state.aiCreatorLoading) return;
+        if (prompt.length < 4 || this.state.aiCreatorLoading || this.state.aiCreatorRunning) return;
         const seq = (this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1);
         this.state.aiCreatorLoading = true;
         this.state.aiCreatorError = "";
         this.state.aiCreatorBlueprint = null;
+        this.state.aiCreatorRunResult = null;
         try {
             const moduleName =
                 String(this.state.aiCreatorModule || "").trim().toLowerCase() ||

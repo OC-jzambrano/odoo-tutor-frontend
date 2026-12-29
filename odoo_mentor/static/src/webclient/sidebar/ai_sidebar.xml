@@ -198,7 +198,8 @@
                                                 class="btn btn-sm btn-outline-secondary"
                                                 t-att-disabled="this.state.aiCreatorLoading or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
                                                 t-on-click.stop.prevent="this.generateAiCreatorBlueprint"
-                                                t-att-title="this.translate('Generate plan only')">
+                                                t-att-title="this.translate('Generate plan only')"
+                                                t-att-aria-label="this.translate('Generate plan only')">
                                             <i class="fa fa-magic" aria-hidden="true"/>
                                         </button>
                                     </div>

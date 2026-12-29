@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     assignUniqueReplayStepIds,
     buildMissionSpecsFromBlueprint,
+    executeCompiledStepInBrowser,
     executeCreatorDomAction,
     observeOdooScreenForCreator,
     reconcileHydratedMissionSplits,
@@ -185,5 +186,39 @@ describe("ai_creator_runner", () => {
             "contacts"
         );
         expect(manySplit.required).toBe(true);
+    });
+
+    it("refuses to interact with sensitive fields during Stage 4 compiled step replay", async () => {
+        const origDoc = globalThis.document;
+        const secretInput = {
+            tagName: "INPUT",
+            type: "password",
+            isConnected: true,
+            classList: { contains: () => false },
+            getAttribute: (k) => (k === "name" ? "api_key" : null),
+            getBoundingClientRect: () => ({ width: 100, height: 30, left: 0, top: 0 }),
+            closest: () => null,
+        };
+        const secretWidget = {
+            isConnected: true,
+            classList: { contains: () => false },
+            getAttribute: (k) => (k === "name" ? "api_key" : null),
+            getBoundingClientRect: () => ({ width: 100, height: 30, left: 0, top: 0 }),
+            closest: () => null,
+            querySelector: () => secretInput,
+        };
+        globalThis.document = {
+            querySelectorAll: (sel) => (sel.includes(".o_field_widget[name]") ? [secretWidget] : []),
+        };
+        try {
+            await expect(
+                executeCompiledStepInBrowser(
+                    { target: { action: "change", field: "api_key" } },
+                    "leaked-value"
+                )
+            ).rejects.toThrow(/sensitive field/i);
+        } finally {
+            globalThis.document = origDoc;
+        }
     });
 });
