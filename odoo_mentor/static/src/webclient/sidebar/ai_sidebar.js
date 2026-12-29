@@ -469,6 +469,7 @@ export class AiSidebar extends Component {
             recorderTab: "record", // record | review | exercises | ai_creator
             aiCreatorPrompt: "",
             aiCreatorModule: "",
+            aiCreatorMissionMode: "auto", // auto | single | multi
             aiCreatorLoading: false,
             aiCreatorRunning: false,
             aiCreatorStatusText: "",
@@ -6400,6 +6401,7 @@ export class AiSidebar extends Component {
                 prompt,
                 module: moduleName,
                 max_steps: 10,
+                mission_mode: this.state.aiCreatorMissionMode || "auto",
             });
             if (isAborted()) return;
             const bp = planRes?.blueprint || planRes?.data?.blueprint || null;
@@ -6417,191 +6419,242 @@ export class AiSidebar extends Component {
             await this.hideSidebar();
             if (isAborted()) return;
 
-            // Navigate to target app before Stage 2 exploration
             const apps = this.menuService?.getApps?.() || [];
-            const rootApp = findAppForModule(apps, bp.module || moduleName);
-            if (rootApp?.id && this.menuService?.selectMenu) {
-                updateHud(this.translate("Stage 2/4: Exploring Odoo (step %s)...", 1));
-                await this.menuService.selectMenu(rootApp.id);
-                await new Promise((r) => globalThis.setTimeout(r, 900));
-                if (isAborted()) return;
-            }
+            const missionSpecs =
+                Array.isArray(bp.missions) && bp.missions.length >= 2
+                    ? bp.missions.map((m, idx) => ({
+                          ...bp,
+                          title: m.title || `${bp.title} (M${idx + 1})`,
+                          goal: m.goal || bp.goal,
+                          module: m.module || bp.module,
+                          app_menu_xmlid: m.app_menu_xmlid || bp.app_menu_xmlid || null,
+                          business_oracle: m.business_oracle || bp.business_oracle,
+                          planned_outline: m.planned_outline || [],
+                          missions: [],
+                      }))
+                    : [bp];
 
-            // Stage 2: Autonomous in-browser DOM exploration
-            const rawSteps = [];
-            const history = [];
             const recordedValues = new Map();
-            const maxExploreSteps = Math.min(12, Math.max(5, (bp.planned_outline || []).length + 4));
+            const allCompiledSteps = [];
+            const missionSplits = [];
+            let allCompiledOk = true;
+            let scoreSum = 0;
+            let lastOracle = null;
+            let lastModule = null;
 
-            for (let stepIdx = 0; stepIdx < maxExploreSteps; stepIdx++) {
+            for (let mIdx = 0; mIdx < missionSpecs.length; mIdx++) {
                 if (isAborted()) return;
-                updateHud(this.translate("Stage 2/4: Exploring Odoo (step %s)...", stepIdx + 1));
-                const obs = await observeOdooScreenForCreator({
-                    includeScreenshot: stepIdx === 0 || stepIdx % 2 === 1,
-                    currentModel: this.state.currentContext?.model || null,
-                });
-                if (isAborted()) return;
+                const missionBp = missionSpecs[mIdx];
+                const missionPrefix =
+                    missionSpecs.length > 1
+                        ? `M${mIdx + 1}/${missionSpecs.length} · `
+                        : "";
+                const targetMod = missionBp.module || moduleName;
+                const missionApp = findAppForModule(apps, targetMod);
+                if ((mIdx === 0 || targetMod !== lastModule) && missionApp?.id && this.menuService?.selectMenu) {
+                    updateHud(
+                        `${missionPrefix}${this.translate("Stage 2/4: Exploring Odoo (step %s)...", 1)}`
+                    );
+                    await this.menuService.selectMenu(missionApp.id);
+                    await new Promise((r) => globalThis.setTimeout(r, 900));
+                    if (isAborted()) return;
+                    lastModule = targetMod;
+                }
 
-                const decRes = await rpc("/ai_chat/recording_drafts/ai_creator/decide_action", {
-                    blueprint: bp,
-                    observation: obs,
-                    history,
-                    remaining_steps: Math.max(0, maxExploreSteps - stepIdx),
-                });
-                if (isAborted()) return;
-                const action = decRes?.data && typeof decRes.data === "object" ? decRes.data : decRes;
-                if (!action || action.error || !action.action_type) {
-                    this.state.aiCreatorError =
-                        action?.error ||
-                        action?.detail ||
-                        this.translate("AI Action Decider failed during exploration.");
+                // Stage 2: Autonomous in-browser DOM exploration for this mission
+                const rawSteps = [];
+                const history = [];
+                const maxExploreSteps = Math.min(
+                    12,
+                    Math.max(5, (missionBp.planned_outline || []).length + 4)
+                );
+
+                for (let stepIdx = 0; stepIdx < maxExploreSteps; stepIdx++) {
+                    if (isAborted()) return;
+                    updateHud(
+                        `${missionPrefix}${this.translate("Stage 2/4: Exploring Odoo (step %s)...", stepIdx + 1)}`
+                    );
+                    const obs = await observeOdooScreenForCreator({
+                        includeScreenshot: stepIdx === 0 || stepIdx % 2 === 1,
+                        currentModel: this.state.currentContext?.model || null,
+                    });
+                    if (isAborted()) return;
+
+                    const decRes = await rpc("/ai_chat/recording_drafts/ai_creator/decide_action", {
+                        blueprint: missionBp,
+                        observation: obs,
+                        history,
+                        remaining_steps: Math.max(0, maxExploreSteps - stepIdx),
+                    });
+                    if (isAborted()) return;
+                    const action = decRes?.data && typeof decRes.data === "object" ? decRes.data : decRes;
+                    if (!action || action.error || !action.action_type) {
+                        this.state.aiCreatorError =
+                            action?.error ||
+                            action?.detail ||
+                            this.translate("AI Action Decider failed during exploration.");
+                        await this.showSidebar();
+                        return;
+                    }
+                    if (action.action_type === "done") {
+                        break;
+                    }
+                    if (action.action_type === "backtrack") {
+                        history.push({
+                            step_num: stepIdx + 1,
+                            action_type: "backtrack",
+                            label: "",
+                            value: null,
+                            succeeded: true,
+                            error: null,
+                        });
+                        continue;
+                    }
+
+                    if (action.instruction) {
+                        updateHud(`${missionPrefix}AI Creator · ${action.instruction}`);
+                    }
+                    const exec = await executeCreatorDomAction(obs, action, {
+                        showCursor: true,
+                        isAborted,
+                    });
+                    if (isAborted()) return;
+
+                    const cand = exec.candidate || {};
+                    const stepAction =
+                        action.action_type === "fill" ||
+                        action.action_type === "select_many2one" ||
+                        action.action_type === "checkbox"
+                            ? "change"
+                            : "click";
+                    const targetKey =
+                        cand.xmlid ||
+                        (cand.kind === "button" && cand.name ? cand.name : null) ||
+                        (stepAction === "change" && cand.name ? `field.${cand.name}` : null) ||
+                        (cand.kind === "button" && /new|nuevo|create|crear/i.test(cand.label || "")
+                            ? "list.create"
+                            : null) ||
+                        (cand.kind === "button" && /save|guardar/i.test(cand.label || "")
+                            ? "form.save"
+                            : null);
+
+                    if (action.value) {
+                        if (cand.name) recordedValues.set(cand.name, action.value);
+                        if (targetKey) recordedValues.set(targetKey, action.value);
+                        if (cand.label) recordedValues.set(cand.label, action.value);
+                    }
+
+                    let postScreenshot = null;
+                    if (action.is_business_milestone) {
+                        removeBlueCursor();
+                        removeCreatorHudPill();
+                        postScreenshot = await captureOdooActionScreenshot().catch(() => null);
+                        if (isAborted()) return;
+                    }
+
+                    const rawKind =
+                        cand.kind === "dropdown_item"
+                            ? "menu"
+                            : cand.kind === "modal_button"
+                              ? "button"
+                              : cand.kind === "row"
+                                ? "record"
+                                : cand.kind === "checkbox" || cand.kind === "search"
+                                  ? "field"
+                                  : ["menu", "button", "field", "tab", "record", "list_selection"].includes(
+                                          cand.kind
+                                      )
+                                    ? cand.kind
+                                    : stepAction === "change"
+                                      ? "field"
+                                      : "button";
+
+                    rawSteps.push({
+                        action: stepAction,
+                        instruction:
+                            action.instruction ||
+                            `${stepAction === "change" ? "Fill" : "Click"} ${cand.label || cand.name || "control"}`,
+                        model: obs.model || missionBp.module || moduleName,
+                        field: stepAction === "change" ? cand.name || null : null,
+                        target_key: targetKey,
+                        label: cand.label || cand.name || "",
+                        kind: rawKind,
+                        value_mode: stepAction === "change" ? "non_empty" : null,
+                        visual_checkpoint: Boolean(action.is_business_milestone),
+                        visual_criteria: action.is_business_milestone
+                            ? missionBp.business_oracle?.expected_visual_criteria || null
+                            : null,
+                        reference_screenshot: postScreenshot,
+                        succeeded: Boolean(exec.succeeded),
+                        backtracked: false,
+                    });
+                    history.push({
+                        step_num: stepIdx + 1,
+                        action_type: action.action_type,
+                        label: cand.label || "",
+                        value: action.value || null,
+                        succeeded: Boolean(exec.succeeded),
+                        error: exec.error || null,
+                    });
+                }
+
+                if (!rawSteps.length) {
+                    this.state.aiCreatorError = this.translate(
+                        "Could not compile exercise from recorded steps."
+                    );
                     await this.showSidebar();
                     return;
                 }
-                if (action.action_type === "done") {
-                    break;
-                }
-                if (action.action_type === "backtrack") {
-                    history.push({
-                        step_num: stepIdx + 1,
-                        action_type: "backtrack",
-                        label: "",
-                        value: null,
-                        succeeded: true,
-                        error: null,
-                    });
-                    continue;
-                }
 
-                if (action.instruction) {
-                    updateHud(`AI Creator · ${action.instruction}`);
-                }
-                const exec = await executeCreatorDomAction(obs, action, {
-                    showCursor: true,
-                    isAborted,
-                });
+                // Stage 3: Compile & Business Visual Oracle for this mission
+                if (isAborted()) return;
+                updateHud(
+                    `${missionPrefix}${this.translate("Stage 3/4: Compiling & verifying with Visual Oracle...")}`
+                );
+                removeBlueCursor();
+                removeCreatorHudPill();
+                const finalSs = await captureOdooActionScreenshot().catch(() => null);
                 if (isAborted()) return;
 
-                const cand = exec.candidate || {};
-                const stepAction =
-                    action.action_type === "fill" ||
-                    action.action_type === "select_many2one" ||
-                    action.action_type === "checkbox"
-                        ? "change"
-                        : "click";
-                const targetKey =
-                    cand.xmlid ||
-                    (cand.kind === "button" && cand.name ? cand.name : null) ||
-                    (stepAction === "change" && cand.name ? `field.${cand.name}` : null) ||
-                    (cand.kind === "button" && /new|nuevo|create|crear/i.test(cand.label || "")
-                        ? "list.create"
-                        : null) ||
-                    (cand.kind === "button" && /save|guardar/i.test(cand.label || "")
-                        ? "form.save"
-                        : null);
-
-                if (action.value) {
-                    if (cand.name) recordedValues.set(cand.name, action.value);
-                    if (targetKey) recordedValues.set(targetKey, action.value);
-                    if (cand.label) recordedValues.set(cand.label, action.value);
+                const compRes = await rpc("/ai_chat/recording_drafts/ai_creator/compile", {
+                    blueprint: missionBp,
+                    raw_steps: rawSteps,
+                    final_screenshot: finalSs,
+                    run_visual_oracle: true,
+                });
+                if (isAborted()) return;
+                const compiled = compRes?.data && typeof compRes.data === "object" ? compRes.data : compRes;
+                if (!compiled || !compiled.draft?.steps?.length) {
+                    this.state.aiCreatorError =
+                        compiled?.error ||
+                        compiled?.visual_oracle?.reason ||
+                        this.translate("Could not compile exercise from recorded steps.");
+                    await this.showSidebar();
+                    return;
                 }
 
-                let postScreenshot = null;
-                if (action.is_business_milestone) {
-                    removeBlueCursor();
-                    removeCreatorHudPill();
-                    postScreenshot = await captureOdooActionScreenshot().catch(() => null);
-                    if (isAborted()) return;
-                }
+                allCompiledOk = allCompiledOk && Boolean(compiled.ok);
+                scoreSum += Number(compiled.quality_score ?? 0);
+                lastOracle = compiled.visual_oracle || lastOracle;
 
-                const rawKind =
-                    cand.kind === "dropdown_item"
-                        ? "menu"
-                        : cand.kind === "modal_button"
-                          ? "button"
-                          : cand.kind === "row"
-                            ? "record"
-                            : cand.kind === "checkbox" || cand.kind === "search"
-                              ? "field"
-                              : ["menu", "button", "field", "tab", "record", "list_selection"].includes(
-                                      cand.kind
-                                  )
-                                ? cand.kind
-                                : stepAction === "change"
-                                  ? "field"
-                                  : "button";
-
-                rawSteps.push({
-                    action: stepAction,
-                    instruction:
-                        action.instruction ||
-                        `${stepAction === "change" ? "Fill" : "Click"} ${cand.label || cand.name || "control"}`,
-                    model: obs.model || bp.module || moduleName,
-                    field: stepAction === "change" ? cand.name || null : null,
-                    target_key: targetKey,
-                    label: cand.label || cand.name || "",
-                    kind: rawKind,
-                    value_mode: stepAction === "change" ? "non_empty" : null,
-                    visual_checkpoint: Boolean(action.is_business_milestone),
-                    visual_criteria: action.is_business_milestone
-                        ? bp.business_oracle?.expected_visual_criteria || null
-                        : null,
-                    reference_screenshot: postScreenshot,
-                    succeeded: Boolean(exec.succeeded),
-                    backtracked: false,
+                const mSteps = compiled.draft.steps.slice();
+                allCompiledSteps.push(...mSteps);
+                missionSplits.push({
+                    title: missionBp.title,
+                    step_ids: mSteps.map((s) => s.id).filter(Boolean),
                 });
-                history.push({
-                    step_num: stepIdx + 1,
-                    action_type: action.action_type,
-                    label: cand.label || "",
-                    value: action.value || null,
-                    succeeded: Boolean(exec.succeeded),
-                    error: exec.error || null,
-                });
-            }
-
-            if (!rawSteps.length) {
-                this.state.aiCreatorError = this.translate(
-                    "Could not compile exercise from recorded steps."
-                );
-                await this.showSidebar();
-                return;
-            }
-
-            // Stage 3: Compile & Business Visual Oracle
-            if (isAborted()) return;
-            updateHud(this.translate("Stage 3/4: Compiling & verifying with Visual Oracle..."));
-            removeBlueCursor();
-            removeCreatorHudPill();
-            const finalSs = await captureOdooActionScreenshot().catch(() => null);
-            if (isAborted()) return;
-
-            const compRes = await rpc("/ai_chat/recording_drafts/ai_creator/compile", {
-                blueprint: bp,
-                raw_steps: rawSteps,
-                final_screenshot: finalSs,
-                run_visual_oracle: true,
-            });
-            if (isAborted()) return;
-            const compiled = compRes?.data && typeof compRes.data === "object" ? compRes.data : compRes;
-            if (!compiled || !compiled.draft?.steps?.length) {
-                this.state.aiCreatorError =
-                    compiled?.error ||
-                    compiled?.visual_oracle?.reason ||
-                    this.translate("Could not compile exercise from recorded steps.");
-                await this.showSidebar();
-                return;
             }
 
             // Stage 4: Fast automatic verification replay + bounded self-heal
             updateHud(this.translate("Stage 4/4: Running fast verification test..."));
+            const rootApp = findAppForModule(apps, bp.module || moduleName);
             if (rootApp?.id && this.menuService?.selectMenu) {
                 await this.menuService.selectMenu(rootApp.id);
                 await new Promise((r) => globalThis.setTimeout(r, 900));
                 if (isAborted()) return;
             }
 
-            const replaySteps = compiled.draft.steps.slice();
+            const replaySteps = allCompiledSteps.slice();
             let dryRunPassed = true;
             let dryRunError = null;
             let selfHeals = 0;
@@ -6622,7 +6675,7 @@ export class AiSidebar extends Component {
                         stepOk = true;
                         break;
                     } catch (err) {
-                        if (attempt >= 1 || selfHeals >= 3 || replaySteps.length >= 20) {
+                        if (attempt >= 1 || selfHeals >= 3 || replaySteps.length >= 24) {
                             dryRunError = err?.message || String(err);
                             break;
                         }
@@ -6635,7 +6688,7 @@ export class AiSidebar extends Component {
                         if (isAborted()) return;
                         const healRes = await rpc("/ai_chat/recording_drafts/ai_creator/heal_step", {
                             blueprint: bp,
-                            failed_step_index: i,
+                            failed_step_index: Math.min(i, 20),
                             failed_step: st,
                             failure_reason: err?.message || String(err),
                             observation: healObs,
@@ -6677,21 +6730,33 @@ export class AiSidebar extends Component {
             }
 
             // Hydrate final (potentially healed) draft cleanly into Recorder
-            this._hydrateAiCreatorDraftIntoRecorder({
-                ...compiled.draft,
+            const hydrated = this._hydrateAiCreatorDraftIntoRecorder({
+                recording_id: bp.recording_id || undefined,
+                title: bp.title,
+                module: bp.module || moduleName,
                 steps: replaySteps,
             });
+            if (hydrated && missionSplits.length >= 2) {
+                this.state.recorderMissionSplit = {
+                    recommended: true,
+                    required: false,
+                    reason: this.translate("AI Creator multi-mission path"),
+                    missions: missionSplits,
+                };
+            }
 
             removeBlueCursor();
             removeCreatorHudPill();
             clearCreatorDomMarkers();
-            const verified = Boolean(compiled.ok) && dryRunPassed;
+            const avgScore = Math.round(scoreSum / Math.max(1, missionSpecs.length));
+            const verified = allCompiledOk && dryRunPassed;
             this.state.aiCreatorRunResult = {
-                ok: Boolean(compiled.ok),
+                ok: allCompiledOk,
                 verified,
-                quality_score: compiled.quality_score ?? null,
+                quality_score: avgScore,
                 steps_count: replaySteps.length,
-                visual_oracle: compiled.visual_oracle || null,
+                missions_count: missionSplits.length >= 2 ? missionSplits.length : 1,
+                visual_oracle: lastOracle,
                 dry_run_passed: dryRunPassed,
                 dry_run_error: dryRunError,
             };
@@ -6740,6 +6805,7 @@ export class AiSidebar extends Component {
                 prompt,
                 module: moduleName,
                 max_steps: 10,
+                mission_mode: this.state.aiCreatorMissionMode || "auto",
             });
             if (this._isUnmounted || seq !== this._aiCreatorRequestSeq) return;
             const bp = res?.blueprint || res?.data?.blueprint || null;

@@ -968,7 +968,9 @@ class AiChatController(http.Controller):
         auth="user",
         methods=["POST"],
     )
-    def ai_creator_plan_proxy(self, prompt="", module="", max_steps=10, **kwargs):
+    def ai_creator_plan_proxy(
+        self, prompt="", module="", max_steps=10, mission_mode="auto", **kwargs
+    ):
         """Proxy AI Exercise Creator Stage 1 planning with auto-detected Odoo version & lang."""
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
@@ -988,6 +990,9 @@ class AiChatController(http.Controller):
                 resolved_max_steps = max(2, min(int(max_steps or 10), 12))
             except (TypeError, ValueError):
                 resolved_max_steps = 10
+        clean_mission_mode = (
+            mission_mode if isinstance(mission_mode, str) and mission_mode in {"auto", "single", "multi"} else "auto"
+        )
         lang_short, _ = self._get_user_lang_info()
         try:
             from odoo import release as odoo_release
@@ -1004,6 +1009,7 @@ class AiChatController(http.Controller):
             "lang": lang_short,
             "max_steps": resolved_max_steps,
             "include_golden_examples": True,
+            "mission_mode": clean_mission_mode,
         }
         try:
             response = requests.post(

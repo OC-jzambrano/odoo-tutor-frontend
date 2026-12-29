@@ -176,6 +176,27 @@
                                                t-att-placeholder="this.translate('e.g. purchase, stock, crm, sale, hr, account')"/>
                                     </div>
 
+                                    <div class="d-flex flex-column gap-1">
+                                        <span class="form-label small fw-semibold mb-0" t-out="this.translate('Mission mode')"/>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button"
+                                                    class="btn"
+                                                    t-att-class="this.state.aiCreatorMissionMode === 'auto' ? 'btn-dark' : 'btn-outline-secondary'"
+                                                    t-on-click.stop.prevent="() => this.state.aiCreatorMissionMode = 'auto'"
+                                                    t-out="this.translate('Auto')"/>
+                                            <button type="button"
+                                                    class="btn"
+                                                    t-att-class="this.state.aiCreatorMissionMode === 'single' ? 'btn-dark' : 'btn-outline-secondary'"
+                                                    t-on-click.stop.prevent="() => this.state.aiCreatorMissionMode = 'single'"
+                                                    t-out="this.translate('1 Exercise')"/>
+                                            <button type="button"
+                                                    class="btn"
+                                                    t-att-class="this.state.aiCreatorMissionMode === 'multi' ? 'btn-dark' : 'btn-outline-secondary'"
+                                                    t-on-click.stop.prevent="() => this.state.aiCreatorMissionMode = 'multi'"
+                                                    t-out="this.translate('Chained Missions')"/>
+                                        </div>
+                                    </div>
+
                                     <div class="d-flex gap-2">
                                         <button type="button"
                                                 class="btn btn-sm btn-primary flex-grow-1"
@@ -219,6 +240,9 @@
                                             <t t-else="" t-out="this.translate('Exercise Created (Review Needed)')"/>
                                         </div>
                                         <div class="d-flex flex-wrap gap-1 mt-1">
+                                            <span class="badge bg-primary" t-if="this.state.aiCreatorRunResult.missions_count &gt;= 2">
+                                                <t t-out="this.translate('%s missions', this.state.aiCreatorRunResult.missions_count)"/>
+                                            </span>
                                             <span class="badge bg-dark" t-if="this.state.aiCreatorRunResult.steps_count">
                                                 <t t-out="this.state.aiCreatorRunResult.steps_count + ' ' + this.translate('steps')"/>
                                             </span>
@@ -254,7 +278,16 @@
                                             <div t-out="this.state.aiCreatorBlueprint.business_oracle.expected_visual_criteria"/>
                                         </div>
 
-                                        <ol t-if="(this.state.aiCreatorBlueprint.planned_outline || []).length" class="small mb-0 ps-3">
+                                        <div t-if="(this.state.aiCreatorBlueprint.missions || []).length &gt;= 2" class="small d-flex flex-column gap-1">
+                                            <div class="fw-semibold" t-out="this.translate('Planned Missions:')"/>
+                                            <t t-foreach="this.state.aiCreatorBlueprint.missions" t-as="mItem" t-key="mItem_index">
+                                                <div class="border-start border-2 border-primary ps-2">
+                                                    <strong t-out="'M' + (mItem.mission_index || (mItem_index + 1)) + ': ' + mItem.title"/>
+                                                </div>
+                                            </t>
+                                        </div>
+
+                                        <ol t-elif="(this.state.aiCreatorBlueprint.planned_outline || []).length" class="small mb-0 ps-3">
                                             <t t-foreach="this.state.aiCreatorBlueprint.planned_outline" t-as="stepItem" t-key="stepItem_index">
                                                 <li t-out="stepItem"/>
                                             </t>
