@@ -5,7 +5,9 @@
     "test:frontend": "vitest run --config tests/frontend/vitest.config.mjs",
     "test:frontend:coverage": "vitest run --coverage --config tests/frontend/vitest.config.mjs",
     "test:frontend:watch": "vitest --config tests/frontend/vitest.config.mjs",
+    "lint:js": "eslint odoo_mentor/static/src/ --quiet",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test tests/e2e/odoo-smoke.spec.js --workers=1",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
@@ -14,6 +16,8 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^2.1.8",
+    "eslint": "^9.12.0",
+    "eslint-plugin-jsdoc": "^50.3.1",
     "vitest": "^2.1.8",
     "@playwright/test": "^1.61.1"
   }

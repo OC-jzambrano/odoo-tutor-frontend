@@ -58,7 +58,6 @@ export function isBusinessMilestoneTarget(step = {}, { isLastStep = false } = {}
     const key = cleanText(target.target_key || step?.target_key, 120).toLowerCase();
     const label = cleanText(step?.target_hint?.label || target.label || step?.label, 120);
     const instruction = cleanText(step?.instruction, 240);
-    const model = cleanText(target.model || step?.model, 80).toLowerCase();
 
     if (key && (MILESTONE_TARGET_KEYS.has(key) || [...MILESTONE_TARGET_KEYS].some((k) => key.endsWith(`.${k}`)))) {
         return true;
@@ -75,7 +74,7 @@ export function isBusinessMilestoneTarget(step = {}, { isLastStep = false } = {}
  * Extract a compact semantic UI snapshot of the active Odoo viewport (.o_action_manager),
  * strictly excluding #offcanvasAiSidebar and tutor overlay nodes.
  */
-export function extractOdooViewportSummary(doc = typeof document !== "undefined" ? document : null) {
+export function extractOdooViewportSummary(doc = globalThis.document || null) {
     if (!doc) return null;
     const root = doc.querySelector(".o_action_manager") || doc.body;
     if (!root) return null;
@@ -160,8 +159,9 @@ export function extractOdooViewportSummary(doc = typeof document !== "undefined"
 }
 
 function renderSummaryToCanvasJpeg(summary, { maxWidth = 1024, maxHeight = 640, quality = 0.65 } = {}) {
-    if (typeof document === "undefined" || !summary) return null;
-    const canvas = document.createElement("canvas");
+    const doc = globalThis.document || null;
+    if (!doc || !summary) return null;
+    const canvas = doc.createElement("canvas");
     canvas.width = maxWidth;
     canvas.height = maxHeight;
     const ctx = canvas.getContext?.("2d");
@@ -239,15 +239,23 @@ export async function captureOdooActionScreenshot({
     maxHeight = 720,
     quality = 0.65,
 } = {}) {
-    if (typeof document === "undefined") return null;
-    const summary = extractOdooViewportSummary(document);
+    const doc = globalThis.document || null;
+    if (!doc) return null;
+    const summary = extractOdooViewportSummary(doc);
     // When a modal dialog is open (e.g., Odoo wizard/UserError), prefer the semantic canvas
     // summary which captures the modal state cleanly without unstyled background leakage.
     if (summary?.dialogText) {
         return renderSummaryToCanvasJpeg(summary, { maxWidth: 1024, maxHeight: 640, quality });
     }
-    const target = document.querySelector(".o_action_manager");
+    const target = doc.querySelector(".o_action_manager");
     if (!target) {
+        return renderSummaryToCanvasJpeg(summary, { maxWidth: 1024, maxHeight: 640, quality });
+    }
+
+    const XMLSerializerCtor = globalThis.XMLSerializer;
+    const BlobCtor = globalThis.Blob;
+    const ImageCtor = globalThis.Image;
+    if (!XMLSerializerCtor || !BlobCtor || !ImageCtor) {
         return renderSummaryToCanvasJpeg(summary, { maxWidth: 1024, maxHeight: 640, quality });
     }
 
@@ -266,9 +274,17 @@ export async function captureOdooActionScreenshot({
             node.remove();
         }
         for (const widget of clone.querySelectorAll(".o_field_widget")) {
-            const inp = widget.querySelector("input, textarea, select");
-            if (isSensitiveWidgetOrInput(widget, inp)) {
+            const inputs = Array.from(widget.querySelectorAll("input, textarea, select"));
+            const isSensitive = inputs.length
+                ? inputs.some((inp) => isSensitiveWidgetOrInput(widget, inp))
+                : isSensitiveWidgetOrInput(widget, null);
+            if (isSensitive) {
                 widget.textContent = "[REDACTED]";
+            }
+        }
+        for (const inp of clone.querySelectorAll("input, textarea, select")) {
+            if (isSensitiveWidgetOrInput(inp.closest(".o_field_widget"), inp)) {
+                inp.remove();
             }
         }
         for (const el of clone.querySelectorAll("*")) {
@@ -278,19 +294,19 @@ export async function captureOdooActionScreenshot({
                 }
             }
         }
-        const serialized = new XMLSerializer().serializeToString(clone);
+        const serialized = new XMLSerializerCtor().serializeToString(clone);
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${srcW}" height="${srcH}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="background:#f8f9fa;width:${srcW}px;height:${srcH}px;overflow:hidden;font-family:sans-serif;">${serialized}</div></foreignObject></svg>`;
-        const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+        const blob = new BlobCtor([svg], { type: "image/svg+xml;charset=utf-8" });
         const url = URL.createObjectURL(blob);
 
         try {
             const img = await new Promise((resolve, reject) => {
-                const image = new Image();
+                const image = new ImageCtor();
                 image.onload = () => resolve(image);
                 image.onerror = reject;
                 image.src = url;
             });
-            const canvas = document.createElement("canvas");
+            const canvas = doc.createElement("canvas");
             canvas.width = outW;
             canvas.height = outH;
             const ctx = canvas.getContext("2d");
