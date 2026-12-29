@@ -318,14 +318,21 @@ def test_visual_check_and_ai_creator_proxies_runtime_execution(monkeypatch):
     assert calls[-1]["allow_redirects"] is False
 
     plan_res = ctrl.ai_creator_plan_proxy(
-        prompt="Create a purchase RFQ", module="purchase", max_steps=True
+        prompt="Create a purchase RFQ", module="purchase", max_steps=True, mission_mode="multi"
     )
     assert plan_res["ok"] is True
     assert calls[-1]["url"] == "https://backend.example/recording-drafts/ai-creator/plan"
     assert calls[-1]["json"]["odoo_version"] == "20"
     assert calls[-1]["json"]["lang"] == "es"
     assert calls[-1]["json"]["max_steps"] == 10
+    assert calls[-1]["json"]["mission_mode"] == "multi"
     assert calls[-1]["allow_redirects"] is False
+
+    # Invalid mission_mode falls back safely to "auto"
+    ctrl.ai_creator_plan_proxy(
+        prompt="Create a purchase RFQ", module="purchase", mission_mode="invalid_mode"
+    )
+    assert calls[-1]["json"]["mission_mode"] == "auto"
 
     # Stage 2 decide_action forwards remaining_steps and strips SVG screenshot
     dec_res = ctrl.ai_creator_decide_action_proxy(

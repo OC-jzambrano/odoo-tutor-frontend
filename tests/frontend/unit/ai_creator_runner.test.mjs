@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    assignUniqueReplayStepIds,
+    buildMissionSpecsFromBlueprint,
     executeCreatorDomAction,
     observeOdooScreenForCreator,
+    reconcileHydratedMissionSplits,
     removeBlueCursor,
 } from "../../../odoo_mentor/static/src/core/ai_creator_runner.js";
 
@@ -110,5 +113,77 @@ describe("ai_creator_runner", () => {
             querySelectorAll: () => [fakeNode, fakeNode],
         });
         expect(removed).toBe(3);
+    });
+
+    it("expands multi-mission blueprints, deduplicates cross-mission step IDs, and reconciles post-heal hydrated splits", () => {
+        const bp = {
+            title: "Procure to Pay",
+            goal: "Create vendor and PO",
+            module: "general",
+            missions: [
+                {
+                    mission_index: 1,
+                    title: "Create Vendor",
+                    goal: "Create vendor Acme",
+                    module: "Contacts",
+                    planned_outline: ["Open Contacts", "Create vendor"],
+                },
+                {
+                    mission_index: 2,
+                    title: "Create Purchase Order",
+                    goal: "Create PO for Acme",
+                    module: "purchase",
+                    planned_outline: ["Open Purchase", "Create PO"],
+                },
+            ],
+        };
+
+        const specs = buildMissionSpecsFromBlueprint(bp, "general");
+        expect(specs).toHaveLength(2);
+        expect(specs[0].module).toBe("contacts");
+        expect(specs[1].module).toBe("purchase");
+        expect(specs[0].missions).toEqual([]);
+
+        // Both missions compiled with overlapping IDs + Stage 4 inserted a prerequisite step without an ID
+        const rawEntries = [
+            { missionIdx: 0, step: { id: "step_1", instruction: "Open Contacts" } },
+            { missionIdx: 0, step: { instruction: "Inserted prerequisite" } },
+            { missionIdx: 0, step: { id: "step_2", instruction: "Save vendor" } },
+            { missionIdx: 1, step: { id: "step_1", instruction: "Open Purchase" } },
+            { missionIdx: 1, step: { id: "step_2", instruction: "Confirm PO" } },
+        ];
+        const normalized = assignUniqueReplayStepIds(rawEntries);
+        const ids = normalized.map((e) => e.step.id);
+        expect(new Set(ids).size).toBe(5);
+        expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+
+        const hydratedSteps = normalized.map((e) => ({ id: e.step.id, instruction: e.step.instruction }));
+        const split = reconcileHydratedMissionSplits(specs, normalized, hydratedSteps, "contacts");
+        expect(split).not.toBeNull();
+        expect(split.required).toBe(false);
+        expect(split.missions).toHaveLength(2);
+        expect(split.missions[0]).toEqual({
+            title: "Create Vendor",
+            module: "contacts",
+            step_ids: ids.slice(0, 3),
+        });
+        expect(split.missions[1]).toEqual({
+            title: "Create Purchase Order",
+            module: "purchase",
+            step_ids: ids.slice(3, 5),
+        });
+
+        // >20 total hydrated steps marks split as required
+        const manyEntries = Array.from({ length: 22 }, (_, i) => ({
+            missionIdx: i < 11 ? 0 : 1,
+            step: { id: `s_${i + 1}` },
+        }));
+        const manySplit = reconcileHydratedMissionSplits(
+            specs,
+            manyEntries,
+            manyEntries.map((e) => e.step),
+            "contacts"
+        );
+        expect(manySplit.required).toBe(true);
     });
 });
