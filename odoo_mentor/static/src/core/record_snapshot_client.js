@@ -69,10 +69,15 @@ export function extractOpenRecordRef(context = null, locationHref = "") {
     if (urlHints.isNew) {
         return null;
     }
+    if (urlHints.viewType && urlHints.viewType !== "form") {
+        return null;
+    }
     const ctx = context && typeof context === "object" ? context : {};
-    const viewType =
-        urlHints.viewType || String(ctx.viewType || ctx.view_type || "").trim().toLowerCase();
-    if (viewType && viewType !== "form") {
+    const ctxViewType = String(ctx.viewType || ctx.view_type || "").trim().toLowerCase();
+    // Note: Odoo 19/20 form views with inline One2Many tables (e.g. sale.order order_line)
+    // contain `.o_list_renderer`, which causes DOM-based view detection to report "list".
+    // When the live URL explicitly points to a record path (/odoo/.../<id>), trust it as a form.
+    if (!urlHints.resId && ctxViewType && ctxViewType !== "form") {
         return null;
     }
     const model = String(ctx.model || ctx.resModel || urlHints.model || "").trim().toLowerCase();
