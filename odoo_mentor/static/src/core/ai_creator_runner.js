@@ -723,3 +723,113 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
     if (errText) throw new Error(errText);
     return true;
 }
+
+function normalizeCreatorModule(mod, fallback = "general") {
+    const clean = String(mod || "").trim().toLowerCase();
+    if (clean) return clean;
+    return String(fallback || "general").trim().toLowerCase() || "general";
+}
+
+/**
+ * Expand a Stage-1 ExerciseBlueprint into 1..N standalone mission blueprint specs.
+ */
+export function buildMissionSpecsFromBlueprint(bp, fallbackModule = "general") {
+    if (!bp || typeof bp !== "object") return [];
+    const baseModule = normalizeCreatorModule(bp.module, fallbackModule);
+    if (Array.isArray(bp.missions) && bp.missions.length >= 2) {
+        return bp.missions.map((m, idx) => ({
+            ...bp,
+            title: String(m?.title || "").trim() || `${bp.title || "Mission"} (M${idx + 1})`,
+            goal: String(m?.goal || "").trim() || bp.goal || "",
+            module: normalizeCreatorModule(m?.module, baseModule),
+            app_menu_xmlid: m?.app_menu_xmlid || bp.app_menu_xmlid || null,
+            business_oracle: m?.business_oracle || bp.business_oracle || null,
+            planned_outline: Array.isArray(m?.planned_outline) ? m.planned_outline : [],
+            missions: [],
+        }));
+    }
+    return [
+        {
+            ...bp,
+            module: baseModule,
+            missions: [],
+        },
+    ];
+}
+
+/**
+ * Ensure every step in replayEntries has a non-empty, globally unique ID across
+ * all missions (prevents collisions when each mission compiles its own step_1..N
+ * or when Stage 4 self-heal inserts prerequisite steps).
+ */
+export function assignUniqueReplayStepIds(replayEntries) {
+    const used = new Set();
+    return (replayEntries || []).map((entry, idx) => {
+        const mIdx = Number.isInteger(entry?.missionIdx) ? entry.missionIdx : 0;
+        const step = entry?.step || {};
+        const rawId = String(step.id || "").trim();
+        let uniqueId = rawId && !used.has(rawId) ? rawId : `m${mIdx + 1}_${rawId || `step_${idx + 1}`}`;
+        let suffix = 2;
+        while (used.has(uniqueId)) {
+            uniqueId = `m${mIdx + 1}_step_${idx + 1}_${suffix}`;
+            suffix += 1;
+        }
+        used.add(uniqueId);
+        return {
+            missionIdx: mIdx,
+            step: { ...step, id: uniqueId },
+        };
+    });
+}
+
+/**
+ * Reconcile post-Stage-4 hydrated Recorder steps back into valid chained mission
+ * split cards preserving per-mission title, module, and exact step_ids partition.
+ */
+export function reconcileHydratedMissionSplits(
+    missionSpecs,
+    normalizedEntries,
+    hydratedSteps,
+    fallbackModule = "general"
+) {
+    if (!Array.isArray(missionSpecs) || missionSpecs.length < 2) return null;
+    const steps = Array.isArray(hydratedSteps) ? hydratedSteps : [];
+    if (!steps.length) return null;
+
+    const stepToMission = new Map();
+    for (const entry of normalizedEntries || []) {
+        const sid = entry?.step?.id;
+        if (sid && Number.isInteger(entry.missionIdx)) {
+            stepToMission.set(sid, entry.missionIdx);
+        }
+    }
+
+    const buckets = missionSpecs.map(() => []);
+    for (const st of steps) {
+        if (!st?.id) continue;
+        const mIdx = stepToMission.get(st.id);
+        if (Number.isInteger(mIdx) && mIdx >= 0 && mIdx < buckets.length) {
+            buckets[mIdx].push(st.id);
+        } else {
+            buckets[buckets.length - 1].push(st.id);
+        }
+    }
+
+    const missions = [];
+    for (let i = 0; i < missionSpecs.length; i += 1) {
+        if (!buckets[i].length) continue;
+        const spec = missionSpecs[i] || {};
+        missions.push({
+            title: String(spec.title || "").trim() || `Mission ${i + 1}`,
+            module: normalizeCreatorModule(spec.module, fallbackModule),
+            step_ids: buckets[i],
+        });
+    }
+    if (missions.length < 2) return null;
+
+    return {
+        recommended: true,
+        required: steps.length > 20,
+        missions,
+    };
+}

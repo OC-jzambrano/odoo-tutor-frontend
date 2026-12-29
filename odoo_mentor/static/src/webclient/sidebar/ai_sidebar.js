@@ -129,10 +129,13 @@ import {
     isBusinessMilestoneTarget,
 } from "../../core/visual_check";
 import {
+    assignUniqueReplayStepIds,
+    buildMissionSpecsFromBlueprint,
     clearCreatorDomMarkers,
     executeCompiledStepInBrowser,
     executeCreatorDomAction,
     observeOdooScreenForCreator,
+    reconcileHydratedMissionSplits,
     removeBlueCursor,
     removeCreatorHudPill,
     setCreatorHudPill,
@@ -6064,11 +6067,13 @@ export class AiSidebar extends Component {
                 const mTitle =
                     String(m.title || "").trim() ||
                     `${this.state.recorderTitle || "Exercise"} — Mission ${i + 1}`;
+                const mModule =
+                    String(m.module || "").trim() || this.state.recorderModule;
                 missionPayloads.push(
                     buildRecordingDraftPayload({
                         recordingId: undefined,
                         title: mTitle,
-                        module: this.state.recorderModule,
+                        module: mModule,
                         steps: mSteps,
                     })
                 );
@@ -6420,36 +6425,24 @@ export class AiSidebar extends Component {
             if (isAborted()) return;
 
             const apps = this.menuService?.getApps?.() || [];
-            const missionSpecs =
-                Array.isArray(bp.missions) && bp.missions.length >= 2
-                    ? bp.missions.map((m, idx) => ({
-                          ...bp,
-                          title: m.title || `${bp.title} (M${idx + 1})`,
-                          goal: m.goal || bp.goal,
-                          module: m.module || bp.module,
-                          app_menu_xmlid: m.app_menu_xmlid || bp.app_menu_xmlid || null,
-                          business_oracle: m.business_oracle || bp.business_oracle,
-                          planned_outline: m.planned_outline || [],
-                          missions: [],
-                      }))
-                    : [bp];
-
-            const recordedValues = new Map();
-            const allCompiledSteps = [];
-            const missionSplits = [];
+            const missionSpecs = buildMissionSpecsFromBlueprint(bp, moduleName);
+            const missionRecordedValues = missionSpecs.map(() => new Map());
+            const replayEntries = [];
             let allCompiledOk = true;
             let scoreSum = 0;
             let lastOracle = null;
+            let firstFailedOracle = null;
             let lastModule = null;
 
             for (let mIdx = 0; mIdx < missionSpecs.length; mIdx++) {
                 if (isAborted()) return;
                 const missionBp = missionSpecs[mIdx];
+                const recordedValues = missionRecordedValues[mIdx];
                 const missionPrefix =
                     missionSpecs.length > 1
                         ? `M${mIdx + 1}/${missionSpecs.length} · `
                         : "";
-                const targetMod = missionBp.module || moduleName;
+                const targetMod = String(missionBp.module || moduleName).trim().toLowerCase();
                 const missionApp = findAppForModule(apps, targetMod);
                 if ((mIdx === 0 || targetMod !== lastModule) && missionApp?.id && this.menuService?.selectMenu) {
                     updateHud(
@@ -6635,47 +6628,78 @@ export class AiSidebar extends Component {
 
                 allCompiledOk = allCompiledOk && Boolean(compiled.ok);
                 scoreSum += Number(compiled.quality_score ?? 0);
-                lastOracle = compiled.visual_oracle || lastOracle;
+                if (compiled.visual_oracle) {
+                    lastOracle = compiled.visual_oracle;
+                    if (
+                        !firstFailedOracle &&
+                        (!compiled.ok ||
+                            compiled.visual_oracle.verdict === "fail" ||
+                            compiled.visual_oracle.degraded)
+                    ) {
+                        firstFailedOracle = compiled.visual_oracle;
+                    }
+                }
 
-                const mSteps = compiled.draft.steps.slice();
-                allCompiledSteps.push(...mSteps);
-                missionSplits.push({
-                    title: missionBp.title,
-                    step_ids: mSteps.map((s) => s.id).filter(Boolean),
-                });
+                for (const mStep of compiled.draft.steps) {
+                    replayEntries.push({ missionIdx: mIdx, step: mStep });
+                }
             }
 
             // Stage 4: Fast automatic verification replay + bounded self-heal
             updateHud(this.translate("Stage 4/4: Running fast verification test..."));
-            const rootApp = findAppForModule(apps, bp.module || moduleName);
-            if (rootApp?.id && this.menuService?.selectMenu) {
-                await this.menuService.selectMenu(rootApp.id);
-                await new Promise((r) => globalThis.setTimeout(r, 900));
-                if (isAborted()) return;
-            }
-
-            const replaySteps = allCompiledSteps.slice();
             let dryRunPassed = true;
             let dryRunError = null;
             let selfHeals = 0;
+            let lastReplayModule = null;
+            let lastReplayMissionIdx = -1;
 
-            for (let i = 0; i < replaySteps.length; i++) {
+            for (let i = 0; i < replayEntries.length; i++) {
                 if (isAborted()) return;
-                updateHud(`Dry-Run · ${i + 1}/${replaySteps.length}: ${replaySteps[i].instruction || ""}`);
+                const entry = replayEntries[i];
+                const currentMissionBp = missionSpecs[entry.missionIdx] || bp;
+                const mRecorded = missionRecordedValues[entry.missionIdx] || new Map();
+
+                if (entry.missionIdx !== lastReplayMissionIdx) {
+                    const targetReplayMod = String(
+                        currentMissionBp.module || bp.module || moduleName
+                    )
+                        .trim()
+                        .toLowerCase();
+                    const replayApp = findAppForModule(apps, targetReplayMod);
+                    if (
+                        (lastReplayMissionIdx === -1 || targetReplayMod !== lastReplayModule) &&
+                        replayApp?.id &&
+                        this.menuService?.selectMenu
+                    ) {
+                        await this.menuService.selectMenu(replayApp.id);
+                        await new Promise((r) => globalThis.setTimeout(r, 900));
+                        if (isAborted()) return;
+                        lastReplayModule = targetReplayMod;
+                    }
+                    lastReplayMissionIdx = entry.missionIdx;
+                }
+
+                const mPrefix =
+                    missionSpecs.length > 1
+                        ? `M${entry.missionIdx + 1}/${missionSpecs.length} · `
+                        : "";
+                updateHud(
+                    `${mPrefix}Dry-Run · ${i + 1}/${replayEntries.length}: ${entry.step.instruction || ""}`
+                );
                 let stepOk = false;
                 for (let attempt = 0; attempt < 2; attempt++) {
                     if (isAborted()) return;
-                    const st = replaySteps[i];
+                    const st = replayEntries[i].step;
                     const val =
-                        recordedValues.get(st.target?.field) ??
-                        recordedValues.get(st.target?.target_key) ??
-                        recordedValues.get(st.target?.label);
+                        mRecorded.get(st.target?.field) ??
+                        mRecorded.get(st.target?.target_key) ??
+                        mRecorded.get(st.target?.label);
                     try {
                         await executeCompiledStepInBrowser(st, val, { isAborted });
                         stepOk = true;
                         break;
                     } catch (err) {
-                        if (attempt >= 1 || selfHeals >= 3 || replaySteps.length >= 24) {
+                        if (attempt >= 1 || selfHeals >= 3) {
                             dryRunError = err?.message || String(err);
                             break;
                         }
@@ -6686,9 +6710,17 @@ export class AiSidebar extends Component {
                             currentModel: this.state.currentContext?.model || null,
                         });
                         if (isAborted()) return;
+                        let missionLocalIdx = 0;
+                        let currentMissionStepCount = 0;
+                        for (let j = 0; j < replayEntries.length; j += 1) {
+                            if (replayEntries[j].missionIdx === entry.missionIdx) {
+                                if (j < i) missionLocalIdx += 1;
+                                currentMissionStepCount += 1;
+                            }
+                        }
                         const healRes = await rpc("/ai_chat/recording_drafts/ai_creator/heal_step", {
-                            blueprint: bp,
-                            failed_step_index: Math.min(i, 20),
+                            blueprint: currentMissionBp,
+                            failed_step_index: Math.min(missionLocalIdx, 20),
                             failed_step: st,
                             failure_reason: err?.message || String(err),
                             observation: healObs,
@@ -6701,21 +6733,36 @@ export class AiSidebar extends Component {
                             heal?.strategy === "mark_optional_and_skip"
                         ) {
                             selfHeals += 1;
-                            if (heal.patched_step) replaySteps[i] = heal.patched_step;
+                            if (heal.patched_step) {
+                                replayEntries[i] = {
+                                    missionIdx: entry.missionIdx,
+                                    step: heal.patched_step,
+                                };
+                            }
                             stepOk = true;
                             break;
                         } else if (heal?.strategy === "remap_target" && heal.patched_step) {
                             selfHeals += 1;
-                            replaySteps[i] = heal.patched_step;
-                        } else if (heal?.strategy === "insert_prerequisite_step" && heal.prerequisite_step) {
+                            replayEntries[i] = {
+                                missionIdx: entry.missionIdx,
+                                step: heal.patched_step,
+                            };
+                        } else if (
+                            heal?.strategy === "insert_prerequisite_step" &&
+                            heal.prerequisite_step &&
+                            currentMissionStepCount < 20
+                        ) {
                             selfHeals += 1;
                             const pre = heal.prerequisite_step;
                             const preVal =
-                                recordedValues.get(pre.target?.field) ??
-                                recordedValues.get(pre.target?.target_key) ??
-                                recordedValues.get(pre.target?.label);
+                                mRecorded.get(pre.target?.field) ??
+                                mRecorded.get(pre.target?.target_key) ??
+                                mRecorded.get(pre.target?.label);
                             await executeCompiledStepInBrowser(pre, preVal, { isAborted });
-                            replaySteps.splice(i, 0, pre);
+                            replayEntries.splice(i, 0, {
+                                missionIdx: entry.missionIdx,
+                                step: pre,
+                            });
                             i += 1;
                         } else {
                             dryRunError = heal?.reason || err?.message || String(err);
@@ -6730,19 +6777,48 @@ export class AiSidebar extends Component {
             }
 
             // Hydrate final (potentially healed) draft cleanly into Recorder
+            const normalizedEntries = assignUniqueReplayStepIds(replayEntries);
+            const rawBpMod = String(bp.module || "").trim().toLowerCase();
+            const firstMissionMod = String(missionSpecs[0]?.module || "").trim().toLowerCase();
+            const resolvedDraftModule =
+                rawBpMod && rawBpMod !== "general"
+                    ? rawBpMod
+                    : firstMissionMod && firstMissionMod !== "general"
+                      ? firstMissionMod
+                      : moduleName;
             const hydrated = this._hydrateAiCreatorDraftIntoRecorder({
                 recording_id: bp.recording_id || undefined,
                 title: bp.title,
-                module: bp.module || moduleName,
-                steps: replaySteps,
+                module: resolvedDraftModule,
+                steps: normalizedEntries.map((e) => e.step),
             });
-            if (hydrated && missionSplits.length >= 2) {
-                this.state.recorderMissionSplit = {
-                    recommended: true,
-                    required: false,
-                    reason: this.translate("AI Creator multi-mission path"),
-                    missions: missionSplits,
-                };
+            let appliedMissionCount = 1;
+            if (hydrated && missionSpecs.length >= 2) {
+                const reconciled = reconcileHydratedMissionSplits(
+                    missionSpecs,
+                    normalizedEntries,
+                    hydrated.steps || [],
+                    resolvedDraftModule
+                );
+                const candidateSplit = reconciled
+                    ? {
+                          ...reconciled,
+                          reason: this.translate("AI Creator multi-mission path"),
+                      }
+                    : null;
+                if (
+                    candidateSplit &&
+                    this._validateMissionSplitPartition(candidateSplit, hydrated.steps || []).valid
+                ) {
+                    this.state.recorderMissionSplit = candidateSplit;
+                    appliedMissionCount = candidateSplit.missions.length;
+                } else {
+                    const fallbackSplit = this._buildFallbackMissionSplit(hydrated.steps || []);
+                    if (fallbackSplit) {
+                        this.state.recorderMissionSplit = fallbackSplit;
+                        appliedMissionCount = fallbackSplit.missions.length;
+                    }
+                }
             }
 
             removeBlueCursor();
@@ -6754,9 +6830,9 @@ export class AiSidebar extends Component {
                 ok: allCompiledOk,
                 verified,
                 quality_score: avgScore,
-                steps_count: replaySteps.length,
-                missions_count: missionSplits.length >= 2 ? missionSplits.length : 1,
-                visual_oracle: lastOracle,
+                steps_count: normalizedEntries.length,
+                missions_count: appliedMissionCount,
+                visual_oracle: firstFailedOracle || lastOracle,
                 dry_run_passed: dryRunPassed,
                 dry_run_error: dryRunError,
             };
@@ -6777,13 +6853,15 @@ export class AiSidebar extends Component {
                 await this.showSidebar();
             }
         } finally {
-            removeBlueCursor();
-            removeCreatorHudPill();
-            clearCreatorDomMarkers();
-            if (!this._isUnmounted && seq === this._aiCreatorRequestSeq) {
-                this.state.aiCreatorLoading = false;
-                this.state.aiCreatorRunning = false;
-                this.state.aiCreatorStatusText = "";
+            if (seq === this._aiCreatorRequestSeq) {
+                removeBlueCursor();
+                removeCreatorHudPill();
+                clearCreatorDomMarkers();
+                if (!this._isUnmounted) {
+                    this.state.aiCreatorLoading = false;
+                    this.state.aiCreatorRunning = false;
+                    this.state.aiCreatorStatusText = "";
+                }
             }
         }
     }

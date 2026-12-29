@@ -990,8 +990,11 @@ class AiChatController(http.Controller):
                 resolved_max_steps = max(2, min(int(max_steps or 10), 12))
             except (TypeError, ValueError):
                 resolved_max_steps = 10
+        raw_mission_mode = (
+            mission_mode.strip().lower() if isinstance(mission_mode, str) else ""
+        )
         clean_mission_mode = (
-            mission_mode if isinstance(mission_mode, str) and mission_mode in {"auto", "single", "multi"} else "auto"
+            raw_mission_mode if raw_mission_mode in {"auto", "single", "multi"} else "auto"
         )
         lang_short, _ = self._get_user_lang_info()
         try:
