@@ -200,10 +200,14 @@ async function run() {
         const notHijacked = !/quieres que hagamos un ejercicio|step[- ]by[- ]step exercise/i.test(
             report.firstReply
         );
+        const notUnavailable =
+            !/unavailable|no disponible/i.test(report.firstReply) &&
+            !/unavailable|no disponible/i.test(report.secondReply);
         report.ok =
             report.recordBarVisible &&
             snapOk &&
             notHijacked &&
+            notUnavailable &&
             report.firstReply.length > 30 &&
             report.secondReply.length > 20;
     } catch (err) {
