@@ -2,26 +2,26 @@
     "name": "Odoo Tutor",
     "version": "20.0.1.0.0",
     "category": "Extra Tools",
-    "summary": "Learn Odoo 20 with contextual AI guidance, hands-on exercises, and custom exercise recording for your company.",
+    "summary": "AI adoption companion for Odoo 20: 40+ bilingual exercises, proactive friction detection, read-only open-record support, AI exercise creator, and team metrics.",
     "description": """
-Odoo Tutor — Contextual AI Learning Companion for Odoo 20
+Odoo Tutor — All-in-One AI Adoption Companion for Odoo 20
 =========================================================
 
-Learn Odoo 20 while you work with step-by-step interactive guidance, visual UI
-spotlights, and contextual hints directly inside your Odoo workspace.
+Learn & master Odoo 20 while you work with:
+- Proactive exercise intent & UI error/friction detection
+- Ad-hoc open-record diagnosis (read-only ORM respecting user ACLs)
+- Advanced company SOP recording with AI polish, Dry-Run & RBAC review
+- Autonomous AI Exercise Creator with Visual Check & Student Visual Fallback
+- Track Progress (student tab, in-chat `track progress` card & Admin Go-Live metrics)
+- 40+ verified bilingual (EN + ES) exercises across Sales, CRM, Inventory, Purchase & Project
 
 Try it out by sending the chatbot a message like this:
 -------------------------------
-- How to configure task dependencies in Odoo Project?
-- How to view and filter all tasks by stage and assignee in Odoo Project?
-- How to create a sales quotation from scratch for a new B2B customer?
-- How to configure a customer with separate delivery and invoice addresses?
-- How to configure purchase warnings on products?
-- How to merge two RFQs into one purchase order?
-- How to create a replenishment rule?
-- How to adjust stock with an inventory count?
-- How to configure and manage activities in Odoo CRM?
-- How to manually create an opportunity in Odoo CRM?
+- Sales: Create a B2B sales quotation / Apply a 5% discount / Configure a VIP pricelist / Separate delivery & invoice addresses
+- CRM: Create an opportunity / Configure pipeline stages / Sales Teams / Custom Activity Types
+- Inventory: Create a storable product / Adjust stock / Scrap order / Min-Max reordering rule / Internal transfer
+- Purchase: Blanket orders / Compare vendor RFQs / Merge two RFQs / Group RFQ by week / International FOB Incoterms / Product warnings
+- Project: Configure task dependencies (Blocked By) / Filter & group tasks / Enable Timesheets
 
 Watch the full 1080p HD demo video: https://youtu.be/Ki0tSjDGM0k
 """,
@@ -50,6 +50,9 @@ Watch the full 1080p HD demo video: https://youtu.be/Ki0tSjDGM0k
     "images": [
         "static/description/banner.png",
         "static/description/demo_sales_quotation.gif",
+        "static/description/adhoc_record_diagnosis.png",
+        "static/description/track_progress_student.jpg",
+        "static/description/track_progress_admin.jpg",
         "static/description/tutor_crm_exercise.png",
         "static/description/tutor_welcome_preview.png",
     ],
