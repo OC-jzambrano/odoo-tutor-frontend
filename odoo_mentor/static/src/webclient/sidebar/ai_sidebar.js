@@ -472,7 +472,6 @@ export class AiSidebar extends Component {
             recorderTab: "record", // record | review | exercises | ai_creator
             aiCreatorPrompt: "",
             aiCreatorModule: "",
-            aiCreatorMissionMode: "auto", // auto | single | multi
             aiCreatorLoading: false,
             aiCreatorRunning: false,
             aiCreatorStatusText: "",
@@ -6406,7 +6405,7 @@ export class AiSidebar extends Component {
                 prompt,
                 module: moduleName,
                 max_steps: 10,
-                mission_mode: this.state.aiCreatorMissionMode || "auto",
+                mission_mode: "auto",
             });
             if (isAborted()) return;
             const bp = planRes?.blueprint || planRes?.data?.blueprint || null;
@@ -6883,7 +6882,7 @@ export class AiSidebar extends Component {
                 prompt,
                 module: moduleName,
                 max_steps: 10,
-                mission_mode: this.state.aiCreatorMissionMode || "auto",
+                mission_mode: "auto",
             });
             if (this._isUnmounted || seq !== this._aiCreatorRequestSeq) return;
             const bp = res?.blueprint || res?.data?.blueprint || null;
