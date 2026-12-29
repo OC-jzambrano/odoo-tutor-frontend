@@ -548,16 +548,22 @@ export const aiWsService = {
             }
           }
 
-          if (
-            data?.type === "error" &&
-            data?.code === "TRIAL_QUOTA_EXHAUSTED" &&
-            st.pendingChats.length
-          ) {
+          if (data?.type === "error" && st.pendingChats.length) {
             const entry = st.pendingChats.shift();
             clearTimeout(entry.timer);
-            const quotaError = new Error(TRIAL_QUOTA_EXHAUSTED_MESSAGE);
-            quotaError.code = "TRIAL_QUOTA_EXHAUSTED";
-            entry.reject(quotaError);
+            if (data?.code === "TRIAL_QUOTA_EXHAUSTED") {
+              const quotaError = new Error(TRIAL_QUOTA_EXHAUSTED_MESSAGE);
+              quotaError.code = "TRIAL_QUOTA_EXHAUSTED";
+              entry.reject(quotaError);
+            } else {
+              const errMsg =
+                (typeof data.message === "string" && data.message.trim()) ||
+                (typeof data.error === "string" && data.error.trim()) ||
+                "Unexpected server error";
+              const serverError = new Error(errMsg);
+              if (data.code) serverError.code = data.code;
+              entry.reject(serverError);
+            }
           }
 
           // Capture backend session_id on connection establishment.

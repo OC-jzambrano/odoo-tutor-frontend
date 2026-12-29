@@ -22,9 +22,22 @@ describe("track_progress helpers", () => {
                 total_available: 12,
                 mastered_count: 5,
                 avg_duration_label: "2m 15s",
+                total_time_label: "18m 00s",
                 streak_days: 4,
                 modules: [
-                    { module: "crm", label: "CRM", completed_count: 3, total_available: 3, completion_pct: 100, status: "mastered" },
+                    { module: "crm", label: "CRM", completed_count: 3, mastered_count: 2, total_available: 3, completion_pct: 100, status: "mastered" },
+                ],
+                recent_activity: [
+                    {
+                        exercise_id: "ex_crm_1",
+                        title: "Crear oportunidad",
+                        module: "crm",
+                        module_label: "CRM",
+                        status: "completed",
+                        mastery_level: "mastered",
+                        duration_label: "2m 15s",
+                        hints_used: 0,
+                    },
                 ],
                 improvement_focus: { module: "stock", module_label: "Inventario", summary: "Transferencias (2 bloqueos)" },
                 next_recommended: { exercise_id: "ex_1", title: "Confirmar entrega", module: "stock", module_label: "Inventario" },
@@ -32,7 +45,11 @@ describe("track_progress helpers", () => {
         });
         expect(card.completion_pct).toBe(100);
         expect(card.mastered_count).toBe(5);
+        expect(card.total_time_label).toBe("18m 00s");
         expect(card.modules).toHaveLength(1);
+        expect(card.modules[0].mastered_count).toBe(2);
+        expect(card.recent_activity).toHaveLength(1);
+        expect(card.recent_activity[0].duration_label).toBe("2m 15s");
         expect(card.improvement_focus.summary).toContain("Transferencias");
         expect(card.next_recommended.title).toBe("Confirmar entrega");
     });

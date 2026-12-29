@@ -4475,10 +4475,14 @@ export class AiSidebar extends Component {
         const kpis = [
             {
                 val: `${progressCard.completed_count}/${progressCard.total_available}`,
-                lbl: this.translate("Exercises"),
+                lbl: _t("Exercises"),
             },
-            { val: String(progressCard.mastered_count), lbl: this.translate("Mastered") },
-            { val: progressCard.avg_duration_label || "—", lbl: this.translate("Avg time") },
+            { val: String(progressCard.mastered_count), lbl: _t("Mastered") },
+            { val: progressCard.avg_duration_label || "—", lbl: _t("Avg time") },
+            {
+                val: progressCard.total_time_label || progressCard.avg_duration_label || "—",
+                lbl: _t("Total time"),
+            },
         ];
         for (const k of kpis) {
             const box = document.createElement("div");
@@ -4496,31 +4500,129 @@ export class AiSidebar extends Component {
         card.appendChild(kpiRow);
 
         if (Array.isArray(progressCard.modules) && progressCard.modules.length) {
-            const modsWrap = document.createElement("div");
-            modsWrap.className = "ai-progress-chat-mods";
-            for (const m of progressCard.modules.slice(0, 4)) {
-                const row = document.createElement("div");
-                row.className = "ai-progress-chat-mod";
-                const top = document.createElement("div");
-                top.className = "ai-progress-chat-mod-top";
-                const lbl = document.createElement("span");
-                lbl.textContent = m.label;
-                const val = document.createElement("span");
+            const modsSection = document.createElement("div");
+            modsSection.className = "ai-progress-chat-table-section";
+            const modsTitle = document.createElement("div");
+            modsTitle.className = "ai-progress-chat-table-title";
+            modsTitle.textContent = _t("Modules breakdown");
+            modsSection.appendChild(modsTitle);
+
+            const tableWrap = document.createElement("div");
+            tableWrap.className = "ai-progress-chat-table-wrap";
+            const table = document.createElement("table");
+            table.className = "ai-progress-chat-table";
+
+            const thead = document.createElement("thead");
+            const headRow = document.createElement("tr");
+            for (const colLbl of [_t("Module"), _t("Completed"), _t("Progress"), _t("Status")]) {
+                const th = document.createElement("th");
+                th.textContent = colLbl;
+                headRow.appendChild(th);
+            }
+            thead.appendChild(headRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement("tbody");
+            for (const m of progressCard.modules.slice(0, 6)) {
+                const tr = document.createElement("tr");
+
+                const tdMod = document.createElement("td");
+                tdMod.className = "ai-progress-chat-cell-primary";
+                tdMod.textContent = m.label;
+                tr.appendChild(tdMod);
+
+                const tdCount = document.createElement("td");
+                tdCount.className = "ai-progress-chat-cell-num";
+                tdCount.textContent = `${m.completed_count}/${m.total_available}`;
+                tr.appendChild(tdCount);
+
+                const tdPct = document.createElement("td");
+                tdPct.className = "ai-progress-chat-cell-pct";
                 const safePct = Math.max(0, Math.min(100, Math.round(Number(m.completion_pct) || 0)));
-                val.textContent = `${safePct}%`;
-                top.appendChild(lbl);
-                top.appendChild(val);
+                const pctText = document.createElement("span");
+                pctText.textContent = `${safePct}%`;
                 const bar = document.createElement("div");
                 bar.className = "ai-progress-bar is-thin";
                 const fill = document.createElement("div");
                 fill.className = "ai-progress-bar-fill";
                 fill.style.width = `${safePct}%`;
                 bar.appendChild(fill);
-                row.appendChild(top);
-                row.appendChild(bar);
-                modsWrap.appendChild(row);
+                tdPct.appendChild(pctText);
+                tdPct.appendChild(bar);
+                tr.appendChild(tdPct);
+
+                const tdStatus = document.createElement("td");
+                const pill = document.createElement("span");
+                pill.className = `ai-progress-badge ai-progress-chat-status-pill ${this.getProgressStatusBadgeClass(m.status)}`;
+                pill.textContent = this.getProgressStatusLabel(m.status);
+                tdStatus.appendChild(pill);
+                tr.appendChild(tdStatus);
+
+                tbody.appendChild(tr);
             }
-            card.appendChild(modsWrap);
+            table.appendChild(tbody);
+            tableWrap.appendChild(table);
+            modsSection.appendChild(tableWrap);
+            card.appendChild(modsSection);
+        }
+
+        if (Array.isArray(progressCard.recent_activity) && progressCard.recent_activity.length) {
+            const actSection = document.createElement("div");
+            actSection.className = "ai-progress-chat-table-section";
+            const actTitle = document.createElement("div");
+            actTitle.className = "ai-progress-chat-table-title";
+            actTitle.textContent = _t("Exercise tracking");
+            actSection.appendChild(actTitle);
+
+            const actWrap = document.createElement("div");
+            actWrap.className = "ai-progress-chat-table-wrap";
+            const actTable = document.createElement("table");
+            actTable.className = "ai-progress-chat-table";
+
+            const actHead = document.createElement("thead");
+            const actHeadRow = document.createElement("tr");
+            for (const colLbl of [_t("Exercise"), _t("Time"), _t("Hints"), _t("Status")]) {
+                const th = document.createElement("th");
+                th.textContent = colLbl;
+                actHeadRow.appendChild(th);
+            }
+            actHead.appendChild(actHeadRow);
+            actTable.appendChild(actHead);
+
+            const actBody = document.createElement("tbody");
+            for (const act of progressCard.recent_activity.slice(0, 5)) {
+                const tr = document.createElement("tr");
+
+                const tdTitle = document.createElement("td");
+                tdTitle.className = "ai-progress-chat-cell-primary ai-progress-chat-cell-exercise";
+                tdTitle.textContent = act.title;
+                tdTitle.title = act.title;
+                tr.appendChild(tdTitle);
+
+                const tdTime = document.createElement("td");
+                tdTime.className = "ai-progress-chat-cell-num";
+                tdTime.textContent = act.duration_label || "—";
+                tr.appendChild(tdTime);
+
+                const tdHints = document.createElement("td");
+                tdHints.className = "ai-progress-chat-cell-num";
+                tdHints.textContent = String(act.hints_used ?? 0);
+                tr.appendChild(tdHints);
+
+                const tdStatus = document.createElement("td");
+                const pill = document.createElement("span");
+                const statusKey = act.mastery_level || act.status;
+                pill.className = `ai-progress-badge ai-progress-chat-status-pill ${this.getProgressStatusBadgeClass(statusKey)}`;
+                pill.textContent = this.getProgressStatusLabel(statusKey);
+                tdStatus.appendChild(pill);
+                tr.appendChild(tdStatus);
+
+                actBody.appendChild(tr);
+            }
+            actTable.appendChild(actBody);
+            actWrap.appendChild(actTable);
+            actSection.appendChild(actWrap);
+            card.appendChild(actSection);
         }
 
         if (progressCard.improvement_focus?.summary) {

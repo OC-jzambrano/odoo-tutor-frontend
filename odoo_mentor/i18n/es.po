@@ -3282,6 +3282,48 @@ msgstr "Tiempo prom."
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Total time"
+msgstr "Tiempo total"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Modules breakdown"
+msgstr "Resumen por módulo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Module"
+msgstr "Módulo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Progress"
+msgstr "Avance"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Exercise tracking"
+msgstr "Seguimiento de ejercicios"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Time"
+msgstr "Tiempo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Hints"
+msgstr "Pistas"
+
+#. module: odoo_mentor
+#. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Next recommended"
 msgstr "Siguiente recomendado"
@@ -3625,6 +3667,8 @@ msgid "Login"
 msgstr "Usuario de acceso"
 
 #. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 #: model:ir.model.fields,field_description:odoo_mentor.field_ai_exercise_completion__exercise_title
 #: model_terms:ir.ui.view,arch_db:odoo_mentor.view_ai_exercise_completion_search
 msgid "Exercise"

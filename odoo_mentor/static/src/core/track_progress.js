@@ -41,9 +41,25 @@ export function extractProgressCard(payload) {
                   module: asSafeStr(m.module, "general"),
                   label: asSafeStr(m.label || m.module, "General"),
                   completed_count: asSafeInt(m.completed_count),
+                  mastered_count: asSafeInt(m.mastered_count),
                   total_available: asSafeInt(m.total_available),
                   completion_pct: asSafePct(m.completion_pct),
                   status: asSafeStr(m.status, "not_started"),
+              }))
+        : [];
+    const recent_activity = Array.isArray(raw.recent_activity)
+        ? raw.recent_activity
+              .filter((r) => r && typeof r === "object")
+              .slice(0, 5)
+              .map((r) => ({
+                  exercise_id: asSafeStr(r.exercise_id),
+                  title: asSafeStr(r.title, "Exercise"),
+                  module: asSafeStr(r.module, "general"),
+                  module_label: asSafeStr(r.module_label || r.module, "General"),
+                  status: asSafeStr(r.status, "completed"),
+                  mastery_level: asSafeStr(r.mastery_level, "completed"),
+                  duration_label: asSafeStr(r.duration_label, "—") || "—",
+                  hints_used: asSafeInt(r.hints_used),
               }))
         : [];
     const imp =
@@ -75,8 +91,10 @@ export function extractProgressCard(payload) {
         mastered_count: asSafeInt(raw.mastered_count),
         in_progress_count: asSafeInt(raw.in_progress_count),
         avg_duration_label: asSafeStr(raw.avg_duration_label, "—") || "—",
+        total_time_label: asSafeStr(raw.total_time_label, "—") || "—",
         streak_days: asSafeInt(raw.streak_days),
         modules,
+        recent_activity,
         improvement_focus: imp && imp.summary ? imp : null,
         next_recommended: nxt && nxt.title ? nxt : null,
     };
@@ -95,6 +113,7 @@ export function normalizeStudentProgressSummary(raw) {
         total_available: asSafeInt(overallRaw.total_available),
         completion_pct: asSafePct(overallRaw.completion_pct),
         avg_duration_label: asSafeStr(overallRaw.avg_duration_label, "—") || "—",
+        total_time_label: asSafeStr(overallRaw.total_time_label, "—") || "—",
         streak_days: asSafeInt(overallRaw.streak_days),
     };
     const modules = Array.isArray(data.modules)

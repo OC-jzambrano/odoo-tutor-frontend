@@ -4980,7 +4980,7 @@
 }
 .ai-progress-chat-kpis {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 6px;
 }
 .ai-progress-chat-kpi {
@@ -5009,6 +5009,73 @@
     justify-content: space-between;
     font-size: 11px;
     margin-bottom: 2px;
+}
+.ai-progress-chat-table-section {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.ai-progress-chat-table-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.72;
+}
+.ai-progress-chat-table-wrap {
+    overflow-x: auto;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.6);
+}
+.ai-progress-chat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+.ai-progress-chat-table th {
+    text-align: left;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 5px 6px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+    opacity: 0.78;
+    white-space: nowrap;
+}
+.ai-progress-chat-table td {
+    padding: 5px 6px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    vertical-align: middle;
+}
+.ai-progress-chat-table tbody tr:last-child td {
+    border-bottom: none;
+}
+.ai-progress-chat-cell-primary {
+    font-weight: 600;
+}
+.ai-progress-chat-cell-exercise {
+    max-width: 135px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ai-progress-chat-cell-num {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.ai-progress-chat-cell-pct {
+    min-width: 54px;
+    font-variant-numeric: tabular-nums;
+}
+.ai-progress-chat-cell-pct span {
+    display: block;
+    font-size: 10px;
+    margin-bottom: 2px;
+}
+.ai-progress-chat-status-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    white-space: nowrap;
 }
 .ai-progress-chat-focus {
     font-size: 11px;
@@ -5080,5 +5147,17 @@
 #offcanvasAiSidebar.is-dark-theme .ai-progress-chat-card {
     background: rgba(30, 41, 59, 0.78);
     border-color: rgba(96, 165, 250, 0.38);
+    color: #f1f5f9;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-chat-table-wrap {
+    background: rgba(15, 23, 42, 0.65);
+    border-color: rgba(148, 163, 184, 0.24);
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-chat-table th {
+    border-bottom-color: rgba(148, 163, 184, 0.28);
+    color: #cbd5e1;
+}
+#offcanvasAiSidebar.is-dark-theme .ai-progress-chat-table td {
+    border-bottom-color: rgba(148, 163, 184, 0.16);
     color: #f1f5f9;
 }
