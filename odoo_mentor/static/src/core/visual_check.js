@@ -1,5 +1,7 @@
 /** @odoo-module **/
 
+import { isSensitiveInputElement } from "./recording_draft";
+
 const MILESTONE_TARGET_KEYS = new Set([
     "form.save",
     "execute",
@@ -22,7 +24,21 @@ const MILESTONE_LABEL_RE =
 
 export const STUDENT_VISUAL_FALLBACK_THRESHOLD = 2;
 export const STUDENT_VISUAL_FALLBACK_COOLDOWN_MS = 8000;
-const MAX_SCREENSHOT_DATA_URI_CHARS = 480_000;
+const MAX_SCREENSHOT_DATA_URI_CHARS = 460_000;
+const SENSITIVE_FIELD_NAME_RE =
+    /(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|iban|cvv|cvc|ssn|credit[_-]?card|card[_-]?number)/i;
+
+function isSensitiveWidgetOrInput(widget, input) {
+    if (input) {
+        if (input.type === "password" || isSensitiveInputElement(input)) return true;
+        const inputName = cleanText(input.getAttribute?.("name") || input.getAttribute?.("id"), 80);
+        if (inputName && SENSITIVE_FIELD_NAME_RE.test(inputName)) return true;
+    }
+    const widgetName = cleanText(widget?.getAttribute?.("name"), 80);
+    if (widgetName && SENSITIVE_FIELD_NAME_RE.test(widgetName)) return true;
+    if (widget?.classList?.contains?.("o_field_password")) return true;
+    return false;
+}
 
 function cleanText(value, maxLen = 200) {
     return String(value || "")
@@ -46,11 +62,6 @@ export function isBusinessMilestoneTarget(step = {}, { isLastStep = false } = {}
 
     if (key && (MILESTONE_TARGET_KEYS.has(key) || [...MILESTONE_TARGET_KEYS].some((k) => key.endsWith(`.${k}`)))) {
         return true;
-    }
-    if (model === "res.config.settings" && action === "click") {
-        if (MILESTONE_LABEL_RE.test(label) || MILESTONE_LABEL_RE.test(instruction)) {
-            return true;
-        }
     }
     if (action === "click" || action === "button_clicked" || action === "form_saved") {
         if (MILESTONE_LABEL_RE.test(label) || MILESTONE_LABEL_RE.test(instruction)) {
@@ -96,9 +107,15 @@ export function extractOdooViewportSummary(doc = typeof document !== "undefined"
     const fields = [];
     for (const widget of root.querySelectorAll(".o_form_view .o_field_widget")) {
         if (fields.length >= 14) break;
-        if (widget.closest('[data-ai-tutor-ignore-event="true"], #offcanvasAiSidebar')) continue;
+        if (widget.closest('[data-ai-tutor-ignore-event="true"], #offcanvasAiSidebar, .d-none, .o_invisible_modifier')) {
+            continue;
+        }
         const name = cleanText(widget.getAttribute("name"), 40);
         const input = widget.querySelector("input, textarea, select");
+        if (isSensitiveWidgetOrInput(widget, input)) {
+            if (name) fields.push(`${name}: [REDACTED]`);
+            continue;
+        }
         let val = "";
         if (input) {
             val = input.type === "checkbox" ? String(Boolean(input.checked)) : cleanText(input.value, 60);
@@ -110,8 +127,21 @@ export function extractOdooViewportSummary(doc = typeof document !== "undefined"
         }
     }
 
-    const activeDialog = doc.querySelector(".modal.show .modal-content, .o_dialog .modal-content");
-    const dialogText = activeDialog ? cleanText(activeDialog.textContent, 200) : "";
+    const dialogCandidates = Array.from(
+        doc.querySelectorAll(".modal.show .modal-content, .o_dialog .modal-content")
+    ).filter((el) => !el.closest('[data-ai-tutor-ignore-event="true"], #offcanvasAiSidebar'));
+    const activeDialog = dialogCandidates[0] || null;
+    const hasSensitiveDialogInput = Boolean(
+        activeDialog?.querySelector('input[type="password"]') ||
+            Array.from(activeDialog?.querySelectorAll("input, textarea") || []).some((el) =>
+                isSensitiveWidgetOrInput(el.closest(".o_field_widget"), el)
+            )
+    );
+    const dialogText = activeDialog
+        ? hasSensitiveDialogInput
+            ? cleanText(activeDialog.querySelector(".modal-title")?.textContent || "Sensitive dialog", 120)
+            : cleanText(activeDialog.textContent, 200)
+        : "";
 
     return {
         breadcrumbs: breadcrumbs.join(" / "),
@@ -189,7 +219,11 @@ function renderSummaryToCanvasJpeg(summary, { maxWidth = 1024, maxHeight = 640, 
 
     try {
         const uri = canvas.toDataURL("image/jpeg", quality);
-        return uri && uri.length <= MAX_SCREENSHOT_DATA_URI_CHARS ? uri : null;
+        return uri &&
+            uri.startsWith("data:image/jpeg;base64,") &&
+            uri.length <= MAX_SCREENSHOT_DATA_URI_CHARS
+            ? uri
+            : null;
     } catch {
         return null;
     }
@@ -207,6 +241,11 @@ export async function captureOdooActionScreenshot({
 } = {}) {
     if (typeof document === "undefined") return null;
     const summary = extractOdooViewportSummary(document);
+    // When a modal dialog is open (e.g., Odoo wizard/UserError), prefer the semantic canvas
+    // summary which captures the modal state cleanly without unstyled background leakage.
+    if (summary?.dialogText) {
+        return renderSummaryToCanvasJpeg(summary, { maxWidth: 1024, maxHeight: 640, quality });
+    }
     const target = document.querySelector(".o_action_manager");
     if (!target) {
         return renderSummaryToCanvasJpeg(summary, { maxWidth: 1024, maxHeight: 640, quality });
@@ -222,9 +261,22 @@ export async function captureOdooActionScreenshot({
 
         const clone = target.cloneNode(true);
         for (const node of clone.querySelectorAll(
-            'script, iframe, video, #offcanvasAiSidebar, [data-ai-tutor-ignore-event="true"], img[src^="http"]'
+            '.d-none, .o_invisible_modifier, input[type="password"], script, iframe, video, audio, object, embed, link, style, #offcanvasAiSidebar, [data-ai-tutor-ignore-event="true"], [data-ai-tutor-overlay], img[src^="http" i], img[src^="//"], image[href^="http" i], image[href^="//"]'
         )) {
             node.remove();
+        }
+        for (const widget of clone.querySelectorAll(".o_field_widget")) {
+            const inp = widget.querySelector("input, textarea, select");
+            if (isSensitiveWidgetOrInput(widget, inp)) {
+                widget.textContent = "[REDACTED]";
+            }
+        }
+        for (const el of clone.querySelectorAll("*")) {
+            for (const attr of Array.from(el.attributes || [])) {
+                if (/^on/i.test(attr.name)) {
+                    el.removeAttribute(attr.name);
+                }
+            }
         }
         const serialized = new XMLSerializer().serializeToString(clone);
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${srcW}" height="${srcH}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="background:#f8f9fa;width:${srcW}px;height:${srcH}px;overflow:hidden;font-family:sans-serif;">${serialized}</div></foreignObject></svg>`;
@@ -273,6 +325,7 @@ export function createStudentVisualFallbackTracker({
     let activeStepKey = "";
     let failCount = 0;
     let lastTriggeredAt = 0;
+    let prevTriggeredAt = 0;
     let inFlight = false;
 
     return {
@@ -280,6 +333,7 @@ export function createStudentVisualFallbackTracker({
             activeStepKey = "";
             failCount = 0;
             lastTriggeredAt = 0;
+            prevTriggeredAt = 0;
             inFlight = false;
         },
         onStepChanged(stepKey) {
@@ -288,10 +342,14 @@ export function createStudentVisualFallbackTracker({
                 activeStepKey = next;
                 failCount = 0;
                 lastTriggeredAt = 0;
+                prevTriggeredAt = 0;
             }
         },
         setInFlight(value) {
             inFlight = Boolean(value);
+        },
+        rollbackCooldown() {
+            lastTriggeredAt = prevTriggeredAt;
         },
         recordFailureAndShouldTrigger(stepKey) {
             const key = String(stepKey || "");
@@ -300,6 +358,7 @@ export function createStudentVisualFallbackTracker({
                 activeStepKey = key;
                 failCount = 0;
                 lastTriggeredAt = 0;
+                prevTriggeredAt = 0;
             }
             failCount += 1;
             if (inFlight || failCount < failThreshold) {
@@ -309,6 +368,7 @@ export function createStudentVisualFallbackTracker({
             if (lastTriggeredAt && ts - lastTriggeredAt < cooldownMs) {
                 return false;
             }
+            prevTriggeredAt = lastTriggeredAt;
             lastTriggeredAt = ts;
             return true;
         },

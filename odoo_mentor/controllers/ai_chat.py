@@ -904,14 +904,25 @@ class AiChatController(http.Controller):
             return None, []
         lower = (error_text or "").lower()
         drop_keys = set()
-        if "label" in lower:
-            drop_keys.add("label")
-        if "is_optional" in lower:
-            drop_keys.add("is_optional")
-        if "hint" in lower:
-            drop_keys.add("hint")
+        for field in (
+            "label",
+            "is_optional",
+            "hint",
+            "visual_checkpoint",
+            "visual_criteria",
+            "reference_screenshot",
+        ):
+            if field in lower:
+                drop_keys.add(field)
         if not drop_keys:
-            drop_keys = {"label", "is_optional", "hint"}
+            drop_keys = {
+                "label",
+                "is_optional",
+                "hint",
+                "visual_checkpoint",
+                "visual_criteria",
+                "reference_screenshot",
+            }
         stripped_steps = []
         changed = False
         for step in steps:
@@ -940,16 +951,22 @@ class AiChatController(http.Controller):
         err, ctx = self._recording_proxy_context("odoo_mentor.group_odoo_tutor_expert")
         if err:
             return err
-        if not isinstance(actual_screenshot, str) or not actual_screenshot.strip():
-            return {"error": "actual_screenshot is required", "status": 422}
+        if (
+            not isinstance(actual_screenshot, str)
+            or not actual_screenshot.strip().startswith("data:image/")
+            or len(actual_screenshot.strip()) > 477891
+        ):
+            return {"error": "Valid actual_screenshot data URI (<= 350 KB) is required", "status": 422}
+        clean_ref = None
+        if isinstance(reference_screenshot, str) and reference_screenshot.strip():
+            stripped_ref = reference_screenshot.strip()
+            if not stripped_ref.startswith("data:image/") or len(stripped_ref) > 477891:
+                return {"error": "Invalid reference_screenshot data URI", "status": 422}
+            clean_ref = stripped_ref
         base_path, headers = ctx
         payload = {
-            "actual_screenshot": actual_screenshot[:520000],
-            "reference_screenshot": (
-                reference_screenshot[:520000]
-                if isinstance(reference_screenshot, str) and reference_screenshot.strip()
-                else None
-            ),
+            "actual_screenshot": actual_screenshot.strip(),
+            "reference_screenshot": clean_ref,
             "instruction": str(instruction or "")[:1000],
             "visual_criteria": (
                 str(visual_criteria)[:500]
@@ -970,7 +987,11 @@ class AiChatController(http.Controller):
             )
             return self._proxy_backend_response(response)
         except requests.RequestException:
-            return {"ok": False, "verdict": "uncertain", "confidence": 0.0, "degraded": True}
+            return {
+                "ok": False,
+                "data": {"verdict": "uncertain", "confidence": 0.0, "degraded": True},
+                "degraded": True,
+            }
 
     @http.route("/ai_chat/recording_drafts/save", type="jsonrpc", auth="user", methods=["POST"])
     def save_recording_draft_proxy(self, draft=None, **kwargs):

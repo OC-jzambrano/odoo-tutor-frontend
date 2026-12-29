@@ -58,5 +58,17 @@ describe("visual_check", () => {
         // Step changes -> resets fail counter
         tracker.onStepChanged("ex1:1");
         expect(tracker.recordFailureAndShouldTrigger("ex1:1")).toBe(false);
+
+        // inFlight guard blocks trigger, and rollbackCooldown restores cooldown on failed send
+        tracker.setInFlight(true);
+        expect(tracker.recordFailureAndShouldTrigger("ex1:1")).toBe(false);
+        tracker.setInFlight(false);
+        expect(tracker.recordFailureAndShouldTrigger("ex1:1")).toBe(true);
+        tracker.rollbackCooldown();
+        expect(tracker.recordFailureAndShouldTrigger("ex1:1")).toBe(true);
+
+        // reset() clears step state so restarting the same exercise starts fresh
+        tracker.reset();
+        expect(tracker.recordFailureAndShouldTrigger("ex1:1")).toBe(false);
     });
 });
