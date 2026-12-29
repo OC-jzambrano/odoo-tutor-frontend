@@ -4670,54 +4670,6 @@ export class AiSidebar extends Component {
         }
     }
 
-    async onStartRecommendedExercise(rec) {
-        const title = String(rec?.title || "").trim();
-        if (!title || this._startingRecommendedExercise || this.state.isLoading) return;
-        this._startingRecommendedExercise = true;
-        this.state.showProgressPanel = false;
-        this.state.showRecorderPanel = false;
-        try {
-            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-            if (this._isUnmounted) return;
-            window.dispatchEvent(new Event("resize"));
-            this._removeEmptyChatSuggestion?.();
-            this._ensureConversationVisible?.();
-            const segments = this.chatUiRef?.el?.querySelector(".nlux-chatSegments-container");
-            if (segments) {
-                segments.appendChild(this._buildManualSentItem(title));
-                requestAnimationFrame(() => this._scrollConversationToBottom?.());
-            }
-            const replyText = await this.batchText(title);
-            if (this._isUnmounted) return;
-            const cleanReply = String(replyText || "").trim();
-            if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
-                if (
-                    shouldQueueTutorMessage({
-                        aiChat: this.aiChat,
-                        isSidebarOpen: this._isSidebarOpen(),
-                    })
-                ) {
-                    this._queueTutorMessage(cleanReply, new Date().toISOString());
-                } else {
-                    const inserted = this._pushAssistantMessageToNlux(cleanReply);
-                    if (inserted) {
-                        this._lastInjectedTutorText = cleanReply;
-                        this._lastInjectedTutorAt = Date.now();
-                    }
-                }
-            }
-        } catch (err) {
-            if (!this._isUnmounted) {
-                this.notification?.add?.(
-                    err?.message || this.translate("Could not load your progress."),
-                    { type: "warning" }
-                );
-            }
-        } finally {
-            this._startingRecommendedExercise = false;
-        }
-    }
-
     async toggleRecorderPanel() {
         if (!this.state.canSeeRecorderToggle) return;
 
