@@ -2,7 +2,9 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
+import { _t } from "@web/core/l10n/translation";
 import { rpc } from "@web/core/network/rpc";
+import { buildChatWsError, resolveChatErrorTarget } from "./ws_error_routing";
 import { resolveHintBadgeAutoHideMs } from "./hint_hover";
 import { resolveTutorPlansUrl } from "./settings_navigation";
 import {
@@ -548,16 +550,18 @@ export const aiWsService = {
             }
           }
 
-          if (
-            data?.type === "error" &&
-            data?.code === "TRIAL_QUOTA_EXHAUSTED" &&
-            st.pendingChats.length
-          ) {
-            const entry = st.pendingChats.shift();
-            clearTimeout(entry.timer);
-            const quotaError = new Error(TRIAL_QUOTA_EXHAUSTED_MESSAGE);
-            quotaError.code = "TRIAL_QUOTA_EXHAUSTED";
-            entry.reject(quotaError);
+          if (data?.type === "error") {
+            const targetIdx = resolveChatErrorTarget(data, st.pendingChats);
+            if (targetIdx !== null) {
+              const [entry] = st.pendingChats.splice(targetIdx, 1);
+              clearTimeout(entry.timer);
+              entry.reject(
+                buildChatWsError(data, {
+                  quotaMessage: TRIAL_QUOTA_EXHAUSTED_MESSAGE,
+                  fallbackMessage: _t("Unexpected server error"),
+                })
+              );
+            }
           }
 
           // Capture backend session_id on connection establishment.
@@ -637,8 +641,8 @@ export const aiWsService = {
             return;
           }
 
-          // Resolve pending FIFO chat requests.
-          if (st.pendingChats.length) {
+          // Resolve pending FIFO chat requests (skip error frames already routed above).
+          if (data?.type !== "error" && st.pendingChats.length) {
             const entry = st.pendingChats[0];
 
             if (isChatPartial(data)) {
@@ -726,8 +730,12 @@ export const aiWsService = {
       await connect();
       const installed_modules = await getInstalledModules();
       const lang = st.userLang || detectOdooUserLang({ wsConfig });
+      const chatRequestId =
+        (typeof payloadExtra?.request_id === "string" && payloadExtra.request_id.trim()) ||
+        `chat-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       const payload = {
         ...payloadExtra,
+        request_id: chatRequestId,
         type: "chat",
         message,
         ...(lang ? { lang } : {}),
@@ -746,7 +754,7 @@ export const aiWsService = {
           reject(new Error("WS timeout waiting for response"));
         }, timeoutMs);
 
-        st.pendingChats.push({ resolve, reject, timer });
+        st.pendingChats.push({ requestId: chatRequestId, resolve, reject, timer });
         window.aiTutorSend(payload);
       });
     }
