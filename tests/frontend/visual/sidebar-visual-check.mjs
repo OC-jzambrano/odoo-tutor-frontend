@@ -848,10 +848,19 @@ const SCENARIOS = [
     name: "recorder-exercises-dark", kind: "recorder", exercises: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
+    name: "recorder-exercises-mobile", kind: "recorder", exercises: true, theme: "light", viewport: { width: 320, height: 840 }, sidebarWidth: "320px",
+  },
+  {
     name: "recorder-ai-creator-light", kind: "recorder", aiCreator: true, theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
     name: "recorder-ai-creator-dark", kind: "recorder", aiCreator: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
+    name: "progress-panel-light", kind: "progress", theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
+    name: "progress-panel-dark", kind: "progress", theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
     name: "recorder-panel-dark",
@@ -1083,6 +1092,106 @@ function buildOnboardingPanelHtml({
 </html>`;
 }
 
+function buildProgressPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
+  const isDark = theme === "dark";
+  const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: ${isDark ? "#0b101b" : "#f1f5f9"};
+  }
+  body { font-size: 0.875rem; }
+  .d-flex { display: flex !important; }
+  .flex-column { flex-direction: column !important; }
+  .flex-grow-1 { flex-grow: 1; }
+  .h-100 { height: 100%; }
+  .gap-2 { gap: 0.5rem; }
+  .small { font-size: 0.875rem; }
+  .offcanvas { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1050; visibility: visible; transform: none; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; cursor: pointer; font: inherit; }
+  ${sidebarCss}
+</style>
+</head>
+<body>
+  <div class="offcanvas offcanvas-end d-flex flex-column show ${themeClass}" id="offcanvasAiSidebar" style="width: ${sidebarWidth};">
+    <div class="offcanvas-header ai-sidebar-header">
+      <div class="ai-sidebar-header-main">
+        <div class="ai-sidebar-brand">
+          <span class="ai-sidebar-brand-mark">💬</span>
+          <div class="ai-sidebar-brand-copy">
+            <h5 class="offcanvas-title" style="margin:0;">Odoo Tutor</h5>
+            <div class="ai-sidebar-subtitle">Learning progress and team adoption</div>
+          </div>
+        </div>
+      </div>
+      <div class="ai-sidebar-header-actions">
+        <button type="button" class="btn ai-sidebar-progress-toggle is-active" data-testid="progress-toggle-btn">Back to chat</button>
+        <button type="button" class="btn ai-sidebar-recorder-toggle">Record an exercise</button>
+      </div>
+    </div>
+    <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column">
+      <div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100">
+        <div class="o_ai_progress_panel flex-grow-1 d-flex flex-column h-100">
+          <div class="ai-progress-header">
+            <div class="ai-progress-tabs" role="tablist">
+              <button type="button" role="tab" class="btn btn-sm btn-dark" data-testid="progress-tab-active">My progress</button>
+              <button type="button" role="tab" class="btn btn-sm btn-outline-secondary">Team adoption</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary">↻</button>
+          </div>
+          <div class="ai-progress-scroll flex-grow-1">
+            <div class="ai-progress-hero">
+              <div class="ai-progress-hero-top">
+                <div>
+                  <div class="ai-progress-hero-pct">68%</div>
+                  <div class="ai-progress-hero-sub">17/25 exercises completed</div>
+                </div>
+                <span class="ai-progress-streak-pill">Streak: 5 d</span>
+              </div>
+              <div class="ai-progress-bar"><div class="ai-progress-bar-fill" style="width: 68%;"></div></div>
+              <div class="ai-progress-kpi-row">
+                <div class="ai-progress-mini-kpi"><span class="ai-progress-mini-kpi-val">12</span><span class="ai-progress-mini-kpi-lbl">Mastered</span></div>
+                <div class="ai-progress-mini-kpi"><span class="ai-progress-mini-kpi-val">3</span><span class="ai-progress-mini-kpi-lbl">In progress</span></div>
+                <div class="ai-progress-mini-kpi"><span class="ai-progress-mini-kpi-val">3m 20s</span><span class="ai-progress-mini-kpi-lbl">Avg time</span></div>
+              </div>
+            </div>
+            <div class="ai-progress-card">
+              <div class="ai-progress-section-title">Progress by module</div>
+              <div class="ai-progress-mod-row">
+                <div class="d-flex justify-content-between align-items-center gap-2" style="justify-content: space-between; align-items: center;">
+                  <span class="small" style="font-weight:600;">Sales</span>
+                  <div class="d-flex align-items-center gap-2" style="align-items: center;">
+                    <span class="small text-muted">6/6</span>
+                    <span class="ai-progress-badge is-completed" data-testid="progress-completed-badge">Completed</span>
+                  </div>
+                </div>
+                <div class="ai-progress-bar is-thin" style="margin-top:4px;"><div class="ai-progress-bar-fill" style="width: 100%;"></div></div>
+              </div>
+            </div>
+            <div class="ai-progress-team-filters">
+              <button type="button" class="btn btn-sm btn-dark" data-testid="progress-days-active">30d</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary">90d</button>
+              <button type="button" class="btn btn-sm btn-outline-primary">Export CSV</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 async function run() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const browser = await chromium.launch();
@@ -1119,9 +1228,11 @@ async function run() {
             ? buildSpotlightHtml()
             : scenario.kind === "recorder"
               ? buildRecorderPanelHtml(scenario)
-              : scenario.kind === "onboarding"
-                ? buildOnboardingPanelHtml(scenario)
-                : buildFixtureHtml(scenario);
+              : scenario.kind === "progress"
+                ? buildProgressPanelHtml(scenario)
+                : scenario.kind === "onboarding"
+                  ? buildOnboardingPanelHtml(scenario)
+                  : buildFixtureHtml(scenario);
       await page.setContent(html, { waitUntil: "load" });
       if (scenario.review) {
         await page.evaluate(() => {
@@ -1359,6 +1470,45 @@ async function run() {
             minContrast,
             leftMarginPx,
             rightMarginPx,
+            horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
+          };
+        });
+      } else if (scenario.kind === "progress") {
+        await page.locator("#offcanvasAiSidebar").screenshot({ path: screenshotPath });
+        metrics = await page.evaluate(() => {
+          const sidebar = document.querySelector("#offcanvasAiSidebar");
+          const toggleBtn = document.querySelector('[data-testid="progress-toggle-btn"]');
+          const daysBtn = document.querySelector('[data-testid="progress-days-active"]');
+          const completedBadge = document.querySelector('[data-testid="progress-completed-badge"]');
+          const toggleStyle = getComputedStyle(toggleBtn);
+          const daysStyle = getComputedStyle(daysBtn);
+          const badgeStyle = getComputedStyle(completedBadge);
+          const rect = toggleBtn.getBoundingClientRect();
+          const sidebarRect = sidebar.getBoundingClientRect();
+          const parseRgb = (v) => (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+          const lum = ([r, g, b]) => {
+            const ch = [r, g, b].map((x) => {
+              const c = x / 255;
+              return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+          };
+          const fg = lum(parseRgb(toggleStyle.color));
+          const bg = lum(parseRgb(toggleStyle.backgroundColor));
+          const toggleContrast = Number(((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)).toFixed(2));
+          return {
+            quotaBtn: {
+              color: toggleStyle.color,
+              backgroundColor: toggleStyle.backgroundColor,
+              whiteSpace: "normal",
+              height: Math.round(rect.height),
+              width: Math.round(rect.width),
+              fitsBubble: toggleContrast >= 4.5 && daysStyle.backgroundColor !== "rgb(37, 99, 235)" && badgeStyle.color !== "rgb(147, 197, 253)" && badgeStyle.color !== "rgb(37, 99, 235)",
+              fitsSidebar: rect.right <= sidebarRect.right + 1,
+            },
+            toggleContrast,
+            daysBtnBg: daysStyle.backgroundColor,
+            completedBadgeColor: badgeStyle.color,
             horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
           };
         });
