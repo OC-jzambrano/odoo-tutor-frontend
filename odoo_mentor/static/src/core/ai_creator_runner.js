@@ -264,6 +264,53 @@ export function clearCreatorDomMarkers(doc = globalThis.document) {
  * Strictly ignores #offcanvasAiSidebar, tutor overlays, and sensitive/password inputs.
  * Emits schema-compliant DomElementCandidate.kind values matching backend Literal enum.
  */
+const OWL_DROPDOWN_ITEM_SELECTOR = [
+    ".o-dropdown--menu .o-dropdown-item",
+    ".o-dropdown--menu .dropdown-item",
+    ".o-dropdown--menu [role='menuitem']",
+    ".dropdown-menu.show .dropdown-item",
+    ".o_popover .o-dropdown-item",
+    ".o_popover .dropdown-item",
+    "[role='menu'] .dropdown-item",
+    "[role='menu'] [role='menuitem']",
+].join(", ");
+
+const NON_TEXT_INPUT_TYPES = new Set([
+    "checkbox",
+    "radio",
+    "hidden",
+    "file",
+    "button",
+    "submit",
+    "reset",
+    "image",
+]);
+
+function isUsableDropdownItem(el) {
+    if (!el || el.disabled) return false;
+    if (el.classList?.contains("disabled") || el.getAttribute?.("aria-disabled") === "true") {
+        return false;
+    }
+    if (el.closest?.(".o-autocomplete--dropdown-menu, .ui-autocomplete")) {
+        return false;
+    }
+    return true;
+}
+
+function findOwnWidgetInput(widget) {
+    const rawList = widget?.querySelectorAll?.("input, textarea, select");
+    const candidates = rawList && rawList.length > 0
+        ? Array.from(rawList)
+        : [widget?.querySelector?.("input, textarea, select")].filter(Boolean);
+    for (const node of candidates) {
+        const ownerWidget = node.closest?.(".o_field_widget[name]");
+        if (ownerWidget && ownerWidget !== widget) continue;
+        if (!isElementVisible(node)) continue;
+        return node;
+    }
+    return null;
+}
+
 export async function observeOdooScreenForCreator({
     includeScreenshot = true,
     currentModel = null,
@@ -276,14 +323,43 @@ export async function observeOdooScreenForCreator({
 
     const elements = [];
     const seen = new Set();
+    const seenDropdowns = [];
     const pushEl = (el, meta) => {
         if (!el || seen.has(el) || elements.length >= 60 || isTutorElement(el) || !isElementVisible(el)) {
             return;
+        }
+        if (meta.kind === "dropdown_item") {
+            if (!isUsableDropdownItem(el)) return;
+            if (seenDropdowns.some((prev) => prev.contains?.(el) || el.contains?.(prev))) {
+                return;
+            }
+            seenDropdowns.push(el);
         }
         seen.add(el);
         const index = elements.length;
         el.setAttribute("data-ai-creator-idx", String(index));
         elements.push({ index, ...meta });
+    };
+
+    const collectDropdownItems = () => {
+        for (const el of doc.querySelectorAll(OWL_DROPDOWN_ITEM_SELECTOR)) {
+            const xmlid = cleanText(el.getAttribute("data-menu-xmlid"), 120) || null;
+            const name = cleanText(el.getAttribute("name"), 80) || null;
+            const label = cleanText(
+                el.getAttribute("aria-label") || el.textContent || el.getAttribute("title") || name,
+                80
+            );
+            if (!label) continue;
+            pushEl(el, {
+                kind: "dropdown_item",
+                label,
+                name,
+                xmlid,
+                field_type: null,
+                current_value: null,
+                is_active: el.classList?.contains("active") || false,
+            });
+        }
     };
 
     const modals = Array.from(
@@ -306,6 +382,7 @@ export async function observeOdooScreenForCreator({
                 ? activeModalTitle
                 : cleanText(modal.querySelector(".modal-body")?.textContent || modal.textContent, 260);
         }
+        collectDropdownItems();
         for (const btn of modal.querySelectorAll(".modal-footer button, .o_form_button_save")) {
             pushEl(btn, {
                 kind: "modal_button",
@@ -318,8 +395,8 @@ export async function observeOdooScreenForCreator({
             });
         }
         for (const w of modal.querySelectorAll(".o_field_widget[name]")) {
-            const inp = w.querySelector("input, textarea, select");
-            if (!inp || !isElementVisible(inp) || isSensitiveCreatorField(w, inp)) continue;
+            const inp = findOwnWidgetInput(w);
+            if (!inp || isSensitiveCreatorField(w, inp)) continue;
             const name = cleanText(w.getAttribute("name"), 80);
             const lblEl = findLabelForInput(modal, inp);
             const label = cleanText(lblEl?.textContent || inp.placeholder || name, 80);
@@ -337,10 +414,10 @@ export async function observeOdooScreenForCreator({
         }
     } else {
         const root = doc.querySelector(".o_action_manager") || doc.body;
+        collectDropdownItems();
         const navSelectors = [
             { sel: ".o_main_navbar .o_menu_sections button", scope: doc, kind: "menu" },
             { sel: ".o_main_navbar .o_menu_sections a", scope: doc, kind: "menu" },
-            { sel: ".dropdown-menu.show .dropdown-item", scope: doc, kind: "dropdown_item" },
             { sel: ".o_control_panel .o_list_button_add", scope: root, kind: "button" },
             { sel: ".o_control_panel .o-kanban-button-new", scope: root, kind: "button" },
             { sel: ".o_control_panel .o_form_button_save", scope: root, kind: "button" },
@@ -379,8 +456,8 @@ export async function observeOdooScreenForCreator({
         for (const w of root.querySelectorAll(
             ".o_form_view .o_field_widget[name], .o_kanban_quick_create .o_field_widget[name]"
         )) {
-            const inp = w.querySelector("input, textarea, select");
-            if (!inp || !isElementVisible(inp) || isSensitiveCreatorField(w, inp)) continue;
+            const inp = findOwnWidgetInput(w);
+            if (!inp || isSensitiveCreatorField(w, inp)) continue;
             const name = cleanText(w.getAttribute("name"), 80);
             const lblEl = findLabelForInput(root, inp);
             const label = cleanText(lblEl?.textContent || inp.placeholder || name, 80);
@@ -439,26 +516,71 @@ export async function observeOdooScreenForCreator({
     };
 }
 
+function isEditableTextControl(node, { allowSelect = true, allowTextarea = true } = {}) {
+    if (!node || isTutorElement(node) || !isElementVisible(node)) return false;
+    if (node.disabled || node.readOnly) return false;
+    const tag = String(node.tagName || "").toUpperCase();
+    if (tag === "INPUT") {
+        const type = String(node.type || node.getAttribute?.("type") || "text").toLowerCase();
+        if (NON_TEXT_INPUT_TYPES.has(type)) return false;
+    } else if (tag === "TEXTAREA") {
+        if (!allowTextarea) return false;
+    } else if (tag === "SELECT") {
+        if (!allowSelect) return false;
+    } else {
+        return false;
+    }
+    const widget = node.closest?.(".o_field_widget");
+    return !isSensitiveCreatorField(widget, node);
+}
+
+function resolveEditableInput(el, opts = {}) {
+    if (!el) return null;
+    if (isEditableTextControl(el, opts)) return el;
+    const rawList = el.querySelectorAll?.("input, textarea, select");
+    const candidates = rawList && rawList.length > 0
+        ? Array.from(rawList)
+        : [el.querySelector?.("input, textarea, select")].filter(Boolean);
+    for (const node of candidates) {
+        if (isEditableTextControl(node, opts)) return node;
+    }
+    return null;
+}
+
 function setNativeInputValue(el, value) {
     const strVal = String(value ?? "");
-    const win = globalThis.window;
+    const tag = String(el?.tagName || "").toUpperCase();
+    const win = el?.ownerDocument?.defaultView || globalThis.window;
     const proto =
-        el.tagName === "TEXTAREA"
+        tag === "TEXTAREA"
             ? win?.HTMLTextAreaElement?.prototype
-            : el.tagName === "SELECT"
+            : tag === "SELECT"
               ? win?.HTMLSelectElement?.prototype
-              : win?.HTMLInputElement?.prototype;
+              : tag === "INPUT"
+                ? win?.HTMLInputElement?.prototype
+                : null;
     const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, "value") : null;
+    let wrote = false;
     if (descriptor?.set) {
-        descriptor.set.call(el, strVal);
-    } else {
+        try {
+            descriptor.set.call(el, strVal);
+            wrote = true;
+        } catch {
+            if (el && "value" in el) {
+                el.value = strVal;
+                wrote = true;
+            }
+        }
+    } else if (el && "value" in el) {
         el.value = strVal;
+        wrote = true;
     }
     const EventCtor = globalThis.Event;
-    if (EventCtor) {
+    if (wrote && EventCtor && el?.dispatchEvent) {
         el.dispatchEvent(new EventCtor("input", { bubbles: true }));
         el.dispatchEvent(new EventCtor("change", { bubbles: true }));
     }
+    return wrote;
 }
 
 async function dismissOdooErrorModalIfPresent() {
@@ -502,84 +624,127 @@ export async function executeCreatorDomAction(
         return { succeeded: false, error: "Aborted", candidate };
     }
 
+    const actionType = action?.action_type;
+    let resolvedTarget = el;
+    if (actionType === "fill") {
+        resolvedTarget = resolveEditableInput(el);
+        if (!resolvedTarget) {
+            return {
+                succeeded: false,
+                error: `Target element <${el.tagName || "unknown"}> is not an editable input`,
+                candidate,
+            };
+        }
+    } else if (actionType === "select_many2one") {
+        resolvedTarget = resolveEditableInput(el, { allowSelect: false, allowTextarea: false });
+        if (!resolvedTarget) {
+            return {
+                succeeded: false,
+                error: `Target element <${el.tagName || "unknown"}> is not a many2one input`,
+                candidate,
+            };
+        }
+    } else if (actionType === "press_enter") {
+        const editableEl = resolveEditableInput(el);
+        if (action.value && !editableEl) {
+            return {
+                succeeded: false,
+                error: `Target element <${el.tagName || "unknown"}> is not an editable input`,
+                candidate,
+            };
+        }
+        resolvedTarget = editableEl || el;
+    } else if (actionType !== "click" && actionType !== "checkbox") {
+        return {
+            succeeded: false,
+            error: `Unsupported action_type "${actionType}"`,
+            candidate,
+        };
+    }
+
     if (showCursor) {
-        await showBlueCursorRipple(el, { isAborted });
+        await showBlueCursorRipple(resolvedTarget, { isAborted });
     }
     if (isAborted?.()) {
         return { succeeded: false, error: "Aborted", candidate };
     }
 
-    if (action.action_type === "click") {
-        const isKanbanAdd = Boolean(el.closest(".o_kanban_quick_create") && el.classList.contains("o_kanban_add"));
-        el.click();
-        await sleep(candidate.kind === "button" ? 1100 : 700);
-        await waitForLoadingHidden(5000);
-        await sleep(250);
-        if (isKanbanAdd) {
-            const quickCreate = doc.querySelector(".o_kanban_quick_create");
-            const hasErr = doc.querySelector(".o_error_dialog, .o_warning_dialog, .o_field_invalid");
-            if (!hasErr && quickCreate && isElementVisible(quickCreate)) {
-                const KeyboardEventCtor = globalThis.KeyboardEvent;
-                if (KeyboardEventCtor) {
-                    doc.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Escape", bubbles: true }));
+    try {
+        if (actionType === "click") {
+            const isKanbanAdd = Boolean(el.closest(".o_kanban_quick_create") && el.classList.contains("o_kanban_add"));
+            el.click();
+            await sleep(candidate.kind === "button" ? 1100 : 700);
+            await waitForLoadingHidden(5000);
+            await sleep(250);
+            if (isKanbanAdd) {
+                const quickCreate = doc.querySelector(".o_kanban_quick_create");
+                const hasErr = doc.querySelector(".o_error_dialog, .o_warning_dialog, .o_field_invalid");
+                if (!hasErr && quickCreate && isElementVisible(quickCreate) && globalThis.KeyboardEvent) {
+                    doc.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+                    await sleep(350);
                 }
-                await sleep(350);
             }
-        }
-    } else if (action.action_type === "fill") {
-        el.focus?.();
-        el.click?.();
-        if (el.tagName.toLowerCase() === "select") {
-            const targetText = String(action.value ?? "").toLowerCase();
-            const matched = Array.from(el.options || []).find(
-                (o) => o.text.toLowerCase().includes(targetText) || o.value.toLowerCase() === targetText
+        } else if (actionType === "fill") {
+            resolvedTarget.focus?.();
+            resolvedTarget.click?.();
+            if (String(resolvedTarget.tagName || "").toLowerCase() === "select") {
+                const targetText = String(action.value ?? "").toLowerCase();
+                const matched = Array.from(resolvedTarget.options || []).find(
+                    (o) => o.text.toLowerCase().includes(targetText) || o.value.toLowerCase() === targetText
+                );
+                setNativeInputValue(resolvedTarget, matched ? matched.value : resolvedTarget.options?.[1]?.value || "");
+            } else {
+                setNativeInputValue(resolvedTarget, action.value ?? "");
+                resolvedTarget.blur?.();
+            }
+            await sleep(400);
+        } else if (actionType === "select_many2one") {
+            resolvedTarget.focus?.();
+            resolvedTarget.click?.();
+            if (action.value) {
+                setNativeInputValue(resolvedTarget, action.value);
+            }
+            await sleep(650);
+            if (isAborted?.()) {
+                return { succeeded: false, error: "Aborted", candidate };
+            }
+            const opts = Array.from(
+                doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
+            ).filter(
+                (o) =>
+                    !isTutorElement(o) &&
+                    isElementVisible(o) &&
+                    !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
             );
-            setNativeInputValue(el, matched ? matched.value : el.options?.[1]?.value || "");
-        } else {
-            setNativeInputValue(el, action.value ?? "");
-            el.blur?.();
-        }
-        await sleep(400);
-    } else if (action.action_type === "select_many2one") {
-        el.focus?.();
-        el.click?.();
-        if (action.value) {
-            setNativeInputValue(el, action.value);
-        }
-        await sleep(650);
-        const opts = Array.from(
-            doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
-        ).filter(
-            (o) =>
-                !isTutorElement(o) &&
-                isElementVisible(o) &&
-                !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
-        );
-        if (opts[0]) {
-            if (showCursor) await showBlueCursorRipple(opts[0], { isAborted });
-            opts[0].click();
-        } else {
-            const KeyboardEventCtor = globalThis.KeyboardEvent;
-            if (KeyboardEventCtor) {
-                el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "ArrowDown", bubbles: true }));
-                el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
+            if (opts[0]) {
+                if (showCursor) await showBlueCursorRipple(opts[0], { isAborted });
+                if (isAborted?.()) {
+                    return { succeeded: false, error: "Aborted", candidate };
+                }
+                opts[0].click();
+            } else if (globalThis.KeyboardEvent) {
+                resolvedTarget.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+                resolvedTarget.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
             } else {
                 return { succeeded: false, error: "No autocomplete option available", candidate };
             }
+            await sleep(500);
+        } else if (actionType === "checkbox") {
+            el.click();
+            await sleep(350);
+        } else if (actionType === "press_enter") {
+            resolvedTarget.focus?.();
+            if (action.value) {
+                setNativeInputValue(resolvedTarget, action.value);
+            }
+            if (globalThis.KeyboardEvent) {
+                resolvedTarget.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+                resolvedTarget.dispatchEvent(new globalThis.KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
+            }
+            await sleep(600);
         }
-        await sleep(500);
-    } else if (action.action_type === "checkbox") {
-        el.click();
-        await sleep(350);
-    } else if (action.action_type === "press_enter") {
-        el.focus?.();
-        if (action.value) setNativeInputValue(el, action.value);
-        const KeyboardEventCtor = globalThis.KeyboardEvent;
-        if (KeyboardEventCtor) {
-            el.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
-            el.dispatchEvent(new KeyboardEventCtor("keyup", { key: "Enter", bubbles: true }));
-        }
-        await sleep(600);
+    } catch (err) {
+        return { succeeded: false, error: err?.message || String(err), candidate };
     }
 
     const errText = await dismissOdooErrorModalIfPresent();
@@ -700,7 +865,9 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
     if (!targetEl && label) {
         for (const sc of scopes) {
             targetEl = Array.from(
-                sc.querySelectorAll("button, a, .dropdown-item, .o_menu_sections button, .o_menu_sections a")
+                sc.querySelectorAll(
+                    "button, a, .dropdown-item, .o-dropdown-item, [role='menuitem'], .o_menu_sections button, .o_menu_sections a"
+                )
             ).find(
                 (el) =>
                     !isTutorElement(el) &&
