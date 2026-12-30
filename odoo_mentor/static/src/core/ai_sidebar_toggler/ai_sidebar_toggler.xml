@@ -153,8 +153,31 @@
                             </span>
                         </div>
 
-                        <div class="ai-owl-preview-text ai-owl-dry-run-instruction"
-                             t-out="this.state.dryRun.step.instruction"/>
+                        <div class="ai-owl-preview-text ai-owl-dry-run-instruction">
+                            <t t-foreach="this.dryRunSegments" t-as="seg" t-key="seg_index">
+                                <t t-if="seg.isCopy">
+                                    <span
+                                        class="ai-copy-value"
+                                        t-att-class="{ 'is-copied': this.state.previewCopiedText === seg.text }"
+                                        t-att-data-copy-text="seg.text"
+                                        role="button"
+                                        tabindex="0"
+                                        t-att-title="this.state.previewCopiedText === seg.text ? this.translate('Copied!') : seg.copyLabel"
+                                        t-att-aria-label="seg.copyLabel"
+                                        t-on-click="(ev) => this.onCopyPreviewSegment(seg, ev)"
+                                        t-on-mousedown.stop.prevent="this.noop"
+                                        t-on-touchstart.stop.prevent="this.noop"
+                                        t-out="seg.text"
+                                    />
+                                </t>
+                                <t t-elif="seg.isBold">
+                                    <strong t-out="seg.text"/>
+                                </t>
+                                <t t-else="">
+                                    <t t-out="seg.text"/>
+                                </t>
+                            </t>
+                        </div>
 
                         <div t-if="this.state.dryRun.alreadySatisfied"
                              class="ai-owl-dry-run-satisfied"
