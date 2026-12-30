@@ -2,12 +2,12 @@
 
   <!-- Language Toggle (Pure Bootstrap Tabs — No JS required, Odoo Apps Store & sanitizer safe) -->
   <div style="margin:18px 0 12px 0;text-align:center;">
-    <ul class="nav nav-pills justify-content-center" id="odooTutorLangTabs" role="tablist" style="display:inline-flex;gap:6px;padding:5px;background:#f3eef6;border:1px solid #e2d6ea;border-radius:999px;">
+    <ul class="nav nav-pills justify-content-center" id="odooTutorLangTabs" role="tablist" aria-label="Language" style="display:inline-flex;gap:6px;padding:5px;margin:0;background-color:#f3eef6;background:#f3eef6;border:1px solid #e2d6ea;border-radius:999px;--bs-nav-link-color:#475569;--bs-nav-link-hover-color:#714b67;--bs-nav-pills-link-active-color:#ffffff;--bs-nav-pills-link-active-bg:#714b67;--bs-nav-pills-border-radius:999px;">
       <li class="nav-item" role="presentation" style="list-style:none;">
-        <a class="nav-link active" id="ot-tab-en" data-bs-toggle="tab" data-toggle="tab" href="#ot-lang-en" role="tab" aria-controls="ot-lang-en" aria-selected="true" style="border-radius:999px;padding:6px 18px;font-size:13px;font-weight:700;text-decoration:none;">&#127468;&#127463; English</a>
+        <a class="nav-link active" id="ot-tab-en" data-bs-toggle="tab" data-toggle="tab" href="#ot-lang-en" role="tab" aria-controls="ot-lang-en" aria-selected="true" style="border-radius:999px;padding:6px 18px;font-size:13px;font-weight:700;text-decoration:none;">EN &middot; English</a>
       </li>
       <li class="nav-item" role="presentation" style="list-style:none;">
-        <a class="nav-link" id="ot-tab-es" data-bs-toggle="tab" data-toggle="tab" href="#ot-lang-es" role="tab" aria-controls="ot-lang-es" aria-selected="false" style="border-radius:999px;padding:6px 18px;font-size:13px;font-weight:700;text-decoration:none;">&#127466;&#127480; Espa&ntilde;ol</a>
+        <a class="nav-link" id="ot-tab-es" data-bs-toggle="tab" data-toggle="tab" href="#ot-lang-es" role="tab" aria-controls="ot-lang-es" aria-selected="false" style="border-radius:999px;padding:6px 18px;font-size:13px;font-weight:700;text-decoration:none;">ES &middot; Espa&ntilde;ol</a>
       </li>
     </ul>
   </div>
@@ -15,7 +15,7 @@
   <div class="tab-content" id="odooTutorLangContent">
 
     <!-- ===================== ENGLISH ===================== -->
-    <div class="tab-pane fade show active" id="ot-lang-en" role="tabpanel" aria-labelledby="ot-tab-en">
+    <div class="tab-pane fade show active" id="ot-lang-en" lang="en" role="tabpanel" aria-labelledby="ot-tab-en">
 
       <!-- Hero Section & Promo Walkthrough GIF -->
       <div style="margin:24px 0 52px 0;text-align:center;">
@@ -299,7 +299,7 @@
     </div>
 
     <!-- ===================== ESPAÑOL ===================== -->
-    <div class="tab-pane fade" id="ot-lang-es" role="tabpanel" aria-labelledby="ot-tab-es">
+    <div class="tab-pane fade" id="ot-lang-es" lang="es" role="tabpanel" aria-labelledby="ot-tab-es">
 
       <!-- Hero Section & Promo Walkthrough GIF -->
       <div style="margin:24px 0 52px 0;text-align:center;">
@@ -462,7 +462,7 @@
                 <li>Aplicar un descuento global del 5% en un presupuesto existente</li>
                 <li>Activar Tarifas y crear una tarifa VIP con 10% de descuento</li>
                 <li>Crear un cliente empresa B2B con correo de facturaci&oacute;n</li>
-                <li>Configurar una direcci&oacute;n de entrega hija en un cliente</li>
+                <li>Configurar un contacto de direcci&oacute;n de entrega en un cliente</li>
               </ul>
             </div>
           </div>
