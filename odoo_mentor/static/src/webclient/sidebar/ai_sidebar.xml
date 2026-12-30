@@ -450,6 +450,9 @@
                                                     <t t-out="this.translate('All')"/>
                                                 </button>
                                             </div>
+                                            <span t-if="this.state.explorerExercises.length"
+                                                  class="o_ai_rec_ex_total_badge"
+                                                  t-out="this.filteredExplorerExercises.length === this.state.explorerExercises.length ? this.filteredExplorerExercises.length : (this.filteredExplorerExercises.length + '/' + this.state.explorerExercises.length)"/>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-secondary o_ai_rec_ghost_btn"
                                                     t-att-disabled="this.state.explorerLoading"
@@ -520,7 +523,10 @@
                                                      role="button"
                                                      tabindex="0"
                                                      t-on-click.stop.prevent="() => this.inspectExplorerExercise(ex)">
-                                                    <div class="o_ai_rec_ex_title" t-out="ex.title"/>
+                                                    <div class="o_ai_rec_ex_title_row">
+                                                        <span class="o_ai_rec_ex_index" t-out="'#' + (ex_index + 1)"/>
+                                                        <div class="o_ai_rec_ex_title" t-out="ex.title"/>
+                                                    </div>
                                                     <div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap">
                                                         <span class="o_ai_rec_ex_chip" t-out="ex.module"/>
                                                         <span t-if="ex.version" class="o_ai_rec_ex_chip" t-out="'v' + ex.version"/>
@@ -544,6 +550,15 @@
                                                 </div>
 
                                                 <div class="o_ai_rec_ex_actions d-flex align-items-center gap-1 flex-wrap mt-2">
+                                                    <button t-if="ex.status === 'published' or (ex.canEdit and ex.stepCount &gt; 0)"
+                                                            type="button"
+                                                            class="btn btn-sm btn-primary py-0 px-2 o_ai_rec_ex_try_btn"
+                                                            t-att-disabled="!!this.state.explorerTryingId"
+                                                            t-on-click.stop.prevent="() => this.tryExplorerExercise(ex)">
+                                                        <i class="oi me-1" data-icon="play_arrow" aria-hidden="true"/>
+                                                        <t t-if="this.state.explorerTryingId === ex.id" t-out="this.translate('Starting...')"/>
+                                                        <t t-else="" t-out="this.translate('Try exercise')"/>
+                                                    </button>
                                                     <t t-if="ex.readOnly or (!ex.canEdit and !ex.canDelete)">
                                                         <button type="button"
                                                                 class="btn btn-sm btn-outline-secondary py-0 px-2"
