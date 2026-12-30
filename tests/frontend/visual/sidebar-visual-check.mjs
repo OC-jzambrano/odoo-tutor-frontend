@@ -573,23 +573,19 @@ function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}
           <div class="o_ai_recorder_left">
             <span class="o_ai_rec_title">Recorder</span>
           </div>
-          <div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-dark">Record</button><button class="btn btn-sm btn-outline-secondary">Review</button></div></div>
+          <div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-dark">Record</button><button class="btn btn-sm btn-outline-secondary">Review</button><button class="btn btn-sm btn-outline-secondary">Exercises</button><button class="btn btn-sm btn-outline-secondary">AI Creator</button></div></div>
         </div>
-        <div class="o_ai_recorder_meta d-flex flex-column gap-2">
-          <div>
+        <div class="o_ai_recorder_meta">
+          <div class="o_ai_recorder_field">
             <label class="form-label small mb-1">Exercise title</label>
             <input type="text" class="form-control form-control-sm" placeholder="e.g. Create a sales quotation" />
           </div>
-          <div>
+          <div class="o_ai_recorder_field">
             <label class="form-label small mb-1">Odoo app / module</label>
             <select class="form-select form-select-sm" data-testid="recorder-module-select">
               <option value="" selected>Select app / module...</option>
               ${optionsHtml}
             </select>
-          </div>
-          <div class="o_ai_rec_meta_row">
-            <span class="lbl">Session ID:</span>
-            <span class="val">694dd5de-0c7f-4c68</span>
           </div>
         </div>
         <div class="o_ai_recorder_capture_actions"><button class="btn btn-sm btn-success">✓ Finish capture</button><button class="btn btn-sm btn-secondary">Ⅱ Pause</button><button class="btn btn-sm btn-danger">Discard</button></div>
@@ -601,8 +597,8 @@ function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}
               <span class="o_ai_rec_suspect_count_pill" data-testid="recorder-suspect-count">⚠ 2 possible extra steps</span>
             </div>
             <div class="o_ai_recorder_draft_actions">
-              <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_polish_btn" data-testid="recorder-polish-btn" style="border-radius: 6px; padding: 2px 8px; font-size: 12px;">✨ Polish with AI</button>
-              <button type="button" class="btn btn-sm btn-outline-primary" style="border: 1px solid #3b82f6; border-radius: 6px; padding: 2px 8px; font-size: 12px; color: ${isDark ? '#93c5fd' : '#1d4ed8'};">▶ Test exercise</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_polish_btn" data-testid="recorder-polish-btn">✨ Polish with AI</button>
+              <button type="button" class="btn btn-sm btn-outline-primary">▶ Test exercise</button>
               <button class="btn btn-sm btn-success">Save for later review</button>
             </div>
           </div>
@@ -630,10 +626,10 @@ function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}
                 <span class="o_ai_rec_step_num">1</span>
                 <input type="text" class="form-control form-control-sm o_ai_rec_step_input" value="Open Accounting" />
                 <button class="o_ai_rec_optional_pill">Optional</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn" data-testid="recorder-locate-btn" title="Locate element on screen" style="border: 1px solid #94a3b8; border-radius: 4px; color: ${isDark ? '#cbd5e1' : '#475569'};">⌖</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" title="Remove step" style="border: 1px solid #ef4444; border-radius: 4px; padding: 0.25rem 0.45rem; line-height: 1; color: #ef4444;">×</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn" data-testid="recorder-locate-btn" title="Locate element on screen">⌖</button>
+                <button type="button" class="btn btn-sm btn-outline-danger o_ai_rec_delete_btn" title="Remove step">×</button>
               </div>
-              <div class="line2 small" style="color: ${isDark ? '#94a3b8' : '#64748b'}; font-size: 12px;">
+              <div class="line2 small">
                 <span>click · Accounting</span>
                 <span class="o_ai_rec_target_key">menu.account.menu_finance</span>
               </div>
@@ -649,13 +645,13 @@ function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}
               </div>
             </div>
             <div class="o_ai_rec_feed_item is-suspect-step d-flex flex-column gap-1">
-              <div class="d-flex gap-1 align-items-center" style="gap: 4px; align-items: center;">
+              <div class="o_ai_rec_step_row d-flex gap-1 align-items-center" style="gap: 4px; align-items: center;">
                 <span class="o_ai_rec_step_num">2</span>
-                <input type="text" class="form-control form-control-sm" value="Click New" />
-                <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn" title="Locate element on screen" style="border: 1px solid #94a3b8; border-radius: 4px; color: ${isDark ? '#cbd5e1' : '#475569'};">⌖</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" title="Remove step" style="border: 1px solid #ef4444; border-radius: 4px; padding: 0.25rem 0.45rem; line-height: 1; color: #ef4444;">×</button>
+                <input type="text" class="form-control form-control-sm o_ai_rec_step_input" value="Click New" />
+                <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn" title="Locate element on screen">⌖</button>
+                <button type="button" class="btn btn-sm btn-outline-danger o_ai_rec_delete_btn" title="Remove step">×</button>
               </div>
-              <div class="line2 small" style="color: ${isDark ? '#94a3b8' : '#64748b'}; font-size: 12px;">
+              <div class="line2 small">
                 <span>click · Sales / Quotations</span>
                 <span class="o_ai_rec_target_key">list.create</span>
               </div>
@@ -672,17 +668,21 @@ function buildRecorderPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}
               </div>
             </div>
             <div class="o_ai_rec_feed_item d-flex flex-column gap-1">
-              <div class="d-flex gap-1 align-items-center" style="gap: 4px; align-items: center;">
+              <div class="o_ai_rec_step_row d-flex gap-1 align-items-center" style="gap: 4px; align-items: center;">
                 <span class="o_ai_rec_step_num">3</span>
-                <input type="text" class="form-control form-control-sm" value="Click Save" />
-                <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn" title="Locate element on screen" style="border: 1px solid #94a3b8; border-radius: 4px; color: ${isDark ? '#cbd5e1' : '#475569'};">⌖</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" title="Remove step" style="border: 1px solid #ef4444; border-radius: 4px; padding: 0.25rem 0.45rem; line-height: 1; color: #ef4444;">×</button>
+                <input type="text" class="form-control form-control-sm o_ai_rec_step_input" value="Click Save" />
+                <button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_locate_btn" title="Locate element on screen">⌖</button>
+                <button type="button" class="btn btn-sm btn-outline-danger o_ai_rec_delete_btn" title="Remove step">×</button>
               </div>
-              <div class="line2 small" style="color: ${isDark ? '#94a3b8' : '#64748b'}; font-size: 12px;">
+              <div class="line2 small">
                 <span>click · Configuration / Settings</span>
                 <span class="o_ai_rec_target_key">form.save</span>
               </div>
             </div>
+          </div>
+          <div class="o_ai_rec_meta_row o_ai_rec_session_footer">
+            <span class="lbl">Session ID:</span>
+            <span class="val">694dd5de-0c7f-4c68</span>
           </div>
         </div>
       </div>
@@ -839,10 +839,28 @@ const SCENARIOS = [
     name: "recorder-review-dark", kind: "recorder", review: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
+    name: "recorder-review-light", kind: "recorder", review: true, theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
     name: "recorder-exercises-light", kind: "recorder", exercises: true, theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
     name: "recorder-exercises-dark", kind: "recorder", exercises: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
+    name: "recorder-exercises-mobile", kind: "recorder", exercises: true, theme: "light", viewport: { width: 320, height: 840 }, sidebarWidth: "320px",
+  },
+  {
+    name: "recorder-ai-creator-light", kind: "recorder", aiCreator: true, theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
+    name: "recorder-ai-creator-dark", kind: "recorder", aiCreator: true, theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
+    name: "progress-panel-light", kind: "progress", theme: "light", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
+  },
+  {
+    name: "progress-panel-dark", kind: "progress", theme: "dark", viewport: { width: 1440, height: 900 }, sidebarWidth: "600px",
   },
   {
     name: "recorder-panel-dark",
@@ -1074,6 +1092,106 @@ function buildOnboardingPanelHtml({
 </html>`;
 }
 
+function buildProgressPanelHtml({ theme = "light", sidebarWidth = "600px" } = {}) {
+  const isDark = theme === "dark";
+  const themeClass = isDark ? "is-dark-theme" : "is-light-theme";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: ${isDark ? "#0b101b" : "#f1f5f9"};
+  }
+  body { font-size: 0.875rem; }
+  .d-flex { display: flex !important; }
+  .flex-column { flex-direction: column !important; }
+  .flex-grow-1 { flex-grow: 1; }
+  .h-100 { height: 100%; }
+  .gap-2 { gap: 0.5rem; }
+  .small { font-size: 0.875rem; }
+  .offcanvas { position: fixed; top: 0; right: 0; bottom: 0; z-index: 1050; visibility: visible; transform: none; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; cursor: pointer; font: inherit; }
+  ${sidebarCss}
+</style>
+</head>
+<body>
+  <div class="offcanvas offcanvas-end d-flex flex-column show ${themeClass}" id="offcanvasAiSidebar" style="width: ${sidebarWidth};">
+    <div class="offcanvas-header ai-sidebar-header">
+      <div class="ai-sidebar-header-main">
+        <div class="ai-sidebar-brand">
+          <span class="ai-sidebar-brand-mark">💬</span>
+          <div class="ai-sidebar-brand-copy">
+            <h5 class="offcanvas-title" style="margin:0;">Odoo Tutor</h5>
+            <div class="ai-sidebar-subtitle">Learning progress and team adoption</div>
+          </div>
+        </div>
+      </div>
+      <div class="ai-sidebar-header-actions">
+        <button type="button" class="btn ai-sidebar-progress-toggle is-active" data-testid="progress-toggle-btn">Back to chat</button>
+        <button type="button" class="btn ai-sidebar-recorder-toggle">Record an exercise</button>
+      </div>
+    </div>
+    <div class="offcanvas-body ai-sidebar-body flex-grow-1 d-flex flex-column">
+      <div class="ai-sidebar-content flex-grow-1 d-flex flex-column h-100">
+        <div class="o_ai_progress_panel flex-grow-1 d-flex flex-column h-100">
+          <div class="ai-progress-header">
+            <div class="ai-progress-tabs" role="tablist">
+              <button type="button" role="tab" class="btn btn-sm btn-dark" data-testid="progress-tab-active">My progress</button>
+              <button type="button" role="tab" class="btn btn-sm btn-outline-secondary">Team adoption</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary">↻</button>
+          </div>
+          <div class="ai-progress-scroll flex-grow-1">
+            <div class="ai-progress-hero">
+              <div class="ai-progress-hero-top">
+                <div>
+                  <div class="ai-progress-hero-pct">68%</div>
+                  <div class="ai-progress-hero-sub">17/25 exercises completed</div>
+                </div>
+                <span class="ai-progress-streak-pill">Streak: 5 d</span>
+              </div>
+              <div class="ai-progress-bar"><div class="ai-progress-bar-fill" style="width: 68%;"></div></div>
+              <div class="ai-progress-kpi-row">
+                <div class="ai-progress-mini-kpi"><span class="ai-progress-mini-kpi-val">12</span><span class="ai-progress-mini-kpi-lbl">Mastered</span></div>
+                <div class="ai-progress-mini-kpi"><span class="ai-progress-mini-kpi-val">3</span><span class="ai-progress-mini-kpi-lbl">In progress</span></div>
+                <div class="ai-progress-mini-kpi"><span class="ai-progress-mini-kpi-val">3m 20s</span><span class="ai-progress-mini-kpi-lbl">Avg time</span></div>
+              </div>
+            </div>
+            <div class="ai-progress-card">
+              <div class="ai-progress-section-title">Progress by module</div>
+              <div class="ai-progress-mod-row">
+                <div class="d-flex justify-content-between align-items-center gap-2" style="justify-content: space-between; align-items: center;">
+                  <span class="small" style="font-weight:600;">Sales</span>
+                  <div class="d-flex align-items-center gap-2" style="align-items: center;">
+                    <span class="small text-muted">6/6</span>
+                    <span class="ai-progress-badge is-completed" data-testid="progress-completed-badge">Completed</span>
+                  </div>
+                </div>
+                <div class="ai-progress-bar is-thin" style="margin-top:4px;"><div class="ai-progress-bar-fill" style="width: 100%;"></div></div>
+              </div>
+            </div>
+            <div class="ai-progress-team-filters">
+              <button type="button" class="btn btn-sm btn-dark" data-testid="progress-days-active">30d</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary">90d</button>
+              <button type="button" class="btn btn-sm btn-outline-primary">Export CSV</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 async function run() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const browser = await chromium.launch();
@@ -1110,19 +1228,26 @@ async function run() {
             ? buildSpotlightHtml()
             : scenario.kind === "recorder"
               ? buildRecorderPanelHtml(scenario)
-              : scenario.kind === "onboarding"
-                ? buildOnboardingPanelHtml(scenario)
-                : buildFixtureHtml(scenario);
+              : scenario.kind === "progress"
+                ? buildProgressPanelHtml(scenario)
+                : scenario.kind === "onboarding"
+                  ? buildOnboardingPanelHtml(scenario)
+                  : buildFixtureHtml(scenario);
       await page.setContent(html, { waitUntil: "load" });
       if (scenario.review) {
         await page.evaluate(() => {
           const panel = document.querySelector('.o_ai_recorder_panel');
-          panel.innerHTML = `<div class="o_ai_recorder_header"><div class="o_ai_recorder_left"><span class="o_ai_rec_title">Recorder</span></div><div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-outline-secondary">Record</button><button class="btn btn-sm btn-dark">Review</button></div></div></div><div class="o_ai_rec_review d-flex flex-column gap-2"><div class="d-flex justify-content-between align-items-center"><strong>Pending drafts</strong><button class="btn btn-sm btn-outline-secondary">Refresh</button></div><button class="btn btn-sm btn-outline-secondary o_ai_rec_review_item">Create a sales quotation · Sales <span>2 steps</span></button><div class="o_ai_rec_review_detail"><strong>Draft details</strong><p>Sales · Pending review</p><ol><li>Open Sales</li><li>Create a quotation</li></ol><input class="form-control" placeholder="Review comment (optional)"><div class="o_ai_rec_review_actions d-flex gap-2 flex-wrap"><button class="btn btn-sm btn-success">Approve</button><button class="btn btn-sm btn-outline-primary">Edit</button><button class="btn btn-sm btn-outline-danger">Reject</button></div></div></div>`;
+          panel.innerHTML = `<div class="o_ai_recorder_header"><div class="o_ai_recorder_left"><span class="o_ai_rec_title">Recorder</span></div><div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-outline-secondary">Record</button><button class="btn btn-sm btn-dark">Review</button><button class="btn btn-sm btn-outline-secondary">Exercises</button><button class="btn btn-sm btn-outline-secondary">AI Creator</button></div></div></div><div class="o_ai_rec_review d-flex flex-column gap-2"><div class="o_ai_rec_section_head"><strong class="o_ai_rec_section_title">Pending drafts</strong><button class="btn btn-sm btn-outline-secondary o_ai_rec_ghost_btn">Refresh</button></div><button class="btn btn-sm btn-outline-secondary d-flex justify-content-between align-items-center o_ai_rec_review_item is-selected"><span><strong>Create a sales quotation</strong> (Sales)</span><span class="o_ai_rec_review_step_badge">2 steps</span></button><div class="o_ai_rec_review_detail d-flex flex-column gap-2 mt-2"><strong>Create a sales quotation</strong><div class="small text-muted">Sales · pending_review</div><ol class="ps-3 mb-1 small"><li>Open Sales</li><li>Create a quotation</li></ol><input class="form-control form-control-sm" placeholder="Review comment (optional)..."><div class="o_ai_rec_review_actions d-flex gap-2 flex-wrap"><button class="btn btn-sm btn-success">Approve</button><button class="btn btn-sm btn-outline-primary">Edit</button><button class="btn btn-sm btn-outline-danger">Reject</button></div></div></div>`;
         });
       } else if (scenario.exercises) {
         await page.evaluate(() => {
           const panel = document.querySelector('.o_ai_recorder_panel');
-          panel.innerHTML = `<div class="o_ai_recorder_header"><div class="o_ai_recorder_left"><span class="o_ai_rec_title">Recorder</span></div><div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-outline-secondary">Record</button><button class="btn btn-sm btn-outline-secondary">Review</button><button class="btn btn-sm btn-dark">Exercises</button></div></div></div><div class="o_ai_rec_explorer d-flex flex-column gap-2"><div class="d-flex justify-content-between align-items-center gap-2"><strong>Exercises</strong><button type="button" class="btn btn-sm btn-outline-secondary">Refresh</button></div><div class="o_ai_rec_explorer_filters d-flex flex-column gap-2"><div class="o_ai_rec_scope_tabs" role="tablist"><button type="button" role="tab" class="o_ai_rec_scope_tab">My exercises</button><button type="button" role="tab" class="o_ai_rec_scope_tab">General catalog</button><button type="button" role="tab" class="o_ai_rec_scope_tab is-active" aria-selected="true">All</button></div><input type="text" class="form-control form-control-sm" placeholder="Search by title, module, or step..." /><div class="d-flex align-items-center gap-1 flex-wrap"><button type="button" class="o_ai_rec_filter_pill is-active">All apps</button><button type="button" class="o_ai_rec_filter_pill">sale</button><button type="button" class="o_ai_rec_filter_pill">stock</button></div><select class="form-select form-select-sm" data-testid="explorer-status-select"><option value="published" selected>Published</option><option value="all">All statuses</option><option value="pending_review">Pending review</option><option value="draft">Draft</option><option value="rejected">Rejected</option></select></div><div class="o_ai_rec_explorer_list d-flex flex-column gap-2"><div class="o_ai_rec_ex_card"><div class="o_ai_rec_ex_card_main"><div class="o_ai_rec_ex_title">Adjust stock with an inventory count</div><div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap"><span class="o_ai_rec_ex_chip">stock</span><span class="o_ai_rec_ex_chip">v20.0</span><span class="o_ai_rec_ex_status is-published">Published</span><span class="small text-muted ms-auto">4 steps</span></div></div><div class="o_ai_rec_ex_actions d-flex align-items-center gap-1 flex-wrap mt-2"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2">Edit</button><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button></div></div><div class="o_ai_rec_ex_card is-selected is-readonly"><div class="o_ai_rec_ex_card_main"><div class="o_ai_rec_ex_title">Create a sales quotation</div><div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap"><span class="o_ai_rec_ex_chip">sale</span><span class="o_ai_rec_ex_chip">v20.0</span><span class="o_ai_rec_ex_status is-published">Published</span><span class="o_ai_rec_ex_readonly_badge">Read-only</span><span class="small text-muted ms-auto">3 steps</span></div></div><div class="o_ai_rec_ex_actions d-flex align-items-center gap-1 flex-wrap mt-2"><button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2">Hide steps</button></div><div class="o_ai_rec_ex_detail mt-2 pt-2"><ol class="ps-3 mb-0 small"><li>Open Sales</li><li>Click New</li><li>Select a customer and click Save</li></ol></div></div></div></div>`;
+          panel.innerHTML = `<div class="o_ai_recorder_header"><div class="o_ai_recorder_left"><span class="o_ai_rec_title">Recorder</span></div><div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-outline-secondary">Record</button><button class="btn btn-sm btn-outline-secondary">Review</button><button class="btn btn-sm btn-dark">Exercises</button><button class="btn btn-sm btn-outline-secondary">AI Creator</button></div></div></div><div class="o_ai_rec_explorer d-flex flex-column gap-2"><div class="o_ai_rec_explorer_filters d-flex flex-column gap-2"><div class="o_ai_rec_explorer_topbar"><div class="o_ai_rec_scope_tabs" role="tablist"><button type="button" role="tab" class="o_ai_rec_scope_tab">My exercises</button><button type="button" role="tab" class="o_ai_rec_scope_tab">General catalog</button><button type="button" role="tab" class="o_ai_rec_scope_tab is-active" aria-selected="true">All</button></div><button type="button" class="btn btn-sm btn-outline-secondary o_ai_rec_ghost_btn">Refresh</button></div><div class="o_ai_rec_query_row"><input type="text" class="form-control form-control-sm o_ai_rec_query_input" placeholder="Search by title, module, or step..." /><select class="form-select form-select-sm o_ai_rec_status_select" data-testid="explorer-status-select"><option value="published" selected>Published</option><option value="all">All statuses</option><option value="pending_review">Pending review</option><option value="draft">Draft</option><option value="rejected">Rejected</option></select></div><div class="o_ai_rec_filter_pills"><button type="button" class="o_ai_rec_filter_pill is-active">All apps</button><button type="button" class="o_ai_rec_filter_pill">sale</button><button type="button" class="o_ai_rec_filter_pill">stock</button></div></div><div class="o_ai_rec_explorer_list d-flex flex-column gap-2"><div class="o_ai_rec_ex_card"><div class="o_ai_rec_ex_card_main"><div class="o_ai_rec_ex_title">Adjust stock with an inventory count</div><div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap"><span class="o_ai_rec_ex_chip">stock</span><span class="o_ai_rec_ex_chip">v20.0</span><span class="o_ai_rec_ex_status is-published">Published</span><span class="small text-muted ms-auto">4 steps</span></div></div><div class="o_ai_rec_ex_actions d-flex align-items-center gap-1 flex-wrap mt-2"><button type="button" class="btn btn-sm btn-outline-primary py-0 px-2">Edit</button><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button></div></div><div class="o_ai_rec_ex_card is-selected is-readonly"><div class="o_ai_rec_ex_card_main"><div class="o_ai_rec_ex_title">Create a sales quotation</div><div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap"><span class="o_ai_rec_ex_chip">sale</span><span class="o_ai_rec_ex_chip">v20.0</span><span class="o_ai_rec_ex_status is-published">Published</span><span class="o_ai_rec_ex_readonly_badge">Read-only</span><span class="small text-muted ms-auto">3 steps</span></div></div><div class="o_ai_rec_ex_actions d-flex align-items-center gap-1 flex-wrap mt-2"><button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2">Hide steps</button></div><div class="o_ai_rec_ex_detail mt-2 pt-2"><ol class="ps-3 mb-0 small"><li>Open Sales</li><li>Click New</li><li>Select a customer and click Save</li></ol></div></div></div></div>`;
+        });
+      } else if (scenario.aiCreator) {
+        await page.evaluate(() => {
+          const panel = document.querySelector('.o_ai_recorder_panel');
+          panel.innerHTML = `<div class="o_ai_recorder_header"><div class="o_ai_recorder_left"><span class="o_ai_rec_title">Recorder</span></div><div class="o_ai_recorder_right"><div class="o_ai_recorder_tabs"><button class="btn btn-sm btn-outline-secondary">Record</button><button class="btn btn-sm btn-outline-secondary">Review</button><button class="btn btn-sm btn-outline-secondary">Exercises</button><button class="btn btn-sm btn-dark">AI Creator</button></div></div></div><div class="o_ai_creator_panel"><div class="o_ai_creator_header"><div class="o_ai_creator_title"><span>✦</span><span>Create Exercise with AI</span></div><span class="o_ai_creator_pill">Auto version and language</span></div><p class="o_ai_creator_desc">Describe the Odoo workflow to teach. Version and language are detected automatically from your current Odoo instance.</p><div class="o_ai_creator_field"><label class="o_ai_creator_label">What should the student learn?</label><textarea class="form-control form-control-sm" rows="3">Create a new department in Employees and assign a manager</textarea></div><div class="o_ai_creator_field"><label class="o_ai_creator_label">Module (auto-detected from current screen)</label><input type="text" class="form-control form-control-sm" value="hr" /></div><div class="o_ai_creator_actions"><button type="button" class="btn btn-sm o_ai_creator_primary_btn flex-grow-1" data-testid="ai-creator-run-btn">▶ Create and Verify with AI</button><button type="button" class="btn btn-sm btn-outline-secondary o_ai_creator_icon_btn" title="Generate plan only">✦</button></div><div class="o_ai_creator_result is-verified"><div class="o_ai_creator_result_title">Exercise Created and Verified!</div><div class="o_ai_creator_chips"><span class="o_ai_creator_chip is-accent">2 missions</span><span class="o_ai_creator_chip">7 steps</span><span class="o_ai_creator_chip is-success">Score: 96/100</span></div></div><div class="o_ai_creator_blueprint"><div class="o_ai_creator_blueprint_head"><strong class="o_ai_creator_blueprint_title">Create a Department &amp; Assign Manager</strong><span class="o_ai_creator_chip">Odoo 20.0</span></div><div class="o_ai_creator_blueprint_goal">Guide learners through creating an HR department and assigning its manager in Employees.</div><div class="o_ai_creator_chips"><span class="o_ai_creator_chip is-success">Golden Datasets: 2</span><span class="o_ai_creator_chip is-accent">Odoo Docs Grounded</span></div><div class="o_ai_creator_oracle"><div class="o_ai_creator_subhead">Business Oracle:</div><div>Department record saved with assigned manager visible in Departments list.</div></div><ol class="o_ai_creator_outline"><li>Open Employees &gt; Configuration &gt; Departments</li><li>Click New and enter the department name</li><li>Select a Manager and click Save</li></ol><button type="button" class="btn btn-sm o_ai_creator_primary_btn">✓ Open in Recorder</button></div></div>`;
         });
       }
       await page.waitForTimeout(
@@ -1348,6 +1473,45 @@ async function run() {
             horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
           };
         });
+      } else if (scenario.kind === "progress") {
+        await page.locator("#offcanvasAiSidebar").screenshot({ path: screenshotPath });
+        metrics = await page.evaluate(() => {
+          const sidebar = document.querySelector("#offcanvasAiSidebar");
+          const toggleBtn = document.querySelector('[data-testid="progress-toggle-btn"]');
+          const daysBtn = document.querySelector('[data-testid="progress-days-active"]');
+          const completedBadge = document.querySelector('[data-testid="progress-completed-badge"]');
+          const toggleStyle = getComputedStyle(toggleBtn);
+          const daysStyle = getComputedStyle(daysBtn);
+          const badgeStyle = getComputedStyle(completedBadge);
+          const rect = toggleBtn.getBoundingClientRect();
+          const sidebarRect = sidebar.getBoundingClientRect();
+          const parseRgb = (v) => (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+          const lum = ([r, g, b]) => {
+            const ch = [r, g, b].map((x) => {
+              const c = x / 255;
+              return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+          };
+          const fg = lum(parseRgb(toggleStyle.color));
+          const bg = lum(parseRgb(toggleStyle.backgroundColor));
+          const toggleContrast = Number(((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)).toFixed(2));
+          return {
+            quotaBtn: {
+              color: toggleStyle.color,
+              backgroundColor: toggleStyle.backgroundColor,
+              whiteSpace: "normal",
+              height: Math.round(rect.height),
+              width: Math.round(rect.width),
+              fitsBubble: toggleContrast >= 4.5 && daysStyle.backgroundColor !== "rgb(37, 99, 235)" && badgeStyle.color !== "rgb(147, 197, 253)" && badgeStyle.color !== "rgb(37, 99, 235)",
+              fitsSidebar: rect.right <= sidebarRect.right + 1,
+            },
+            toggleContrast,
+            daysBtnBg: daysStyle.backgroundColor,
+            completedBadgeColor: badgeStyle.color,
+            horizontalOverflow: sidebar.scrollWidth > sidebar.clientWidth + 1,
+          };
+        });
       } else if (scenario.kind === "recorder") {
         await page.locator("#offcanvasAiSidebar").screenshot({ path: screenshotPath });
         metrics = await page.evaluate(() => {
@@ -1355,7 +1519,8 @@ async function run() {
           const select = document.querySelector('[data-testid="recorder-module-select"]');
           const reviewItem = document.querySelector(".o_ai_rec_review_item");
           const explorerScopeTabs = document.querySelector(".o_ai_rec_scope_tabs");
-          const measured = select || reviewItem || explorerScopeTabs;
+          const creatorRunBtn = document.querySelector('[data-testid="ai-creator-run-btn"]');
+          const measured = select || reviewItem || explorerScopeTabs || creatorRunBtn;
           const selectRect = measured.getBoundingClientRect();
           const sidebarRect = sidebar.getBoundingClientRect();
           return {
