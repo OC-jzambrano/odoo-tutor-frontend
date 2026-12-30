@@ -3937,3 +3937,10 @@ msgstr "¿Cómo busco, filtro y agrupo registros de forma eficiente en Odoo?"
 #: code:odoo_mentor/static/src/core/feature_quest.js:0
 msgid "How do I schedule activities and mention teammates in the chatter?"
 msgstr "¿Cómo programo actividades y menciono a compañeros en el chatter?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Auto-detect / select app..."
+msgstr "Detección automática / elegir app..."
+

@@ -193,13 +193,19 @@
 
                                     <div class="o_ai_creator_field">
                                         <label for="o_ai_creator_module" class="o_ai_creator_label" t-out="this.translate('Module (auto-detected from current screen)')"/>
-                                        <input id="o_ai_creator_module"
-                                               type="text"
-                                               class="form-control form-control-sm"
-                                               maxlength="80"
-                                               t-att-value="this.state.aiCreatorModule"
-                                               t-on-input="this.onAiCreatorModuleInput"
-                                               t-att-placeholder="this.translate('e.g. purchase, stock, crm, sale, hr, account')"/>
+                                        <select id="o_ai_creator_module"
+                                                class="form-select form-select-sm"
+                                                t-att-value="this.state.aiCreatorModule"
+                                                t-att-disabled="this.state.aiCreatorRunning"
+                                                t-on-change="this.onAiCreatorModuleInput">
+                                            <option value="" t-att-selected="!this.state.aiCreatorModule"
+                                                    t-out="this.translate('Auto-detect / select app...')"/>
+                                            <t t-foreach="this.aiCreatorModuleOptions" t-as="opt" t-key="opt.value">
+                                                <option t-att-value="opt.value"
+                                                        t-att-selected="this.state.aiCreatorModule === opt.value"
+                                                        t-out="opt.label"/>
+                                            </t>
+                                        </select>
                                     </div>
 
                                     <div class="o_ai_creator_actions">
