@@ -420,6 +420,36 @@ export class AiSidebar extends Component {
             _t("e.g. Create a new Project and add a task assigned to a user"),
             _t("e.g. Create a new warehouse location in Inventory and configure its parent"),
         ];
+        this._aiCreatorExamplesByModule = {
+            sale: [
+                _t("e.g. Create a quotation in Sales, add a product, and confirm the order"),
+                _t("e.g. Enable discounts on sales order lines in Sales Settings"),
+            ],
+            crm: [
+                _t("e.g. Create a new CRM opportunity and move it to Proposition"),
+                _t("e.g. Configure a new CRM pipeline stage and assign a sales team"),
+            ],
+            stock: [
+                _t("e.g. Create a new warehouse location in Inventory and configure its parent"),
+                _t("e.g. Enable Storage Locations in Inventory Settings and create an internal transfer"),
+            ],
+            purchase: [
+                _t("e.g. Create a new Purchase Order for a vendor and confirm it"),
+                _t("e.g. Create an RFQ, add a product, and receive the incoming shipment"),
+            ],
+            project: [
+                _t("e.g. Create a new Project and add a task assigned to a user"),
+                _t("e.g. Enable Timesheets in Project Settings and log hours on a task"),
+            ],
+            account: [
+                _t("e.g. Create a customer invoice, confirm it, and register a payment"),
+                _t("e.g. Configure a new payment term in Accounting Settings"),
+            ],
+            hr: [
+                _t("e.g. Create a new department in Employees and assign a manager"),
+                _t("e.g. Create a new employee profile and assign them to a department"),
+            ],
+        };
         // State
         this.state = proxy({
             width: "600px",
@@ -878,9 +908,12 @@ export class AiSidebar extends Component {
                     clearTimeout(this._aiCreatorPlaceholderFadeTimer);
                     this._aiCreatorPlaceholderFadeTimer = setTimeout(() => {
                         if (this._isUnmounted) return;
-                        this.state.aiCreatorPlaceholderIndex =
-                            ((this.state.aiCreatorPlaceholderIndex || 0) + 1) %
-                            this._aiCreatorExamplePrompts.length;
+                        const activeList = this.aiCreatorActiveExamplePrompts;
+                        if (activeList.length > 1) {
+                            this.state.aiCreatorPlaceholderIndex =
+                                ((this.state.aiCreatorPlaceholderIndex || 0) + 1) %
+                                activeList.length;
+                        }
                         this.state.aiCreatorPlaceholderFading = false;
                     }, 280);
                 }
@@ -6836,8 +6869,39 @@ export class AiSidebar extends Component {
         }
     }
 
+    _normalizeAiCreatorExampleModule(rawModule) {
+        const raw = String(rawModule || "").trim().toLowerCase();
+        if (!raw) return "";
+        const prefix = raw.split(".")[0];
+        const aliases = {
+            sale: "sale",
+            sales: "sale",
+            sale_management: "sale",
+            crm: "crm",
+            stock: "stock",
+            inventory: "stock",
+            purchase: "purchase",
+            project: "project",
+            account: "account",
+            accounting: "account",
+            invoicing: "account",
+            hr: "hr",
+            employees: "hr",
+        };
+        return aliases[raw] || aliases[prefix] || "";
+    }
+
+    get aiCreatorActiveExamplePrompts() {
+        const modKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
+        const modList = modKey && this._aiCreatorExamplesByModule?.[modKey];
+        if (Array.isArray(modList) && modList.length) {
+            return modList;
+        }
+        return this._aiCreatorExamplePrompts || [];
+    }
+
     get aiCreatorPromptPlaceholder() {
-        const list = this._aiCreatorExamplePrompts || [];
+        const list = this.aiCreatorActiveExamplePrompts;
         if (!list.length) return "";
         const idx = (this.state.aiCreatorPlaceholderIndex || 0) % list.length;
         return String(list[idx] || "");
@@ -6886,9 +6950,14 @@ export class AiSidebar extends Component {
     }
 
     onAiCreatorModuleInput(ev) {
+        const prevKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
         const value = String(ev?.target?.value ?? "");
         this.state.aiCreatorModule = value;
         this._aiCreatorModuleUserEdited = true;
+        if (this._normalizeAiCreatorExampleModule(value) !== prevKey) {
+            this.state.aiCreatorPlaceholderIndex = 0;
+            this.state.aiCreatorPlaceholderFading = false;
+        }
     }
 
     _syncAiCreatorModule({ force = false } = {}) {
@@ -6901,7 +6970,12 @@ export class AiSidebar extends Component {
         }
         if (this._aiCreatorModuleUserEdited) return;
         if ((force || changed || !this.state.aiCreatorModule) && detected !== this.state.aiCreatorModule) {
+            const prevKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
             this.state.aiCreatorModule = detected;
+            if (this._normalizeAiCreatorExampleModule(detected) !== prevKey) {
+                this.state.aiCreatorPlaceholderIndex = 0;
+                this.state.aiCreatorPlaceholderFading = false;
+            }
         }
     }
 
