@@ -20,6 +20,7 @@ import {
     getQuickReplyVariantClass,
 } from "../../core/quick_replies";
 import {
+    exerciseIdsMatch,
     extractNextExerciseId,
     isActiveExerciseStepPayload,
     isExplicitExerciseConfirmationPayload,
@@ -410,13 +411,14 @@ export class AiSidebar extends Component {
         };
 
         this._aiCreatorModuleUserEdited = false;
+        this._lastDetectedAiCreatorModule = "";
         this._aiCreatorExamplePrompts = [
-            "e.g. Create a new department in Employees and assign a manager",
-            "e.g. Create a new CRM opportunity and move it to Proposition",
-            "e.g. Create a quotation in Sales, add a product, and confirm the order",
-            "e.g. Create a new Purchase Order for a vendor and confirm it",
-            "e.g. Create a new Project and add a task assigned to a user",
-            "e.g. Create a new warehouse location in Inventory and configure its parent",
+            _t("e.g. Create a new department in Employees and assign a manager"),
+            _t("e.g. Create a new CRM opportunity and move it to Proposition"),
+            _t("e.g. Create a quotation in Sales, add a product, and confirm the order"),
+            _t("e.g. Create a new Purchase Order for a vendor and confirm it"),
+            _t("e.g. Create a new Project and add a task assigned to a user"),
+            _t("e.g. Create a new warehouse location in Inventory and configure its parent"),
         ];
         // State
         this.state = proxy({
@@ -845,6 +847,10 @@ export class AiSidebar extends Component {
                     this.state.currentHref = liveHref;
                 }
 
+                if (this.state.showRecorderPanel && this.state.recorderTab === "ai_creator") {
+                    this._syncAiCreatorModule();
+                }
+
                 const newContext = this.contextService.getContext();
                 if (!newContext) return;
 
@@ -857,14 +863,11 @@ export class AiSidebar extends Component {
                     this.state.breadcrumbPath = breadcrumbPath;
                     this._sendCurrentLiveContext();
                 }
-
-                if (this.state.showRecorderPanel && this.state.recorderTab === "ai_creator") {
-                    this._syncAiCreatorModule();
-                }
             }, 250);
 
             this._aiCreatorPlaceholderInterval = setInterval(() => {
                 if (
+                    this._isSidebarOpen() &&
                     this.state.showRecorderPanel &&
                     this.state.recorderTab === "ai_creator" &&
                     !(this.state.aiCreatorPrompt || "").trim()
@@ -3004,11 +3007,16 @@ export class AiSidebar extends Component {
             const rawPayload = response?.raw || response;
             const rawMode = String(rawPayload?.mode || "").trim().toLowerCase();
             const missingModule = extractMissingModule(rawPayload);
-            if (action === "start" && (missingModule || rawMode === "idle")) {
+            const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
+            const cancelledOnStart =
+                action === "start" &&
+                !isChoiceCompleted &&
+                (Boolean(missingModule) || rawMode === "idle");
+            if (cancelledOnStart) {
                 this.cancelProcess();
             }
             const redirected =
-                action === "start" && !missingModule
+                action === "start" && !cancelledOnStart
                     ? await this._autoNavigateToExerciseModule(rawPayload)
                     : false;
             this._syncStepTargetFromPayload(rawPayload);
@@ -3018,7 +3026,6 @@ export class AiSidebar extends Component {
             );
 
             const stepKey = buildTutorStepKey(rawPayload, normalizedExerciseId);
-            const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
             if (isChoiceCompleted) {
                 this.completeProcess({
                     preservePreview: true,
@@ -4046,6 +4053,7 @@ export class AiSidebar extends Component {
             await this._launchOnboardingExercise({
                 prompt,
                 title: suggestion?.title || prompt,
+                exerciseCode: suggestion?.exercise_code || null,
             });
         } finally {
             this._proactiveLaunchInFlight = false;
@@ -4083,7 +4091,7 @@ export class AiSidebar extends Component {
 
             const shouldAutoConfirm =
                 Boolean(pendingExerciseId) &&
-                (!explicitExerciseId || pendingExerciseId === explicitExerciseId);
+                (!explicitExerciseId || exerciseIdsMatch(pendingExerciseId, explicitExerciseId));
 
             if (shouldAutoConfirm) {
                 // User already clicked "Start learning ->" / "Try exercise" for this exact
@@ -4105,15 +4113,16 @@ export class AiSidebar extends Component {
 
             const cleanReply = String(replyText || "").trim();
             if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
+                const renderOptions = pendingExerciseId ? { exerciseId: pendingExerciseId } : {};
                 if (
                     shouldQueueTutorMessage({
                         aiChat: this.aiChat,
                         isSidebarOpen: this._isSidebarOpen(),
                     })
                 ) {
-                    this._queueTutorMessage(cleanReply, new Date().toISOString());
+                    this._queueTutorMessage(cleanReply, new Date().toISOString(), renderOptions);
                 } else {
-                    const inserted = this._pushAssistantMessageToNlux(cleanReply);
+                    const inserted = this._pushAssistantMessageToNlux(cleanReply, renderOptions);
                     if (inserted) {
                         this._lastInjectedTutorText = cleanReply;
                         this._lastInjectedTutorAt = Date.now();
@@ -4869,6 +4878,9 @@ export class AiSidebar extends Component {
 
         if (this.state.showRecorderPanel) {
             this._loadRecorderModuleOptions();
+            if (this.state.recorderTab === "ai_creator") {
+                this._syncAiCreatorModule({ force: true });
+            }
             if (this.state.dryRunActive && this.dryRunCurrentStep?.id) {
                 this._scrollToRecorderStep(this.dryRunCurrentStep.id);
             }
@@ -6810,7 +6822,7 @@ export class AiSidebar extends Component {
         } else if (target === "exercises") {
             await this.loadExplorerExercises();
         } else if (target === "ai_creator") {
-            this._syncAiCreatorModule();
+            this._syncAiCreatorModule({ force: true });
         }
     }
 
@@ -6818,12 +6830,12 @@ export class AiSidebar extends Component {
         const list = this._aiCreatorExamplePrompts || [];
         if (!list.length) return "";
         const idx = (this.state.aiCreatorPlaceholderIndex || 0) % list.length;
-        return this.translate(list[idx]);
+        return String(list[idx] || "");
     }
 
     get aiCreatorBlueprintModuleLabel() {
         const mod = String(this.state.aiCreatorBlueprint?.module || "").trim();
-        if (!mod) return "";
+        if (!mod || mod.toLowerCase() === "general") return "";
         const apps = this.menuService?.getApps?.() || [];
         const matched = findAppForModule(apps, mod);
         const appName = String(matched?.name || "").trim();
@@ -6836,13 +6848,19 @@ export class AiSidebar extends Component {
     onAiCreatorModuleInput(ev) {
         const value = String(ev?.target?.value ?? "");
         this.state.aiCreatorModule = value;
-        this._aiCreatorModuleUserEdited = value.trim().length > 0;
+        this._aiCreatorModuleUserEdited = true;
     }
 
-    _syncAiCreatorModule() {
-        if (this._aiCreatorModuleUserEdited) return;
+    _syncAiCreatorModule({ force = false } = {}) {
+        if (globalThis.document?.activeElement?.id === "o_ai_creator_module") return;
         const detected = this._detectActiveAiCreatorModule();
-        if (detected !== this.state.aiCreatorModule) {
+        const changed = detected !== this._lastDetectedAiCreatorModule;
+        this._lastDetectedAiCreatorModule = detected;
+        if (changed) {
+            this._aiCreatorModuleUserEdited = false;
+        }
+        if (this._aiCreatorModuleUserEdited) return;
+        if ((force || changed || !this.state.aiCreatorModule) && detected !== this.state.aiCreatorModule) {
             this.state.aiCreatorModule = detected;
         }
     }
@@ -9008,7 +9026,9 @@ export class AiSidebar extends Component {
         this._recordSnapshotFetcher?.clear?.();
     }
 
-    async sendMessage(message, { exerciseId = null, exerciseAction = null } = {}) {
+    async sendMessage(message, options = {}) {
+        const opts = options && typeof options === "object" ? options : {};
+        const { exerciseId = null, exerciseAction = null } = opts;
         this._clearEmptyChatSuggestionActions();
         markFeatureQuestCompleted("question");
         this._expectingAssistant = true;
@@ -9095,7 +9115,7 @@ export class AiSidebar extends Component {
 
         const adapter = this.state.isStreamingMode
             ? { streamText: this.streamText.bind(this) }
-            : { batchText: this.batchText.bind(this) };
+            : { batchText: (message) => this.batchText(message) };
 
         const { partnerId, writeDate } = user;
         const userAvatar = imageUrl("res.partner", partnerId, "avatar_256", { unique: writeDate });

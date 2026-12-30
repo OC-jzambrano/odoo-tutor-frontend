@@ -54,6 +54,22 @@ export function normalizeExerciseId(value) {
     return normalized;
 }
 
+export function canonicalExerciseKey(value) {
+    const normalized = normalizeExerciseId(value);
+    if (!normalized) return "";
+    return normalized
+        .toLowerCase()
+        .replace(/^global:/, "")
+        .replace(/[:_-]v[0-9]+(?:\.[0-9]+)?$/, "")
+        .trim();
+}
+
+export function exerciseIdsMatch(a, b) {
+    const keyA = canonicalExerciseKey(a);
+    const keyB = canonicalExerciseKey(b);
+    return Boolean(keyA && keyB && keyA === keyB);
+}
+
 function pickNestedToken(payload, key) {
     if (!payload || typeof payload !== "object") return "";
     const candidates = [

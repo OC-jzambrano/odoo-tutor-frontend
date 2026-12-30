@@ -3083,7 +3083,7 @@ msgstr "¿Qué debe aprender el estudiante?"
 
 #. module: odoo_mentor
 #. odoo-javascript
-#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "e.g. Create a new department in Employees and assign a manager"
 msgstr "ej. Crear un nuevo departamento en Empleados y asignar un responsable"
 
