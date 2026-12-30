@@ -3851,3 +3851,10 @@ msgstr "Experto de Odoo Tutor"
 #: model:res.groups,name:odoo_mentor.group_odoo_tutor_reviewer
 msgid "Odoo Tutor Reviewer"
 msgstr "Revisor de Odoo Tutor"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Auto-detect / select app..."
+msgstr "Detección automática / elegir app..."
+
