@@ -20,6 +20,7 @@ import {
     getQuickReplyVariantClass,
 } from "../../core/quick_replies";
 import {
+    exerciseIdsMatch,
     extractNextExerciseId,
     isActiveExerciseStepPayload,
     isExplicitExerciseConfirmationPayload,
@@ -403,6 +404,47 @@ export class AiSidebar extends Component {
             "project.task": _t("What do you need to know about this Task?"),
             default: _t("How can I help you today?"),
         };
+
+        this._aiCreatorModuleUserEdited = false;
+        this._lastDetectedAiCreatorModule = "";
+        this._aiCreatorExamplePrompts = [
+            _t("e.g. Create a new department in Employees and assign a manager"),
+            _t("e.g. Create a new CRM opportunity and move it to Proposition"),
+            _t("e.g. Create a quotation in Sales, add a product, and confirm the order"),
+            _t("e.g. Create a new Purchase Order for a vendor and confirm it"),
+            _t("e.g. Create a new Project and add a task assigned to a user"),
+            _t("e.g. Create a new warehouse location in Inventory and configure its parent"),
+        ];
+        this._aiCreatorExamplesByModule = {
+            sale: [
+                _t("e.g. Create a quotation in Sales, add a product, and confirm the order"),
+                _t("e.g. Enable discounts on sales order lines in Sales Settings"),
+            ],
+            crm: [
+                _t("e.g. Create a new CRM opportunity and move it to Proposition"),
+                _t("e.g. Configure a new CRM pipeline stage and assign a sales team"),
+            ],
+            stock: [
+                _t("e.g. Create a new warehouse location in Inventory and configure its parent"),
+                _t("e.g. Enable Storage Locations in Inventory Settings and create an internal transfer"),
+            ],
+            purchase: [
+                _t("e.g. Create a new Purchase Order for a vendor and confirm it"),
+                _t("e.g. Create an RFQ, add a product, and receive the incoming shipment"),
+            ],
+            project: [
+                _t("e.g. Create a new Project and add a task assigned to a user"),
+                _t("e.g. Enable Timesheets in Project Settings and log hours on a task"),
+            ],
+            account: [
+                _t("e.g. Create a customer invoice, confirm it, and register a payment"),
+                _t("e.g. Configure a new payment term in Accounting Settings"),
+            ],
+            hr: [
+                _t("e.g. Create a new department in Employees and assign a manager"),
+                _t("e.g. Create a new employee profile and assign them to a department"),
+            ],
+        };
         // State
         this.state = useState({
             width: "600px",
@@ -497,6 +539,8 @@ export class AiSidebar extends Component {
             recorderTab: "record", // record | review | exercises | ai_creator
             aiCreatorPrompt: "",
             aiCreatorModule: "",
+            aiCreatorPlaceholderIndex: 0,
+            aiCreatorPlaceholderFading: false,
             aiCreatorLoading: false,
             aiCreatorRunning: false,
             aiCreatorStatusText: "",
@@ -515,6 +559,7 @@ export class AiSidebar extends Component {
 
             explorerExercises: [],
             explorerLoading: false,
+            explorerTryingId: null,
             explorerUsingFallback: false,
             explorerQuery: "",
             explorerModuleFilter: "",
@@ -828,6 +873,10 @@ export class AiSidebar extends Component {
                     this.state.currentHref = liveHref;
                 }
 
+                if (this.state.showRecorderPanel && this.state.recorderTab === "ai_creator") {
+                    this._syncAiCreatorModule();
+                }
+
                 const newContext = this.contextService.getContext();
                 if (!newContext) return;
 
@@ -848,6 +897,29 @@ export class AiSidebar extends Component {
                     this._ensureEmptyChatSuggestion?.({ refresh: true });
                 }
             }, 250);
+
+            this._aiCreatorPlaceholderInterval = setInterval(() => {
+                if (
+                    this._isSidebarOpen() &&
+                    this.state.showRecorderPanel &&
+                    this.state.recorderTab === "ai_creator" &&
+                    !this._aiCreatorPromptHovered &&
+                    !(this.state.aiCreatorPrompt || "").trim()
+                ) {
+                    this.state.aiCreatorPlaceholderFading = true;
+                    clearTimeout(this._aiCreatorPlaceholderFadeTimer);
+                    this._aiCreatorPlaceholderFadeTimer = setTimeout(() => {
+                        if (this._isUnmounted) return;
+                        const activeList = this.aiCreatorActiveExamplePrompts;
+                        if (activeList.length > 1) {
+                            this.state.aiCreatorPlaceholderIndex =
+                                ((this.state.aiCreatorPlaceholderIndex || 0) + 1) %
+                                activeList.length;
+                        }
+                        this.state.aiCreatorPlaceholderFading = false;
+                    }, 280);
+                }
+            }, 8500);
 
             this.observer = new MutationObserver(() => this._scheduleChatLayoutSync());
 
@@ -1082,6 +1154,10 @@ export class AiSidebar extends Component {
             if (el && this._onHidden) el.removeEventListener("hidden.bs.offcanvas", this._onHidden);
 
             clearInterval(this.contextInterval);
+            clearInterval(this._aiCreatorPlaceholderInterval);
+            this._aiCreatorPlaceholderInterval = null;
+            clearTimeout(this._aiCreatorPlaceholderFadeTimer);
+            this._aiCreatorPlaceholderFadeTimer = null;
             this._teardownTutorPushListener();
             this._teardownHistoryListener();
             this._resetInlineHintState({ clearMessage: true });
@@ -2979,9 +3055,20 @@ export class AiSidebar extends Component {
         try {
             const response = await this._sendExerciseChoiceToWs({ exerciseId: normalizedExerciseId, answer, action });
             const rawPayload = response?.raw || response;
+            const rawMode = String(rawPayload?.mode || "").trim().toLowerCase();
             const missingModule = extractMissingModule(rawPayload);
+            const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
+            const cancelledOnStart =
+                action === "start" &&
+                !isChoiceCompleted &&
+                (Boolean(missingModule) || rawMode === "idle");
+            if (cancelledOnStart) {
+                this.cancelProcess();
+            }
             const redirected =
-                action === "start" ? await this._autoNavigateToExerciseModule(rawPayload) : false;
+                action === "start" && !cancelledOnStart
+                    ? await this._autoNavigateToExerciseModule(rawPayload)
+                    : false;
             this._syncStepTargetFromPayload(rawPayload);
             const responseText = this._prepareAssistantDisplayText(
                 this._extractResponseText(response),
@@ -2989,7 +3076,6 @@ export class AiSidebar extends Component {
             );
 
             const stepKey = buildTutorStepKey(rawPayload, normalizedExerciseId);
-            const isChoiceCompleted = this._isExerciseCompletedPayload(rawPayload);
             if (isChoiceCompleted) {
                 this.completeProcess({
                     preservePreview: true,
@@ -4033,6 +4119,7 @@ export class AiSidebar extends Component {
             await this._launchOnboardingExercise({
                 prompt,
                 title: suggestion?.title || prompt,
+                exerciseCode: suggestion?.exercise_code || null,
             });
         } finally {
             this._proactiveLaunchInFlight = false;
@@ -4055,38 +4142,53 @@ export class AiSidebar extends Component {
         }
 
         try {
-            const replyText = await this.batchText(prompt);
+            const explicitExerciseId = this._normalizeExerciseId(previewExercise?.exerciseCode);
+            const replyText = await this.batchText(
+                prompt,
+                explicitExerciseId
+                    ? { exerciseId: explicitExerciseId, exerciseAction: "try" }
+                    : {}
+            );
             // Capture pending confirmation state BEFORE any DOM injection can reset it.
             const pendingExerciseId =
                 this.state.exerciseChoicePending && this.state.exerciseId
                     ? this.state.exerciseId
                     : null;
 
-            if (pendingExerciseId) {
-                // User already clicked "Start learning ->" in onboarding; auto-confirm
-                // immediately so Step 1 starts without asking "Do you want step-by-step instructions?".
+            const shouldAutoConfirm =
+                Boolean(pendingExerciseId) &&
+                (!explicitExerciseId || exerciseIdsMatch(pendingExerciseId, explicitExerciseId));
+
+            if (shouldAutoConfirm) {
+                // User already clicked "Start learning ->" / "Try exercise" for this exact
+                // exercise; auto-confirm immediately so Step 1 starts without asking
+                // "Do you want step-by-step instructions?". If the backend offered a
+                // different prerequisite mission, show the prompt + Yes/No buttons instead.
                 this._cancelPendingExerciseActions();
                 await this._handleExerciseChoice({
                     exerciseId: pendingExerciseId,
                     answer: "Yes",
                     action: "start",
                 });
-                // Close sidebar so the user immediately sees the classic floating owl bubble for each instruction.
-                await this.onCloseSidebar();
+                // Close sidebar only if the exercise actually started (not blocked by missing_module).
+                if (this.state.processActive) {
+                    await this.onCloseSidebar();
+                }
                 return;
             }
 
             const cleanReply = String(replyText || "").trim();
             if (cleanReply && !this._isDuplicateAssistantText(cleanReply)) {
+                const renderOptions = pendingExerciseId ? { exerciseId: pendingExerciseId } : {};
                 if (
                     shouldQueueTutorMessage({
                         aiChat: this.aiChat,
                         isSidebarOpen: this._isSidebarOpen(),
                     })
                 ) {
-                    this._queueTutorMessage(cleanReply, new Date().toISOString());
+                    this._queueTutorMessage(cleanReply, new Date().toISOString(), renderOptions);
                 } else {
-                    const inserted = this._pushAssistantMessageToNlux(cleanReply);
+                    const inserted = this._pushAssistantMessageToNlux(cleanReply, renderOptions);
                     if (inserted) {
                         this._lastInjectedTutorText = cleanReply;
                         this._lastInjectedTutorAt = Date.now();
@@ -4740,6 +4842,9 @@ export class AiSidebar extends Component {
 
         if (this.state.showRecorderPanel) {
             this._loadRecorderModuleOptions();
+            if (this.state.recorderTab === "ai_creator") {
+                this._syncAiCreatorModule({ force: true });
+            }
             if (this.state.dryRunActive && this.dryRunCurrentStep?.id) {
                 this._scrollToRecorderStep(this.dryRunCurrentStep.id);
             }
@@ -6670,8 +6775,118 @@ export class AiSidebar extends Component {
             await this.loadReviewQueue();
         } else if (target === "exercises") {
             await this.loadExplorerExercises();
-        } else if (target === "ai_creator" && !this.state.aiCreatorModule) {
-            this.state.aiCreatorModule = this._detectActiveAiCreatorModule();
+        } else if (target === "ai_creator") {
+            this._syncAiCreatorModule({ force: true });
+        }
+    }
+
+    _normalizeAiCreatorExampleModule(rawModule) {
+        const raw = String(rawModule || "").trim().toLowerCase();
+        if (!raw) return "";
+        const prefix = raw.split(".")[0];
+        const aliases = {
+            sale: "sale",
+            sales: "sale",
+            sale_management: "sale",
+            crm: "crm",
+            stock: "stock",
+            inventory: "stock",
+            purchase: "purchase",
+            project: "project",
+            account: "account",
+            accounting: "account",
+            invoicing: "account",
+            hr: "hr",
+            employees: "hr",
+        };
+        return aliases[raw] || aliases[prefix] || "";
+    }
+
+    get aiCreatorActiveExamplePrompts() {
+        const modKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
+        const modList = modKey && this._aiCreatorExamplesByModule?.[modKey];
+        if (Array.isArray(modList) && modList.length) {
+            return modList;
+        }
+        return this._aiCreatorExamplePrompts || [];
+    }
+
+    get aiCreatorPromptPlaceholder() {
+        const list = this.aiCreatorActiveExamplePrompts;
+        if (!list.length) return "";
+        const idx = (this.state.aiCreatorPlaceholderIndex || 0) % list.length;
+        return String(list[idx] || "");
+    }
+
+    acceptAiCreatorExamplePrompt() {
+        const raw = this.aiCreatorPromptPlaceholder;
+        const cleaned = raw.replace(/^(?:e\.g\.|ej\.)\s*/i, "").trim();
+        if (!cleaned) return;
+        this.state.aiCreatorPrompt = cleaned;
+        this.state.aiCreatorPlaceholderFading = false;
+        requestAnimationFrame(() => {
+            const el = this.chatUiRef?.el?.ownerDocument?.getElementById?.("o_ai_creator_prompt") ||
+                globalThis.document?.getElementById?.("o_ai_creator_prompt");
+            if (el) {
+                el.focus();
+                el.setSelectionRange?.(cleaned.length, cleaned.length);
+            }
+        });
+    }
+
+    onAiCreatorPromptKeydown(ev) {
+        if (
+            ev?.key === "Tab" &&
+            !ev.shiftKey &&
+            !ev.ctrlKey &&
+            !ev.altKey &&
+            !ev.metaKey &&
+            !(this.state.aiCreatorPrompt || "").trim()
+        ) {
+            ev.preventDefault();
+            this.acceptAiCreatorExamplePrompt();
+        }
+    }
+
+    get aiCreatorBlueprintModuleLabel() {
+        const mod = String(this.state.aiCreatorBlueprint?.module || "").trim();
+        if (!mod || mod.toLowerCase() === "general") return "";
+        const apps = this.menuService?.getApps?.() || [];
+        const matched = findAppForModule(apps, mod);
+        const appName = String(matched?.name || "").trim();
+        if (appName && appName.toLowerCase() !== mod.toLowerCase()) {
+            return `${appName} (${mod})`;
+        }
+        return mod;
+    }
+
+    onAiCreatorModuleInput(ev) {
+        const prevKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
+        const value = String(ev?.target?.value ?? "");
+        this.state.aiCreatorModule = value;
+        this._aiCreatorModuleUserEdited = true;
+        if (this._normalizeAiCreatorExampleModule(value) !== prevKey) {
+            this.state.aiCreatorPlaceholderIndex = 0;
+            this.state.aiCreatorPlaceholderFading = false;
+        }
+    }
+
+    _syncAiCreatorModule({ force = false } = {}) {
+        if (globalThis.document?.activeElement?.id === "o_ai_creator_module") return;
+        const detected = this._detectActiveAiCreatorModule();
+        const changed = detected !== this._lastDetectedAiCreatorModule;
+        this._lastDetectedAiCreatorModule = detected;
+        if (changed) {
+            this._aiCreatorModuleUserEdited = false;
+        }
+        if (this._aiCreatorModuleUserEdited) return;
+        if ((force || changed || !this.state.aiCreatorModule) && detected !== this.state.aiCreatorModule) {
+            const prevKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
+            this.state.aiCreatorModule = detected;
+            if (this._normalizeAiCreatorExampleModule(detected) !== prevKey) {
+                this.state.aiCreatorPlaceholderIndex = 0;
+                this.state.aiCreatorPlaceholderFading = false;
+            }
         }
     }
 
@@ -6681,16 +6896,16 @@ export class AiSidebar extends Component {
         if (appModule) {
             return appModule;
         }
-        const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
-        if (recorderMod && recorderMod !== "general") {
-            return recorderMod;
-        }
         const rawModel = String(this.state.currentContext?.model || "").trim().toLowerCase();
         if (rawModel) {
             const prefix = rawModel.split(".")[0];
             if (prefix && !["res", "ir", "base", "mail", "bus", "web"].includes(prefix)) {
                 return prefix;
             }
+        }
+        const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
+        if (recorderMod && recorderMod !== "general") {
+            return recorderMod;
         }
         return "";
     }
@@ -7555,6 +7770,40 @@ export class AiSidebar extends Component {
             if (reqSeq === this._explorerDetailReqSeq) {
                 this.state.explorerDetailLoading = false;
             }
+        }
+    }
+
+    async tryExplorerExercise(item) {
+        if (!item?.id || this.state.explorerTryingId) return;
+        this.state.explorerTryingId = item.id;
+        try {
+            if (item.status === "published") {
+                const prompt = String(item.title || "").trim();
+                if (!prompt) return;
+                this.state.showRecorderPanel = false;
+                this.state.showProgressPanel = false;
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+                window.dispatchEvent(new Event("resize"));
+                await this._launchOnboardingExercise({
+                    title: prompt,
+                    prompt,
+                    exerciseCode: item.exerciseCode || item.id,
+                });
+                return;
+            }
+            if (item.canEdit) {
+                await this.editExplorerExercise(item);
+                if ((this.state.recorderSteps || []).length > 0) {
+                    await this.onRecorderStartDryRun();
+                }
+            }
+        } catch (err) {
+            this.notification?.add?.(
+                err?.message || _t("Could not start exercise."),
+                { type: "danger" }
+            );
+        } finally {
+            this.state.explorerTryingId = null;
         }
     }
 
@@ -8870,7 +9119,9 @@ export class AiSidebar extends Component {
         this._recordSnapshotFetcher?.clear?.();
     }
 
-    async sendMessage(message) {
+    async sendMessage(message, options = {}) {
+        const opts = options && typeof options === "object" ? options : {};
+        const { exerciseId = null, exerciseAction = null } = opts;
         this._clearEmptyChatSuggestionActions();
         markFeatureQuestCompleted("question");
         this._expectingAssistant = true;
@@ -8881,6 +9132,13 @@ export class AiSidebar extends Component {
             model: currentContext.model || this._getCurrentBreadcrumbPath() || "base",
         };
         let payloadExtra = {};
+        const normalizedExplicitId = this._normalizeExerciseId(exerciseId);
+        if (normalizedExplicitId) {
+            payloadExtra.exercise_id = normalizedExplicitId;
+            if (exerciseAction) {
+                payloadExtra.exercise_action = exerciseAction;
+            }
+        }
         if (
             !this.state.processActive &&
             this.state.adhocRecordReadEnabled &&
@@ -8902,7 +9160,7 @@ export class AiSidebar extends Component {
                 }
                 const snapshot = await this._recordSnapshotFetcher.fetch(openRef.model, openRef.resId);
                 if (snapshot) {
-                    payloadExtra = { record_snapshot: snapshot };
+                    payloadExtra = { ...payloadExtra, record_snapshot: snapshot };
                 }
             }
         }
@@ -8950,7 +9208,7 @@ export class AiSidebar extends Component {
 
         const adapter = this.state.isStreamingMode
             ? { streamText: this.streamText.bind(this) }
-            : { batchText: this.batchText.bind(this) };
+            : { batchText: (message) => this.batchText(message) };
 
         const { partnerId, writeDate } = user;
         const userAvatar = imageUrl("res.partner", partnerId, "avatar_256", { unique: writeDate });
@@ -9058,7 +9316,7 @@ export class AiSidebar extends Component {
         });
     }
 
-    async batchText(message) {
+    async batchText(message, options = {}) {
         this._expectingAssistant = true;
         this.state.isLoading = true;
         this._cancelPendingExerciseActions();
@@ -9070,7 +9328,7 @@ export class AiSidebar extends Component {
         const receivedCountBefore = this._getReceivedMessageCount();
 
         try {
-            const response = await this.sendMessage(message);
+            const response = await this.sendMessage(message, options);
             const messageText = response.result.response;
             const rawPayload = response.raw || response;
             const navTarget = extractNavigateToModule(rawPayload);
