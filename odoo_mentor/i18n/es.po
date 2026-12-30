@@ -4128,3 +4128,51 @@ msgstr "ej. Buscar un registro existente en %s, editarlo y guardar"
 msgid "e.g. Change a setting for %s in Settings and verify its effect"
 msgstr "ej. Cambiar un ajuste de %s en Ajustes y verificar su efecto"
 
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Contacts"
+msgstr "Contactos"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Invoicing"
+msgstr "Facturación"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Employees"
+msgstr "Empleados"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Calendar"
+msgstr "Calendario"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Discuss"
+msgstr "Conversaciones"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Point of Sale"
+msgstr "Punto de venta"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Website"
+msgstr "Sitio web"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/recording_draft.js:0
+msgid "Settings"
+msgstr "Ajustes"
