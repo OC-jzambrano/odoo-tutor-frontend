@@ -2,7 +2,7 @@ import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
-const baseURL = process.env.ODOO_BASE_URL || "http://localhost:8069";
+const baseURL = process.env.ODOO_BASE_URL || "http://127.0.0.1:8071";
 const database = process.env.ODOO_DATABASE || "odoo20_local";
 const login = process.env.ODOO_LOGIN || "admin";
 const password = process.env.ODOO_PASSWORD || "admin";

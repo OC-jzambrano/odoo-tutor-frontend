@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-const BASE_URL = process.env.ODOO_BASE_URL || "http://localhost:8069";
+const BASE_URL = process.env.ODOO_BASE_URL || "http://127.0.0.1:8071";
 
 test.beforeEach(async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {

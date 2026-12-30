@@ -53,11 +53,9 @@ services:
 
   es:
     image: odoo-mentor:20-local
+    pull_policy: never
     container_name: odoo-tutor-frontend-20-es
     restart: unless-stopped
-    build:
-      context: .
-      dockerfile: Dockerfile
     depends_on:
       db:
         condition: service_healthy
@@ -82,7 +80,7 @@ services:
       - --dev=assets,qweb
       - --addons-path=/opt/enterprise-addons,/usr/lib/python3/dist-packages/odoo/addons,/opt/extra-addons
     volumes:
-      - odoo20_data:/var/lib/odoo
+      - odoo20_es_data:/var/lib/odoo
       - ${ODOO_ENTERPRISE_ADDONS_DIR:-./enterprise}:/opt/enterprise-addons:ro
 
 volumes:
@@ -90,3 +88,5 @@ volumes:
     name: odoo-tutor-frontend_odoo20_db_data
   odoo20_data:
     name: odoo-tutor-frontend_odoo20_data
+  odoo20_es_data:
+    name: odoo-tutor-frontend_odoo20_es_data
