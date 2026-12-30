@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+    canonicalExerciseKey,
+    exerciseIdsMatch,
     extractNextExerciseId,
     isActiveExerciseStepPayload,
     isExplicitExerciseConfirmationPayload,
@@ -25,6 +27,28 @@ describe("exercise_prompt_guard", () => {
         expect(normalizeExerciseId(false)).toBeNull();
         expect(normalizeExerciseId(null)).toBeNull();
         expect(normalizeExerciseId(undefined)).toBeNull();
+    });
+
+    it("matches canonical exercise IDs across bare slugs, global: prefix, and version suffixes", () => {
+        expect(canonicalExerciseKey("global:ex-sales-create-b2b-sales-quotation:v20")).toBe(
+            "ex-sales-create-b2b-sales-quotation"
+        );
+        expect(canonicalExerciseKey("EX-SALES-CREATE-B2B-SALES-QUOTATION-v19")).toBe(
+            "ex-sales-create-b2b-sales-quotation"
+        );
+        expect(
+            exerciseIdsMatch(
+                "global:ex-sales-create-b2b-sales-quotation:v20",
+                "ex-sales-create-b2b-sales-quotation"
+            )
+        ).toBe(true);
+        expect(
+            exerciseIdsMatch(
+                "global:ex-project-invoice-01-enable-timesheets:v20",
+                "global:ex-project-invoice-02-create-service:v20"
+            )
+        ).toBe(false);
+        expect(exerciseIdsMatch(null, "ex-1")).toBe(false);
     });
 
     it("extracts next_exercise_id across nested envelopes and skips empty/sentinel values", () => {

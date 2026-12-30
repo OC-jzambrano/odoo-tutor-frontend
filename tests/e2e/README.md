@@ -1,6 +1,6 @@
 # Playwright browser tests
 
-The tests target `http://localhost:8069` by default and reuse a locally saved Odoo login.
+The tests target `http://127.0.0.1:8071` (`odoo20_local` `en`) by default and reuse a locally saved Odoo login.
 
 1. Start Odoo.
 2. Run `npm run test:e2e:auth` and log in through the Chromium window.
