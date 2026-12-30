@@ -743,13 +743,20 @@
     min-height: 0;
 }
 
+#offcanvasAiSidebar .ai-chat-panel.has-contextual-card #chat-ui-container .nlux-comp-chatSegments-container,
+#offcanvasAiSidebar .ai-chat-panel.has-record-context #chat-ui-container .nlux-comp-chatSegments-container {
+    padding-top: 10px;
+}
+
 #offcanvasAiSidebar .ai-chat-record-context-bar {
     flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 5px 10px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
     border-radius: var(--tutor-radius-md);
     border: 1px solid rgba(113, 75, 103, 0.22);
     background: rgba(243, 237, 241, 0.65);
@@ -3862,6 +3869,25 @@
 }
 #offcanvasAiSidebar .o_ai_rec_ex_try_btn:hover:not(:disabled) {
     filter: brightness(1.08);
+}
+#offcanvasAiSidebar .o_ai_rec_ex_delete_btn {
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    color: #dc2626;
+    background: transparent;
+}
+#offcanvasAiSidebar .o_ai_rec_ex_delete_btn:hover:not(:disabled) {
+    border-color: #dc2626;
+    background: rgba(220, 38, 38, 0.08);
+    color: #b91c1c;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_rec_ex_delete_btn {
+    border-color: rgba(248, 113, 113, 0.42);
+    color: #f87171;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_rec_ex_delete_btn:hover:not(:disabled) {
+    border-color: #f87171;
+    background: rgba(248, 113, 113, 0.14);
+    color: #fecaca;
 }
 #offcanvasAiSidebar .o_ai_rec_ex_title { font-size: 14px; line-height: 1.4; margin-bottom: 8px; }
 #offcanvasAiSidebar .o_ai_rec_ex_meta { row-gap: 6px !important; }
