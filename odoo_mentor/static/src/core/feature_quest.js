@@ -200,7 +200,7 @@ function pickPrimaryTopicAndExercise(profile, catalog) {
     };
 }
 
-const TOPIC_TO_QUESTION_MODULE = {
+const TOPIC_TO_QUESTION_MODULE = Object.assign(Object.create(null), {
     sales: "sale",
     sale: "sale",
     sale_management: "sale",
@@ -208,13 +208,19 @@ const TOPIC_TO_QUESTION_MODULE = {
     inventory: "stock",
     stock: "stock",
     purchase: "purchase",
+    purchases: "purchase",
     project: "project",
+    projects: "project",
+    project_management: "project",
     accounting: "account",
     invoicing: "account",
     account: "account",
+    account_accountant: "account",
     employees: "hr",
     hr: "hr",
-};
+    team_onboarding: "hr",
+    "team onboarding": "hr",
+});
 
 function normalizeQuestionModule(value) {
     const raw = String(value || "").trim().toLowerCase();
@@ -295,12 +301,27 @@ function buildDynamicQuestionItems({
         addTitle(list[seed % list.length]);
     }
 
-    const otherMods = orderedModules.filter((m) => m !== activeMod);
-    for (let i = 0; i < otherMods.length && pickedTitles.length < 3; i += 1) {
-        const mod = otherMods[(seed + i) % otherMods.length];
-        const list = pool[mod];
-        if (list?.length) {
-            addTitle(list[(seed + i) % list.length]);
+    const preferredOtherMods = [...new Set(topicMods)].filter(
+        (m) => m !== activeMod && pool[m]
+    );
+    const fallbackMods = [
+        "sale",
+        "crm",
+        "stock",
+        "purchase",
+        "project",
+        "account",
+        "hr",
+        "general",
+    ].filter((m) => m !== activeMod && !preferredOtherMods.includes(m));
+
+    for (const bucket of [preferredOtherMods, fallbackMods]) {
+        for (let i = 0; i < bucket.length && pickedTitles.length < 3; i += 1) {
+            const mod = bucket[(seed + i) % bucket.length];
+            const list = pool[mod];
+            if (list?.length) {
+                addTitle(list[(seed + i) % list.length]);
+            }
         }
     }
 
