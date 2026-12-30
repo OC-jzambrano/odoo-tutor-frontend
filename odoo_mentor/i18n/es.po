@@ -3463,6 +3463,60 @@ msgstr "Módulo propuesto: %s"
 #. module: odoo_mentor
 #. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Use example"
+msgstr "Usar ejemplo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Enable discounts on sales order lines in Sales Settings"
+msgstr "ej. Activar descuentos en líneas de pedido en Configuración de Ventas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Configure a new CRM pipeline stage and assign a sales team"
+msgstr "ej. Configurar una nueva etapa del flujo de CRM y asignar un equipo de ventas"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Enable Storage Locations in Inventory Settings and create an internal transfer"
+msgstr "ej. Activar ubicaciones de almacenamiento en Inventario y crear una transferencia interna"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create an RFQ, add a product, and receive the incoming shipment"
+msgstr "ej. Crear una solicitud de presupuesto, añadir un producto y recibir la entrega"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Enable Timesheets in Project Settings and log hours on a task"
+msgstr "ej. Activar partes de horas en Configuración de Proyectos y registrar horas en una tarea"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a customer invoice, confirm it, and register a payment"
+msgstr "ej. Crear una factura de cliente, confirmarla y registrar un pago"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Configure a new payment term in Accounting Settings"
+msgstr "ej. Configurar un nuevo plazo de pago en Configuración de Contabilidad"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new employee profile and assign them to a department"
+msgstr "ej. Crear un nuevo perfil de empleado y asignarlo a un departamento"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Next recommended"
 msgstr "Siguiente recomendado"
 

@@ -165,13 +165,30 @@
 
                                     <div class="o_ai_creator_field">
                                         <label for="o_ai_creator_prompt" class="o_ai_creator_label" t-out="this.translate('What should the student learn?')"/>
-                                        <textarea id="o_ai_creator_prompt"
-                                                  class="form-control form-control-sm"
-                                                  rows="3"
-                                                  maxlength="600"
-                                                  t-att-value="this.state.aiCreatorPrompt"
-                                                  t-on-input="(ev) => this.state.aiCreatorPrompt = ev.target.value"
-                                                  t-att-placeholder="this.aiCreatorPromptPlaceholder"></textarea>
+                                        <div class="o_ai_creator_prompt_wrap"
+                                             t-on-mouseenter="() => this._aiCreatorPromptHovered = true"
+                                             t-on-mouseleave="() => this._aiCreatorPromptHovered = false">
+                                            <textarea id="o_ai_creator_prompt"
+                                                      class="form-control form-control-sm"
+                                                      rows="3"
+                                                      maxlength="600"
+                                                      t-att-value="this.state.aiCreatorPrompt"
+                                                      t-on-input="(ev) => this.state.aiCreatorPrompt = ev.target.value"
+                                                      t-on-keydown="this.onAiCreatorPromptKeydown"></textarea>
+                                            <t t-if="!(this.state.aiCreatorPrompt || '')">
+                                                <span class="o_ai_creator_ghost_text"
+                                                      t-att-class="{ 'is-fading': this.state.aiCreatorPlaceholderFading }"
+                                                      aria-hidden="true"
+                                                      t-out="this.aiCreatorPromptPlaceholder"/>
+                                                <button type="button"
+                                                        class="o_ai_creator_ghost_accept"
+                                                        t-on-mousedown.prevent="this.noop"
+                                                        t-on-click.stop.prevent="this.acceptAiCreatorExamplePrompt">
+                                                    <kbd>Tab</kbd>
+                                                    <span t-out="this.translate('Use example')"/>
+                                                </button>
+                                            </t>
+                                        </div>
                                     </div>
 
                                     <div class="o_ai_creator_field">
