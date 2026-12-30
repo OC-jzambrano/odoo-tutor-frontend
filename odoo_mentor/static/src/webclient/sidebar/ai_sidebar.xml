@@ -184,7 +184,7 @@
                                                         class="o_ai_creator_ghost_accept"
                                                         t-on-mousedown.prevent="this.noop"
                                                         t-on-click.stop.prevent="this.acceptAiCreatorExamplePrompt">
-                                                    <kbd>Tab</kbd>
+                                                    <kbd t-translation="off">Tab</kbd>
                                                     <span t-out="this.translate('Use example')"/>
                                                 </button>
                                             </t>
@@ -529,7 +529,7 @@
                                                         class="o_ai_rec_filter_pill"
                                                         t-att-class="{ 'is-active': this.state.explorerModuleFilter === mod }"
                                                         t-on-click.stop.prevent="() => this.state.explorerModuleFilter = (this.state.explorerModuleFilter === mod ? '' : mod)">
-                                                    <t t-out="mod"/>
+                                                    <t t-out="this.formatExplorerModuleLabel(mod)"/>
                                                 </button>
                                             </t>
                                         </div>
@@ -554,7 +554,7 @@
                                                         <div class="o_ai_rec_ex_title" t-out="ex.title"/>
                                                     </div>
                                                     <div class="o_ai_rec_ex_meta d-flex align-items-center gap-1 flex-wrap">
-                                                        <span class="o_ai_rec_ex_chip" t-out="ex.module"/>
+                                                        <span class="o_ai_rec_ex_chip" t-out="this.formatExplorerModuleLabel(ex.module)"/>
                                                         <span t-if="ex.version" class="o_ai_rec_ex_chip" t-out="'v' + ex.version"/>
                                                         <span t-if="ex.learningPathLabel"
                                                               class="o_ai_rec_ex_chip o_ai_rec_ex_path_badge"
@@ -602,7 +602,7 @@
                                                         </button>
                                                         <button t-if="ex.canDelete"
                                                                 type="button"
-                                                                class="btn btn-sm btn-outline-danger py-0 px-2"
+                                                                class="btn btn-sm btn-outline-danger py-0 px-2 o_ai_rec_ex_delete_btn"
                                                                 t-att-disabled="this.state.explorerDeletingId === ex.id"
                                                                 t-on-click.stop.prevent="() => this.onExplorerRequestDelete(ex.id)">
                                                             <t t-out="this.translate('Delete')"/>

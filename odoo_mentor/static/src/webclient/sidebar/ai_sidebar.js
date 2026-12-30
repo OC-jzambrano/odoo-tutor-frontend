@@ -7090,6 +7090,41 @@ export class AiSidebar extends Component {
         }
     }
 
+    noop() {}
+
+    formatExplorerModuleLabel(mod) {
+        const raw = String(mod || "").trim();
+        if (!raw) return "";
+        const key = raw.toLowerCase();
+        const opt = (this.state.recorderModuleOptions || []).find(
+            (o) => String(o?.value || "").trim().toLowerCase() === key
+        );
+        if (opt?.label) {
+            const stripped = String(opt.label).replace(/\s*\([^)]*\)\s*$/, "").trim();
+            if (stripped) return stripped;
+        }
+        const fallback = {
+            sale: this.translate("Sales"),
+            sale_management: this.translate("Sales"),
+            sales: this.translate("Sales"),
+            crm: "CRM",
+            stock: this.translate("Inventory"),
+            inventory: this.translate("Inventory"),
+            purchase: this.translate("Purchase"),
+            project: this.translate("Project"),
+            contacts: this.translate("Contacts"),
+            account: this.translate("Invoicing"),
+            account_accountant: this.translate("Accounting"),
+            hr: this.translate("Employees"),
+            mrp: this.translate("Manufacturing"),
+            calendar: this.translate("Calendar"),
+            mail: this.translate("Discuss"),
+            point_of_sale: this.translate("Point of Sale"),
+            base: this.translate("Apps"),
+        };
+        return fallback[key] || raw;
+    }
+
     get aiCreatorModuleOptions() {
         const options = [...(this.state.recorderModuleOptions || [])];
         const current = String(this.state.aiCreatorModule || "").trim().toLowerCase();
