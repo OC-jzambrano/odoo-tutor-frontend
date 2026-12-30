@@ -3944,3 +3944,189 @@ msgstr "¿Cómo programo actividades y menciono a compañeros en el chatter?"
 msgid "Auto-detect / select app..."
 msgstr "Detección automática / elegir app..."
 
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a bill of materials and a manufacturing order for a product"
+msgstr "ej. Crear una lista de materiales y una orden de fabricación para un producto"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Add a work center and a routing operation to a bill of materials"
+msgstr "ej. Añadir un centro de trabajo y una operación a una lista de materiales"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Configure a new Point of Sale and open a session"
+msgstr "ej. Configurar un nuevo Punto de venta y abrir una sesión"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Add a product category and make it available in the Point of Sale"
+msgstr "ej. Añadir una categoría de producto y hacerla disponible en el Punto de venta"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new website page and publish it"
+msgstr "ej. Crear una nueva página web y publicarla"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Add a new product to the eCommerce shop and publish it"
+msgstr "ej. Añadir un producto a la tienda online y publicarlo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new company contact and add an individual contact to it"
+msgstr "ej. Crear un contacto de empresa y añadirle un contacto individual"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Add a contact tag and assign it to a customer"
+msgstr "ej. Añadir una etiqueta de contacto y asignarla a un cliente"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Schedule a meeting and invite an attendee"
+msgstr "ej. Programar una reunión e invitar a un asistente"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a recurring event and set a reminder"
+msgstr "ej. Crear un evento recurrente y configurar un recordatorio"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a Discuss channel and invite a teammate"
+msgstr "ej. Crear un canal de Conversaciones e invitar a un compañero"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Send a direct message and mention a colleague"
+msgstr "ej. Enviar un mensaje directo y mencionar a un compañero"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Request time off and have a manager approve it"
+msgstr "ej. Solicitar ausencia y que un responsable la apruebe"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Configure a new time off type with an allocation"
+msgstr "ej. Configurar un nuevo tipo de ausencia con una asignación"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create an expense and submit it for approval"
+msgstr "ej. Crear un gasto y enviarlo a aprobación"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create an expense report from several expenses"
+msgstr "ej. Crear un informe de gastos a partir de varios gastos"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a job position and add an applicant"
+msgstr "ej. Crear un puesto de trabajo y añadir un candidato"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Move an applicant to the next recruitment stage"
+msgstr "ej. Mover un candidato a la siguiente etapa de reclutamiento"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Register a new vehicle and assign a driver"
+msgstr "ej. Registrar un vehículo nuevo y asignar un conductor"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Log a service for a vehicle"
+msgstr "ej. Registrar un servicio para un vehículo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create an equipment record and a maintenance request"
+msgstr "ej. Crear un equipo y una solicitud de mantenimiento"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Schedule a preventive maintenance for an equipment"
+msgstr "ej. Programar un mantenimiento preventivo para un equipo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create an event with a ticket type and publish it"
+msgstr "ej. Crear un evento con un tipo de entrada y publicarlo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Register an attendee for an event"
+msgstr "ej. Registrar un asistente en un evento"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a survey with a few questions and share it"
+msgstr "ej. Crear una encuesta con algunas preguntas y compartirla"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Add a scored question and set a passing score"
+msgstr "ej. Añadir una pregunta puntuada y fijar una nota de aprobación"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Activate developer mode and review the technical settings"
+msgstr "ej. Activar el modo desarrollador y revisar los ajustes técnicos"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Add a new user and assign access rights in Settings"
+msgstr "ej. Añadir un usuario y asignar derechos de acceso en Ajustes"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new record in %s and fill in its main fields"
+msgstr "ej. Crear un registro nuevo en %s y rellenar sus campos principales"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Find an existing record in %s, edit it, and save"
+msgstr "ej. Buscar un registro existente en %s, editarlo y guardar"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Change a setting for %s in Settings and verify its effect"
+msgstr "ej. Cambiar un ajuste de %s en Ajustes y verificar su efecto"
+
