@@ -1499,6 +1499,8 @@
 #offcanvasAiSidebar #chat-ui-container .nlux-comp-chatItem--received.ai-quest-chat-item {
     width: 100% !important;
     max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
 }
 
 #offcanvasAiSidebar #chat-ui-container .nlux-comp-chatItem--received.ai-quest-chat-item > .nlux-comp-message {
