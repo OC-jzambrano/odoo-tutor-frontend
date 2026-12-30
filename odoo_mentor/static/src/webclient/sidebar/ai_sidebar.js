@@ -71,8 +71,10 @@ import {
     reconcileDryRunAfterStepInsertion,
     reconcileDryRunAfterStepMove,
     reconcileDryRunAfterStepRemoval,
+    removeRecentRecorderDraft,
     restoreDeletedStepEntries,
     shouldSuppressModuleGatePrompt,
+    upsertRecentRecorderDraft,
 } from "../../core/recording_draft";
 import {
     buildActiveSuspectWarnings,
@@ -546,6 +548,7 @@ export class AiSidebar extends Component {
             recorderModule: "",
             recorderModuleOptions: buildRecorderModuleOptions(),
             recorderSteps: [],
+            recorderRecentDrafts: this._readRecentRecorderDrafts(),
             recorderSaving: false,
             recorderPolishing: false,
             recorderPrePolishSnapshot: null,
@@ -4966,6 +4969,9 @@ export class AiSidebar extends Component {
         await this.aiRecorder.pauseRecording();
         this.state.recorderStatus = "paused";
         this.state.recorderInsertCapturing = false;
+        if ((this.state.recorderSteps || []).length > 0) {
+            this._saveCurrentDraftToRecent({ source: "manual" });
+        }
     }
 
     async onRecorderFinishCapture() {
@@ -4974,6 +4980,7 @@ export class AiSidebar extends Component {
             this.state.recorderStatus = "paused";
         }
         if ((this.state.recorderSteps || []).length > 0) {
+            this._saveCurrentDraftToRecent({ source: "manual" });
             // Fire a single batched AI polish pass non-blockingly so Save stays usable.
             this.onRecorderPolishSteps({ trigger: "finish" });
         }
@@ -7107,6 +7114,99 @@ export class AiSidebar extends Component {
         return hydrated;
     }
 
+    _recentRecorderDraftsStorageKey() {
+        const uid = user?.userId || user?.context?.uid || "anon";
+        return `odoo_tutor_recent_recorder_drafts_v1:${uid}`;
+    }
+
+    _readRecentRecorderDrafts() {
+        try {
+            const raw = globalThis.localStorage?.getItem?.(this._recentRecorderDraftsStorageKey());
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return upsertRecentRecorderDraft(Array.isArray(parsed) ? parsed : [], null, 20);
+        } catch {
+            return [];
+        }
+    }
+
+    _persistRecentRecorderDrafts(list) {
+        const key = this._recentRecorderDraftsStorageKey();
+        try {
+            globalThis.localStorage?.setItem?.(key, JSON.stringify(list || []));
+        } catch {
+            try {
+                const compact = (list || []).map((item) => ({
+                    ...item,
+                    steps: (item.steps || []).map((st) => {
+                        if (!st || !st.reference_screenshot) return st;
+                        const copy = { ...st };
+                        delete copy.reference_screenshot;
+                        return copy;
+                    }),
+                }));
+                globalThis.localStorage?.setItem?.(key, JSON.stringify(compact));
+            } catch {
+                // Ignore storage quota errors in private browsing mode
+            }
+        }
+    }
+
+    _saveCurrentDraftToRecent({ source = "manual", verified = null } = {}) {
+        const steps = Array.isArray(this.state.recorderSteps) ? this.state.recorderSteps : [];
+        const id = String(this.state.recorderSessionId || "").trim();
+        if (!id || !steps.length) return;
+        const next = upsertRecentRecorderDraft(
+            this.state.recorderRecentDrafts,
+            {
+                id,
+                recording_id: id,
+                title: this.state.recorderTitle || this.translate("Untitled draft"),
+                module: this.state.recorderModule || "",
+                steps,
+                missionSplit: this.state.recorderMissionSplit || null,
+                source,
+                verified,
+                updatedAt: Date.now(),
+            },
+            20
+        );
+        this.state.recorderRecentDrafts = next;
+        this._persistRecentRecorderDrafts(next);
+    }
+
+    onSelectRecentRecorderDraft(draftId) {
+        const entry = (this.state.recorderRecentDrafts || []).find((d) => d.id === draftId);
+        if (!entry) return;
+        if (this.state.recorderStatus === "recording") {
+            this.notification?.add?.(
+                this.translate("Pause or finish the active recording first."),
+                { type: "warning" }
+            );
+            return;
+        }
+        this._hydrateAiCreatorDraftIntoRecorder({
+            recording_id: entry.id,
+            title: entry.title,
+            module: entry.module,
+            steps: entry.steps || [],
+        });
+        if (entry.missionSplit) {
+            this.state.recorderMissionSplit = entry.missionSplit;
+        }
+        this.state.recorderTab = "record";
+        this.state.recorderReviewTab = false;
+    }
+
+    async onDiscardRecentRecorderDraft(draftId) {
+        const next = removeRecentRecorderDraft(this.state.recorderRecentDrafts, draftId);
+        this.state.recorderRecentDrafts = next;
+        this._persistRecentRecorderDrafts(next);
+        if (this.state.recorderSessionId === draftId) {
+            await this.onRecorderFinish();
+        }
+    }
+
     openAiCreatorInRecorder() {
         this.state.recorderTab = "record";
         this.state.recorderReviewTab = false;
@@ -7220,8 +7320,8 @@ export class AiSidebar extends Component {
                 const rawSteps = [];
                 const history = [];
                 const maxExploreSteps = Math.min(
-                    12,
-                    Math.max(5, (missionBp.planned_outline || []).length + 4)
+                    16,
+                    Math.max(8, (missionBp.planned_outline || []).length + 6)
                 );
 
                 for (let stepIdx = 0; stepIdx < maxExploreSteps; stepIdx++) {
@@ -7255,6 +7355,12 @@ export class AiSidebar extends Component {
                         break;
                     }
                     if (action.action_type === "backtrack") {
+                        for (let bi = rawSteps.length - 1; bi >= 0; bi -= 1) {
+                            if (!rawSteps[bi].backtracked) {
+                                rawSteps[bi].backtracked = true;
+                                break;
+                            }
+                        }
                         history.push({
                             step_num: stepIdx + 1,
                             action_type: "backtrack",
@@ -7282,8 +7388,14 @@ export class AiSidebar extends Component {
                         action.action_type === "checkbox"
                             ? "change"
                             : "click";
+                    const normalizedXmlid =
+                        cand.xmlid &&
+                        (cand.kind === "menu" || cand.kind === "dropdown_item") &&
+                        !String(cand.xmlid).startsWith("menu.")
+                            ? `menu.${cand.xmlid}`
+                            : cand.xmlid || null;
                     const targetKey =
-                        cand.xmlid ||
+                        normalizedXmlid ||
                         (cand.kind === "button" && cand.name ? cand.name : null) ||
                         (stepAction === "change" && cand.name ? `field.${cand.name}` : null) ||
                         (cand.kind === "button" && /new|nuevo|create|crear/i.test(cand.label || "")
@@ -7324,12 +7436,16 @@ export class AiSidebar extends Component {
                                       ? "field"
                                       : "button";
 
+                    const observedModel =
+                        typeof obs.model === "string" && obs.model.includes(".")
+                            ? obs.model
+                            : null;
                     rawSteps.push({
                         action: stepAction,
                         instruction:
                             action.instruction ||
                             `${stepAction === "change" ? "Fill" : "Click"} ${cand.label || cand.name || "control"}`,
-                        model: obs.model || missionBp.module || moduleName,
+                        model: observedModel,
                         field: stepAction === "change" ? cand.name || null : null,
                         target_key: targetKey,
                         label: cand.label || cand.name || "",
@@ -7376,6 +7492,7 @@ export class AiSidebar extends Component {
                     raw_steps: rawSteps,
                     final_screenshot: finalSs,
                     run_visual_oracle: true,
+                    distill_exploration: true,
                 });
                 if (isAborted()) return;
                 const compiled = compRes?.data && typeof compRes.data === "object" ? compRes.data : compRes;
@@ -7617,6 +7734,10 @@ export class AiSidebar extends Component {
                 dry_run_passed: dryRunPassed,
                 dry_run_error: dryRunError,
             };
+            this._saveCurrentDraftToRecent({ source: "ai_creator", verified });
+            this.state.recorderTab = "record";
+            this.state.recorderReviewTab = false;
+            this.state.showRecorderPanel = true;
             await this.showSidebar();
             this.notification?.add?.(
                 verified

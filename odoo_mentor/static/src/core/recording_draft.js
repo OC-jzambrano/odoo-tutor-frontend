@@ -1685,11 +1685,33 @@ export function doesEventMatchDraftStep(step, normalized) {
 
     const expectedAction = target.action === "change" ? "change" : "click";
     const eventAction = normalized.type === "field_changed" ? "change" : "click";
-    if (expectedAction !== eventAction) return false;
+    const isMenuStep =
+        target.kind === "menu" ||
+        expectedKey.startsWith("menu.") ||
+        step.target_hint?.kind === "menu";
+    const isFieldValueClick =
+        Boolean(normalized.field) &&
+        (normalized.type === "link_clicked" ||
+            (normalized.type === "click" &&
+                (typeof normalized.value === "boolean" ||
+                    (normalized.value !== null && normalized.value !== undefined))));
+    const actionCompatible =
+        expectedAction === eventAction ||
+        (expectedAction === "change" && isFieldValueClick) ||
+        (expectedAction === "click" &&
+            eventAction === "change" &&
+            typeof normalized.value === "boolean");
+    if (!actionCompatible) return false;
 
     const expectedModel = normalizeMatchToken(target.model);
     const eventModel = normalizeMatchToken(normalized.meta?.model);
-    if (expectedModel && eventModel && expectedModel !== eventModel) {
+    if (
+        expectedModel &&
+        expectedModel.includes(".") &&
+        !isMenuStep &&
+        eventModel &&
+        expectedModel !== eventModel
+    ) {
         return false;
     }
 
@@ -1699,7 +1721,9 @@ export function doesEventMatchDraftStep(step, normalized) {
         return false;
     }
 
-    const expectedField = normalizeMatchToken(target.field);
+    const expectedField =
+        normalizeMatchToken(target.field) ||
+        (expectedKey.startsWith("field.") ? expectedKey.slice(6) : "");
     const eventField = normalizeMatchToken(normalized.field);
     if (expectedField && eventField && expectedField === eventField) {
         return true;
@@ -1728,9 +1752,12 @@ export function doesEventMatchDraftStep(step, normalized) {
         }
     }
 
-    const expectedLabel = normalizeMatchToken(step.target_hint?.label);
+    const expectedLabels = [
+        normalizeMatchToken(target.label),
+        normalizeMatchToken(step.target_hint?.label),
+    ].filter(Boolean);
     const eventLabel = normalizeMatchToken(normalized.label);
-    if (expectedLabel && eventLabel && expectedLabel === eventLabel) {
+    if (eventLabel && expectedLabels.includes(eventLabel)) {
         return true;
     }
 
@@ -2111,12 +2138,25 @@ export function hydrateDraftForEditing(draft) {
             const instruction = trimText(step.instruction || "", 2000);
             if (!instruction) return null;
             const action = normalizeStepAction(step?.target?.action);
-            const model = trimText(step?.target?.model || "", 240) || null;
+            const rawModel = trimText(step?.target?.model || "", 240) || null;
+            const model = rawModel && rawModel.includes(".") ? rawModel : null;
             const field = trimText(step?.target?.field || "", 240) || null;
-            const targetKey = trimText(step?.target?.target_key || "", 240) || null;
+            const kind = trimText(step?.target?.kind || "", 60) || null;
+            const rawTargetKey = trimText(step?.target?.target_key || "", 240) || null;
+            const targetKey =
+                kind === "menu" &&
+                rawTargetKey &&
+                rawTargetKey.includes(".") &&
+                !rawTargetKey.startsWith("menu.")
+                    ? `menu.${rawTargetKey}`
+                    : rawTargetKey;
             const minSelected = normalizeMinSelected(step?.target?.min_selected);
             const targetScreen = normalizeTargetScreen(step?.target?.target_screen);
-            const label = trimText(step.label || step?.target_hint?.label || "", 120) || null;
+            const label =
+                trimText(
+                    step.label || step?.target?.label || step?.target_hint?.label || "",
+                    120
+                ) || null;
 
             let targetHint = null;
             if (targetKey === "list.select_rows" || targetKey === "list.select_all") {
@@ -2193,6 +2233,8 @@ export function hydrateDraftForEditing(draft) {
                     model,
                     field,
                     target_key: targetKey,
+                    ...(label ? { label } : {}),
+                    ...(kind ? { kind } : {}),
                     ...(radioValue ? { radio_value: radioValue } : {}),
                     ...(minSelected ? { min_selected: minSelected } : {}),
                     ...(targetScreen ? { target_screen: targetScreen } : {}),
@@ -2798,4 +2840,38 @@ export function extractExerciseExplorerModules(items = []) {
         if (mod) modules.add(mod);
     }
     return Array.from(modules).sort((a, b) => a.localeCompare(b));
+}
+
+export function upsertRecentRecorderDraft(list = [], draft = null, maxItems = 20) {
+    const existing = Array.isArray(list) ? list.filter((item) => item && item.id) : [];
+    if (!draft || typeof draft !== "object") {
+        return [...existing].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    }
+    const id = trimText(draft.id || draft.recording_id || "", 128);
+    if (!id) {
+        return [...existing].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    }
+    const steps = Array.isArray(draft.steps) ? draft.steps : [];
+    const entry = {
+        id,
+        recording_id: id,
+        title: trimText(draft.title || "", 240) || "Untitled draft",
+        module: trimText(draft.module || "", 120) || "",
+        steps,
+        stepsCount: steps.length,
+        missionSplit: draft.missionSplit || null,
+        source: draft.source === "ai_creator" ? "ai_creator" : "manual",
+        verified: typeof draft.verified === "boolean" ? draft.verified : null,
+        updatedAt: Number.isFinite(Number(draft.updatedAt)) ? Number(draft.updatedAt) : Date.now(),
+    };
+    const merged = [entry, ...existing.filter((item) => item.id !== id)];
+    merged.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    return merged.slice(0, Math.max(1, Number(maxItems) || 20));
+}
+
+export function removeRecentRecorderDraft(list = [], draftId = "") {
+    const targetId = trimText(draftId || "", 128);
+    const existing = Array.isArray(list) ? list.filter((item) => item && item.id) : [];
+    if (!targetId) return existing;
+    return existing.filter((item) => item.id !== targetId);
 }
