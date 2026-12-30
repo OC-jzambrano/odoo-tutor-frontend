@@ -444,6 +444,62 @@ export class AiSidebar extends Component {
                 _t("e.g. Create a new department in Employees and assign a manager"),
                 _t("e.g. Create a new employee profile and assign them to a department"),
             ],
+            mrp: [
+                _t("e.g. Create a bill of materials and a manufacturing order for a product"),
+                _t("e.g. Add a work center and a routing operation to a bill of materials"),
+            ],
+            point_of_sale: [
+                _t("e.g. Configure a new Point of Sale and open a session"),
+                _t("e.g. Add a product category and make it available in the Point of Sale"),
+            ],
+            website: [
+                _t("e.g. Create a new website page and publish it"),
+                _t("e.g. Add a new product to the eCommerce shop and publish it"),
+            ],
+            contacts: [
+                _t("e.g. Create a new company contact and add an individual contact to it"),
+                _t("e.g. Add a contact tag and assign it to a customer"),
+            ],
+            calendar: [
+                _t("e.g. Schedule a meeting and invite an attendee"),
+                _t("e.g. Create a recurring event and set a reminder"),
+            ],
+            mail: [
+                _t("e.g. Create a Discuss channel and invite a teammate"),
+                _t("e.g. Send a direct message and mention a colleague"),
+            ],
+            hr_holidays: [
+                _t("e.g. Request time off and have a manager approve it"),
+                _t("e.g. Configure a new time off type with an allocation"),
+            ],
+            hr_expense: [
+                _t("e.g. Create an expense and submit it for approval"),
+                _t("e.g. Create an expense report from several expenses"),
+            ],
+            hr_recruitment: [
+                _t("e.g. Create a job position and add an applicant"),
+                _t("e.g. Move an applicant to the next recruitment stage"),
+            ],
+            fleet: [
+                _t("e.g. Register a new vehicle and assign a driver"),
+                _t("e.g. Log a service for a vehicle"),
+            ],
+            maintenance: [
+                _t("e.g. Create an equipment record and a maintenance request"),
+                _t("e.g. Schedule a preventive maintenance for an equipment"),
+            ],
+            event: [
+                _t("e.g. Create an event with a ticket type and publish it"),
+                _t("e.g. Register an attendee for an event"),
+            ],
+            survey: [
+                _t("e.g. Create a survey with a few questions and share it"),
+                _t("e.g. Add a scored question and set a passing score"),
+            ],
+            base_setup: [
+                _t("e.g. Activate developer mode and review the technical settings"),
+                _t("e.g. Add a new user and assign access rights in Settings"),
+            ],
         };
         // State
         this.state = useState({
@@ -6798,8 +6854,32 @@ export class AiSidebar extends Component {
             invoicing: "account",
             hr: "hr",
             employees: "hr",
+            manufacturing: "mrp",
+            point_of_sale: "point_of_sale",
+            pos: "point_of_sale",
+            website_sale: "website",
+            ecommerce: "website",
+            time_off: "hr_holidays",
+            hr_holidays: "hr_holidays",
+            expenses: "hr_expense",
+            recruitment: "hr_recruitment",
+            discuss: "mail",
+            base: "base_setup",
+            settings: "base_setup",
         };
-        return aliases[raw] || aliases[prefix] || "";
+        const key = aliases[raw] || aliases[prefix];
+        if (key) return key;
+        if (this._aiCreatorExamplesByModule?.[raw]) return raw;
+        if (this._aiCreatorExamplesByModule?.[prefix]) return prefix;
+        // Unmapped app: use its own name as the key so examples are still app-specific.
+        return raw;
+    }
+
+    _aiCreatorModuleLabel(modKey) {
+        const options = this.state.recorderModuleOptions || [];
+        const opt = options.find((o) => o.value === modKey);
+        const label = String(opt?.label || modKey || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+        return label || modKey;
     }
 
     get aiCreatorActiveExamplePrompts() {
@@ -6807,6 +6887,20 @@ export class AiSidebar extends Component {
         const modList = modKey && this._aiCreatorExamplesByModule?.[modKey];
         if (Array.isArray(modList) && modList.length) {
             return modList;
+        }
+        if (modKey) {
+            // No curated list for this app: build app-specific examples from its name.
+            const label = this._aiCreatorModuleLabel(modKey);
+            const cacheKey = modKey + "|" + label;
+            if (this._aiCreatorGeneratedKey !== cacheKey) {
+                this._aiCreatorGeneratedKey = cacheKey;
+                this._aiCreatorGeneratedList = [
+                    this.translate("e.g. Create a new record in %s and fill in its main fields", label),
+                    this.translate("e.g. Find an existing record in %s, edit it, and save", label),
+                    this.translate("e.g. Change a setting for %s in Settings and verify its effect", label),
+                ];
+            }
+            return this._aiCreatorGeneratedList;
         }
         return this._aiCreatorExamplePrompts || [];
     }
