@@ -6834,8 +6834,8 @@
     color: var(--tutor-text-muted);
 }
 
-#offcanvasAiSidebar .ai-chat-dry-run-btn-delete:hover,
-#offcanvasAiSidebar.is-dark-theme .ai-chat-dry-run-btn-delete:hover {
+#offcanvasAiSidebar .ai-chat-dry-run-btn-delete:hover:not(:disabled),
+#offcanvasAiSidebar.is-dark-theme .ai-chat-dry-run-btn-delete:hover:not(:disabled) {
     background: var(--tutor-danger-soft);
     border-color: var(--tutor-danger-border);
     color: var(--tutor-danger);
