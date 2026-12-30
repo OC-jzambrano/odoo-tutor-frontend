@@ -1501,6 +1501,7 @@
     max-width: 100% !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
+    box-sizing: border-box !important;
 }
 
 #offcanvasAiSidebar #chat-ui-container .nlux-comp-chatItem--received.ai-quest-chat-item > .nlux-comp-message {
@@ -1516,12 +1517,17 @@
     max-width: 100% !important;
     align-self: stretch !important;
     box-sizing: border-box !important;
+    white-space: normal !important;
     gap: 16px !important;
     padding: 18px 20px !important;
-    background: var(--tutor-surface, #f8f9fa) !important;
+    background: var(--tutor-surface-soft, #f8f9fa) !important;
     border: 1px solid var(--tutor-border, #d8dadd) !important;
     border-radius: 16px !important;
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
+}
+
+#offcanvasAiSidebar #chat-ui-container .nlux-comp-chatItem--received.ai-quest-chat-item .ai-quest-card * {
+    white-space: normal !important;
 }
 
 #offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received.ai-quest-chat-item .nlux-markdown-container.ai-quest-card {
@@ -1551,6 +1557,12 @@
     padding: 14px 16px;
 }
 
+#offcanvasAiSidebar.is-dark-theme .ai-quest-item,
+#offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-featured {
+    background: var(--tutor-surface, #131720);
+    border-color: var(--tutor-border, rgba(148, 163, 184, 0.22));
+}
+
 #offcanvasAiSidebar .ai-quest-category {
     align-self: flex-start;
     border-radius: 12px;
@@ -1567,6 +1579,21 @@
     gap: 10px;
     padding: 12px 14px;
     border-radius: 10px;
+}
+
+#offcanvasAiSidebar .ai-quest-questions button::after {
+    flex-shrink: 0;
+}
+
+#offcanvasAiSidebar.is-dark-theme .ai-quest-questions button::after {
+    color: var(--tutor-accent-light, #c795ba);
+}
+
+@media (max-width: 480px) {
+    #offcanvasAiSidebar #chat-ui-container .nlux-comp-chatItem--received.ai-quest-chat-item .nlux-markdown-container.ai-quest-card {
+        padding: 14px !important;
+        gap: 12px !important;
+    }
 }
 
 #offcanvasAiSidebar .ai-quest-questions button::after {
