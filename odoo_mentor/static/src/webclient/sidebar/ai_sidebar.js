@@ -56,6 +56,7 @@ import {
     extractNavigateToModule,
     filterExercisesForExplorer,
     findAppForModule,
+    formatExplorerModuleLabel,
     getNextIndexAfterSkip,
     getOptionalBlockRange,
     getPreviousDryRunIndex,
@@ -6995,6 +6996,16 @@ export class AiSidebar extends Component {
         }
     }
 
+    noop() {}
+
+    formatExplorerModuleLabel(mod) {
+        return formatExplorerModuleLabel(
+            mod,
+            this.state.recorderModuleOptions,
+            (text) => this.translate(text)
+        );
+    }
+
     get aiCreatorModuleOptions() {
         const options = [...(this.state.recorderModuleOptions || [])];
         const current = String(this.state.aiCreatorModule || "").trim().toLowerCase();
@@ -7738,6 +7749,7 @@ export class AiSidebar extends Component {
                     ? ""
                     : this.state.explorerStatusFilter,
             scope: this.state.explorerUsingFallback ? "" : this.state.explorerScopeFilter,
+            formatModuleLabel: (mod) => this.formatExplorerModuleLabel(mod),
         });
     }
 

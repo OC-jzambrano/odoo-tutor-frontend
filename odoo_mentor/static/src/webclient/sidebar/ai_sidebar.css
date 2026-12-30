@@ -743,13 +743,21 @@
     min-height: 0;
 }
 
+#offcanvasAiSidebar .ai-chat-panel.has-contextual-card #chat-ui-container .nlux-chatSegments-container,
+#offcanvasAiSidebar .ai-chat-panel.has-record-context #chat-ui-container .nlux-chatSegments-container,
+#offcanvasAiSidebar .ai-chat-panel.has-dry-run #chat-ui-container .nlux-chatSegments-container {
+    padding-top: 10px;
+}
+
 #offcanvasAiSidebar .ai-chat-record-context-bar {
     flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 5px 10px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
     border-radius: var(--tutor-radius-md);
     border: 1px solid rgba(113, 75, 103, 0.22);
     background: rgba(243, 237, 241, 0.65);
@@ -6562,4 +6570,25 @@
 }
 #offcanvasAiSidebar.is-dark-theme #chat-ui-container .nlux-comp-chatItem--received .ai-progress-chat-card .ai-progress-chat-status-pill.is-muted {
     color: var(--tutor-text-muted) !important;
+}
+
+/* Explorer Delete button subtle danger border & hover */
+#offcanvasAiSidebar .o_ai_rec_ex_actions .btn.o_ai_rec_ex_delete_btn {
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    color: #dc2626;
+    background: transparent;
+}
+#offcanvasAiSidebar .o_ai_rec_ex_actions .btn.o_ai_rec_ex_delete_btn:hover:not(:disabled) {
+    border-color: #dc2626;
+    background: rgba(220, 38, 38, 0.08);
+    color: #b91c1c;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_rec_ex_actions .btn.o_ai_rec_ex_delete_btn {
+    border-color: rgba(248, 113, 113, 0.42);
+    color: #f87171;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_rec_ex_actions .btn.o_ai_rec_ex_delete_btn:hover:not(:disabled) {
+    border-color: #f87171;
+    background: rgba(248, 113, 113, 0.14);
+    color: #fecaca;
 }

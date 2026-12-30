@@ -2700,9 +2700,54 @@ export function normalizeExerciseExplorerItem(raw = {}, { source = "exercise" } 
     };
 }
 
+const EXPLORER_MODULE_FALLBACK_LABELS = {
+    sale: "Sales",
+    sale_management: "Sales",
+    sales: "Sales",
+    crm: "CRM",
+    stock: "Inventory",
+    inventory: "Inventory",
+    purchase: "Purchase",
+    project: "Project",
+    contacts: "Contacts",
+    account: "Invoicing",
+    account_accountant: "Accounting",
+    hr: "Employees",
+    mrp: "Manufacturing",
+    calendar: "Calendar",
+    mail: "Discuss",
+    point_of_sale: "Point of Sale",
+    pos: "Point of Sale",
+    website: "Website",
+    base: "Settings",
+};
+
+export function formatExplorerModuleLabel(
+    mod,
+    moduleOptions = [],
+    translate = (text) => text
+) {
+    const raw = trimText(mod || "", 120);
+    if (!raw) return "";
+    const key = raw.toLowerCase();
+    const opt = (Array.isArray(moduleOptions) ? moduleOptions : []).find(
+        (o) => trimText(o?.value || "", 120).toLowerCase() === key
+    );
+    if (opt?.label) {
+        const stripped = String(opt.label).replace(/\s*\([^)]*\)\s*$/, "").trim();
+        if (stripped) return stripped;
+    }
+    const fallbackKey = EXPLORER_MODULE_FALLBACK_LABELS[key];
+    if (fallbackKey) {
+        if (fallbackKey === "CRM") return "CRM";
+        return typeof translate === "function" ? translate(fallbackKey) : fallbackKey;
+    }
+    return raw;
+}
+
 export function filterExercisesForExplorer(
     items = [],
-    { query = "", module = "", status = "", scope = "" } = {}
+    { query = "", module = "", status = "", scope = "", formatModuleLabel = null } = {}
 ) {
     const list = Array.isArray(items) ? items : [];
     const cleanQuery = trimText(query || "", 160).toLowerCase();
@@ -2731,6 +2776,10 @@ export function filterExercisesForExplorer(
         if (!cleanQuery) return true;
         if ((item.title || "").toLowerCase().includes(cleanQuery)) return true;
         if ((item.module || "").toLowerCase().includes(cleanQuery)) return true;
+        if (typeof formatModuleLabel === "function") {
+            const formattedModule = String(formatModuleLabel(item.module) || "").toLowerCase();
+            if (formattedModule && formattedModule.includes(cleanQuery)) return true;
+        }
         if ((item.authorName || "").toLowerCase().includes(cleanQuery)) return true;
         if ((item.authorLogin || "").toLowerCase().includes(cleanQuery)) return true;
         if (Array.isArray(item.steps)) {
