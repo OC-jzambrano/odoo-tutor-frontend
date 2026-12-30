@@ -1559,8 +1559,9 @@
 
 #offcanvasAiSidebar.is-dark-theme .ai-quest-item,
 #offcanvasAiSidebar.is-dark-theme .ai-quest-item.is-featured {
-    background: var(--tutor-surface, #131720);
+    background: var(--tutor-surface-subtle, #1f2735);
     border-color: var(--tutor-border, rgba(148, 163, 184, 0.22));
+    color: var(--tutor-text);
 }
 
 #offcanvasAiSidebar .ai-quest-category {

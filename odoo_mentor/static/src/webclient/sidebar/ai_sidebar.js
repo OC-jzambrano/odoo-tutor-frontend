@@ -831,14 +831,21 @@ export class AiSidebar extends Component {
                 const newContext = this.contextService.getContext();
                 if (!newContext) return;
 
+                let contextChanged = false;
                 if (!this.state.currentContext || JSON.stringify(newContext) !== JSON.stringify(this.state.currentContext)) {
                     this.state.currentContext = newContext;
+                    contextChanged = true;
                 }
 
                 const breadcrumbPath = this._getCurrentBreadcrumbPath();
                 if (breadcrumbPath !== this.state.breadcrumbPath) {
                     this.state.breadcrumbPath = breadcrumbPath;
                     this._sendCurrentLiveContext();
+                    contextChanged = true;
+                }
+
+                if (contextChanged && this._isSidebarOpen?.() && !this.state.showRecorderPanel && !this.showOnboardingOverlay) {
+                    this._ensureEmptyChatSuggestion?.({ refresh: true });
                 }
             }, 250);
 
@@ -3376,7 +3383,7 @@ export class AiSidebar extends Component {
         this._flushPendingHistory?.();
         this._flushPendingTutorMessages?.({ preserveScroll: false });
         if (!this.state.showRecorderPanel && !this.showOnboardingOverlay) {
-            this._ensureEmptyChatSuggestion?.();
+            this._ensureEmptyChatSuggestion?.({ refresh: true });
             this._scrollToLatestMessageOnOpen?.();
         }
         this._scheduleConversationReadStateSync?.();
@@ -3720,7 +3727,7 @@ export class AiSidebar extends Component {
         item.querySelectorAll("[data-welcome-question]").forEach((button) => {
             button.addEventListener("click", () => {
                 const entry = quest.questionItems[Number(button.dataset.welcomeQuestion)];
-                this._handleFeatureQuestAction({ ...entry, prompt: entry.title }, button.parentElement);
+                this._handleFeatureQuestAction(entry, button.parentElement);
             });
         });
         return item;
@@ -3778,11 +3785,15 @@ export class AiSidebar extends Component {
             return;
         }
         if (entry.action === "ask_recorder" || entry.action === "ask_question") {
+            const label =
+                entry.action === "ask_question"
+                    ? entry.title || entry.subtitle
+                    : entry.subtitle || entry.title;
             await this._handleQuickReplyClick({
                 item: {
                     id: `quest_${entry.id}`,
-                    label: entry.subtitle || entry.title,
-                    message: entry.prompt,
+                    label,
+                    message: entry.prompt || entry.title,
                 },
                 container: listEl,
             });
@@ -3845,6 +3856,7 @@ export class AiSidebar extends Component {
             if (!refresh || existing.dataset.aiSuggestionSignature === signature) {
                 return true;
             }
+            existing._stopQuestCarousel?.();
             existing.remove();
         }
 
@@ -8988,6 +9000,7 @@ export class AiSidebar extends Component {
         this._lastInjectedTutorText = null;
         this._lastInjectedTutorAt = 0;
         this._lastInjectedTutorStepKey = null;
+        this._questRotationSeed = null;
         this._clearStoredActiveExercise();
         this._cancelPendingExerciseActions();
         this._clearStaleExerciseActions();
