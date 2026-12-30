@@ -2018,6 +2018,24 @@ class AiFloatingButton extends Component {
         );
     }
 
+    // Dry-Run step text: make every quoted value click-to-copy (same chips as student mode).
+    get dryRunSegments() {
+        const step = this.state.dryRun?.step;
+        const raw = String(step?.instruction || "");
+        const fieldLabel = String(step?.target?.field_label || step?.target?.label || "");
+        const targets = [];
+        const quoted = /[\u201c\u00ab"]([^\u201d\u00bb"\n]{1,200})[\u201d\u00bb"]/g;
+        let m;
+        while ((m = quoted.exec(raw))) {
+            const text = m[1].trim();
+            if (text && !targets.some((t) => t.text === text)) {
+                targets.push({ text, field_label: fieldLabel });
+            }
+        }
+        const plain = raw.replace(/[\u201c\u00ab]([^\u201d\u00bb\n]{1,200})[\u201d\u00bb]/g, "$1");
+        return formatPreviewSegments(buildCopySegments(plain, targets));
+    }
+
     async onCopyPreviewSegment(seg, ev) {
         ev?.stopPropagation?.();
         ev?.preventDefault?.();
