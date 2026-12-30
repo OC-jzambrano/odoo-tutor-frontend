@@ -382,7 +382,7 @@ function buildFloatingRecordingHtml({ viewportWidth = 320, viewportHeight = 220 
 </style>
 </head>
 <body>
-  <div class="ai-floating-button is-recording" style="transform: translate3d(36px, 60px, 0);">
+  <div class="ai-floating-button is-recording is-fresh" style="transform: translate3d(36px, 60px, 0);">
     <button class="ai-owl-trigger" type="button" aria-label="Recording exercise - open Odoo Tutor recorder">
       <span class="ai-owl-trigger-halo"></span>
       <span class="ai-owl-trigger-shell">
@@ -394,7 +394,7 @@ function buildFloatingRecordingHtml({ viewportWidth = 320, viewportHeight = 220 
     </button>
   </div>
 
-  <div class="ai-floating-button is-recording-paused" style="transform: translate3d(172px, 60px, 0);">
+  <div class="ai-floating-button is-recording-paused is-fresh" style="transform: translate3d(172px, 60px, 0);">
     <button class="ai-owl-trigger" type="button" aria-label="Recording paused - open Odoo Tutor recorder">
       <span class="ai-owl-trigger-halo"></span>
       <span class="ai-owl-trigger-shell">
@@ -1329,11 +1329,19 @@ async function run() {
         await page.screenshot({ path: screenshotPath });
         metrics = await page.evaluate(() => {
           const recBadge = document.querySelector(".is-recording .ai-owl-trigger-badge");
+          const pausedBadge = document.querySelector(".is-recording-paused .ai-owl-trigger-badge");
           const recDot = document.querySelector(".is-recording .ai-owl-trigger-rec-dot");
           const owlImg = document.querySelector(".is-recording .ai-owl-trigger-img");
           const badgeStyle = getComputedStyle(recBadge);
+          const pausedStyle = getComputedStyle(pausedBadge);
           const badgeRect = recBadge.getBoundingClientRect();
           const owlRect = owlImg.getBoundingClientRect();
+          if (!badgeStyle.backgroundImage.includes("239, 68, 68")) {
+            throw new Error(`Recording badge lost red gradient under .is-fresh: ${badgeStyle.backgroundImage}`);
+          }
+          if (!pausedStyle.backgroundImage.includes("245, 158, 11")) {
+            throw new Error(`Paused badge lost amber gradient under .is-fresh: ${pausedStyle.backgroundImage}`);
+          }
           return {
             quotaBtn: {
               color: badgeStyle.color,
@@ -1575,6 +1583,14 @@ async function run() {
         metrics = await page.evaluate(() => {
           const preview = document.querySelector(".ai-owl-preview");
           const btn = document.querySelector(".ai-owl-quota-plan-btn");
+          const aiBadge = document.querySelector(".ai-owl-trigger-badge");
+          const aiBadgeStyle = getComputedStyle(aiBadge);
+          if (aiBadgeStyle.color !== "rgb(255, 255, 255)") {
+            throw new Error(`Expected white AI badge text, got ${aiBadgeStyle.color}`);
+          }
+          if (!aiBadgeStyle.backgroundImage.includes("0, 116, 152")) {
+            throw new Error(`Expected owl-glasses teal gradient on AI badge, got ${aiBadgeStyle.backgroundImage}`);
+          }
           const previewRect = preview.getBoundingClientRect();
           const btnRect = btn.getBoundingClientRect();
           const btnStyle = getComputedStyle(btn);
