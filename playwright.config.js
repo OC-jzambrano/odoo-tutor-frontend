@@ -1,7 +1,7 @@
 const { existsSync } = require("node:fs");
 const { defineConfig, devices } = require("@playwright/test");
 
-const baseURL = process.env.ODOO_BASE_URL || "http://localhost:8069";
+const baseURL = process.env.ODOO_BASE_URL || "http://127.0.0.1:8071";
 const authFile = "tests/e2e/.auth/user.json";
 
 module.exports = defineConfig({
