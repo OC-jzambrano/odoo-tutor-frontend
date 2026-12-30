@@ -5216,19 +5216,19 @@
     outline-offset: 2px;
 }
 
-/* 2. Recorder Workspace Shell: borderless flush canvas + segmented navigation */
+/* 2. Recorder Workspace Shell: generous real-Odoo margins + calm architectural canvas */
 #offcanvasAiSidebar .o_ai_recorder_panel {
-    background: transparent;
+    background: var(--tutor-surface-soft);
     border: 0;
     border-radius: 0;
     margin: 0;
-    padding: 2px 4px 12px 2px;
+    padding: 18px 20px 20px 20px;
     gap: 14px;
     box-shadow: none;
 }
 
 #offcanvasAiSidebar.is-dark-theme .o_ai_recorder_panel {
-    background: transparent;
+    background: #0e121a;
     border: 0;
     box-shadow: none;
 }
@@ -5239,15 +5239,19 @@
 }
 
 #offcanvasAiSidebar .o_ai_recorder_header {
-    gap: 10px;
+    gap: 8px;
     margin-bottom: 0;
 }
 
+#offcanvasAiSidebar .o_ai_recorder_left:not(:has(.o_ai_rec_badge, .o_ai_rec_paused_badge)) {
+    display: none;
+}
+
 #offcanvasAiSidebar .o_ai_rec_title {
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: -0.015em;
-    color: var(--tutor-text);
+    letter-spacing: -0.01em;
+    color: var(--tutor-text-muted);
 }
 
 #offcanvasAiSidebar .o_ai_recorder_tabs {
@@ -5255,11 +5259,32 @@
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-    gap: 3px;
-    padding: 3px;
-    border-radius: 10px;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 11px;
     border: 1px solid var(--tutor-border);
+    background: var(--tutor-surface);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+#offcanvasAiSidebar.is-dark-theme .o_ai_recorder_tabs {
     background: var(--tutor-surface-soft);
+    border-color: var(--tutor-border);
+    box-shadow: none;
+}
+
+#offcanvasAiSidebar .o_ai_recorder_tabs .btn.btn-dark {
+    border: 0 !important;
+    background: var(--tutor-accent-soft) !important;
+    color: var(--tutor-accent-ink) !important;
+    box-shadow: inset 0 0 0 1px var(--tutor-accent-border) !important;
+}
+
+#offcanvasAiSidebar.is-dark-theme .o_ai_recorder_tabs .btn.btn-dark {
+    border: 0 !important;
+    background: var(--tutor-surface-subtle) !important;
+    color: var(--tutor-accent-ink) !important;
+    box-shadow: inset 0 0 0 1px var(--tutor-accent-border) !important;
 }
 
 @container (max-width: 400px) {
@@ -5302,16 +5327,22 @@
 
 #offcanvasAiSidebar .o_ai_recorder_tabs .btn.btn-dark {
     border: 0 !important;
-    background: var(--tutor-surface) !important;
+    background: var(--tutor-accent-soft) !important;
     color: var(--tutor-accent-ink) !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: inset 0 0 0 1px var(--tutor-accent-border) !important;
 }
 
 #offcanvasAiSidebar.is-dark-theme .o_ai_recorder_tabs .btn.btn-dark {
     border: 0 !important;
-    background: var(--tutor-surface-subtle) !important;
+    background: var(--tutor-accent-soft) !important;
     color: var(--tutor-accent-ink) !important;
     box-shadow: inset 0 0 0 1px var(--tutor-accent-border) !important;
+}
+
+#offcanvasAiSidebar .o_ai_sparkle_icon {
+    flex: 0 0 auto;
+    color: var(--tutor-accent);
+    vertical-align: -2px;
 }
 
 /* Unified inputs across Recorder, AI Creator, Review, Exercises */
@@ -5430,7 +5461,18 @@
     color: var(--tutor-text) !important;
 }
 
-/* 3. Record Tab (Grabador): 2-col metadata, clean actions, editorial step rows */
+/* 3. Record Tab (Grabador): elevated setup card + elevated steps card */
+#offcanvasAiSidebar .o_ai_rec_setup_card {
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
 #offcanvasAiSidebar .o_ai_recorder_meta {
     display: grid;
     grid-template-columns: 1.3fr 1fr;
@@ -5458,8 +5500,8 @@
 }
 
 #offcanvasAiSidebar .o_ai_recorder_capture_actions {
-    padding: 0 0 12px;
-    border-bottom: 1px solid var(--tutor-border);
+    padding: 2px 0 0;
+    border-bottom: 0;
     gap: 8px;
 }
 
@@ -5479,12 +5521,39 @@
 #offcanvasAiSidebar .o_ai_recorder_controls {
     gap: 8px;
     margin-bottom: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--tutor-border);
 }
 
 #offcanvasAiSidebar .o_ai_recorder_feed {
-    border-top: 1px solid var(--tutor-border);
-    padding-top: 12px;
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    border-radius: 12px;
+    padding: 16px;
+    gap: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+#offcanvasAiSidebar .o_ai_rec_empty_state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
     gap: 8px;
+    padding: 26px 18px;
+    border-radius: 10px;
+    border: 1px dashed var(--tutor-border-strong);
+    background: var(--tutor-surface-soft);
+    color: var(--tutor-text-muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+#offcanvasAiSidebar .o_ai_rec_empty_icon {
+    font-size: 20px;
+    color: var(--tutor-accent);
+    opacity: 0.72;
 }
 
 #offcanvasAiSidebar .o_ai_recorder_draft_actions {
@@ -5808,12 +5877,16 @@
     color: var(--tutor-text-muted);
 }
 
-/* 4. AI Exercise Creator (Creador de ejercicios): calm editorial surface */
+/* 4. AI Exercise Creator (Creador de ejercicios): calm editorial card */
 #offcanvasAiSidebar .o_ai_creator_panel {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 2px 0;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid var(--tutor-border);
+    background: var(--tutor-surface);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 #offcanvasAiSidebar .o_ai_creator_header {
@@ -6064,9 +6137,30 @@
     gap: 3px;
 }
 
-/* 5. Exercises Explorer (Query) & Review Queue: compact query bar & quiet rows */
+/* 5. Exercises Explorer (Query) & Review Queue: framed query card & quiet rows */
 #offcanvasAiSidebar .o_ai_rec_explorer {
     gap: 12px !important;
+}
+
+#offcanvasAiSidebar .o_ai_rec_explorer_filters {
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    border-radius: 12px;
+    padding: 14px;
+    gap: 10px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+#offcanvasAiSidebar .o_ai_rec_explorer_list {
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    border-radius: 12px;
+    padding: 4px 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+#offcanvasAiSidebar .o_ai_rec_ex_card:last-child {
+    border-bottom: 0;
 }
 
 #offcanvasAiSidebar .o_ai_rec_explorer_topbar {
@@ -6224,6 +6318,15 @@
 }
 
 /* Review Queue */
+#offcanvasAiSidebar .o_ai_rec_review {
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    border-radius: 12px;
+    padding: 16px;
+    gap: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
 #offcanvasAiSidebar .o_ai_rec_section_head {
     display: flex;
     align-items: center;
@@ -6287,8 +6390,32 @@
 
 /* 6. Track Progress & In-Chat Progress Card: unified Odoo Plum palette (zero rogue blue) */
 #offcanvasAiSidebar .o_ai_progress_panel {
-    padding: 4px 2px 12px;
-    gap: 12px;
+    background: var(--tutor-surface-soft);
+    padding: 18px 20px 20px 20px;
+    gap: 14px;
+}
+
+#offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel {
+    background: #0e121a;
+}
+
+#offcanvasAiSidebar .ai-progress-refresh-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--tutor-border-strong);
+    background: var(--tutor-surface);
+    color: var(--tutor-text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#offcanvasAiSidebar .ai-progress-refresh-btn:hover:not(:disabled) {
+    color: var(--tutor-accent-ink);
+    border-color: var(--tutor-accent-border);
+    background: var(--tutor-accent-soft);
 }
 
 #offcanvasAiSidebar .ai-progress-tabs {
