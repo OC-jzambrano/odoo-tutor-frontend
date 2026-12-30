@@ -56,6 +56,7 @@ import {
     extractNavigateToModule,
     filterExercisesForExplorer,
     findAppForModule,
+    formatExplorerModuleLabel,
     getNextIndexAfterSkip,
     getOptionalBlockRange,
     getPreviousDryRunIndex,
@@ -6994,36 +6995,11 @@ export class AiSidebar extends Component {
     noop() {}
 
     formatExplorerModuleLabel(mod) {
-        const raw = String(mod || "").trim();
-        if (!raw) return "";
-        const key = raw.toLowerCase();
-        const opt = (this.state.recorderModuleOptions || []).find(
-            (o) => String(o?.value || "").trim().toLowerCase() === key
+        return formatExplorerModuleLabel(
+            mod,
+            this.state.recorderModuleOptions,
+            (text) => this.translate(text)
         );
-        if (opt?.label) {
-            const stripped = String(opt.label).replace(/\s*\([^)]*\)\s*$/, "").trim();
-            if (stripped) return stripped;
-        }
-        const fallback = {
-            sale: this.translate("Sales"),
-            sale_management: this.translate("Sales"),
-            sales: this.translate("Sales"),
-            crm: "CRM",
-            stock: this.translate("Inventory"),
-            inventory: this.translate("Inventory"),
-            purchase: this.translate("Purchase"),
-            project: this.translate("Project"),
-            contacts: this.translate("Contacts"),
-            account: this.translate("Invoicing"),
-            account_accountant: this.translate("Accounting"),
-            hr: this.translate("Employees"),
-            mrp: this.translate("Manufacturing"),
-            calendar: this.translate("Calendar"),
-            mail: this.translate("Discuss"),
-            point_of_sale: this.translate("Point of Sale"),
-            base: this.translate("Apps"),
-        };
-        return fallback[key] || raw;
     }
 
     get aiCreatorModuleOptions() {
@@ -7769,6 +7745,7 @@ export class AiSidebar extends Component {
                     ? ""
                     : this.state.explorerStatusFilter,
             scope: this.state.explorerUsingFallback ? "" : this.state.explorerScopeFilter,
+            formatModuleLabel: (mod) => this.formatExplorerModuleLabel(mod),
         });
     }
 

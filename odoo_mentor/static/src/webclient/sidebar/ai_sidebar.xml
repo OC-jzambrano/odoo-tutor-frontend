@@ -508,6 +508,7 @@
                                             <t t-foreach="this.explorerModules" t-as="mod" t-key="mod">
                                                 <button type="button"
                                                         class="o_ai_rec_filter_pill"
+                                                        t-att-title="mod"
                                                         t-att-class="{ 'is-active': this.state.explorerModuleFilter === mod }"
                                                         t-on-click.stop.prevent="() => this.state.explorerModuleFilter = (this.state.explorerModuleFilter === mod ? '' : mod)">
                                                     <t t-out="this.formatExplorerModuleLabel(mod)"/>
