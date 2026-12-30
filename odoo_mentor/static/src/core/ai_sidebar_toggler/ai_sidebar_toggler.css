@@ -7,7 +7,7 @@
     --tutor-float-surface: #ffffff;
     --tutor-float-surface-soft: #f7f8fb;
     --tutor-float-text: #273142;
-    --tutor-float-text-muted: #738093;
+    --tutor-float-text-muted: #5a6070;
     --tutor-float-border: rgba(22, 31, 49, 0.1);
     --tutor-float-border-strong: rgba(113, 75, 103, 0.18);
     --tutor-float-shadow: 0 18px 42px rgba(17, 24, 39, 0.18);
@@ -806,6 +806,21 @@
     background: #f5eff3;
 }
 
+.ai-owl-dry-run-btn-edit:hover {
+    background: rgba(113, 75, 103, 0.16);
+    border-color: rgba(113, 75, 103, 0.42);
+    color: var(--tutor-float-accent-strong, #5e3d56);
+}
+
+.ai-owl-dry-run-btn:focus-visible,
+.ai-owl-dry-run-satisfied-btn:focus-visible,
+.ai-owl-dry-run-opt-pill:focus-visible,
+.ai-owl-dry-run-skip-confirm:focus-visible,
+.ai-owl-dry-run-skip-dismiss:focus-visible {
+    outline: 2px solid var(--tutor-float-accent, #714b67);
+    outline-offset: 2px;
+}
+
 .ai-owl-dry-run-btn-delete {
     border-color: transparent;
     color: var(--tutor-float-text-muted, #5a6070);
@@ -863,7 +878,7 @@
     border: 1px solid rgba(113, 75, 103, 0.35);
     background: #ffffff;
     color: var(--tutor-float-accent-strong, #5e3d56);
-    border-radius: 999px;
+    border-radius: 7px;
     padding: 2px 8px;
     font-size: 11px;
     font-weight: 700;

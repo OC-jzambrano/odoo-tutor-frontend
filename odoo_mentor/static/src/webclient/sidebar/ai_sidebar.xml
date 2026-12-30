@@ -833,7 +833,7 @@
                                     <div t-elif="this.state.recorderPrePolishSnapshot"
                                          class="o_ai_rec_polish_banner is-done d-flex align-items-center justify-content-between gap-2 mb-2">
                                         <span class="small">
-                                            <i class="oi me-1" data-icon="auto_awesome"/>
+                                            <svg class="o_ai_sparkle_icon me-1" viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 1l1.7 4.3L14 7l-4.3 1.7L8 13l-1.7-4.3L2 7l4.3-1.7L8 1z"/></svg>
                                             <t t-out="this.translate('Instructions polished with AI')"/>
                                         </span>
                                         <button type="button"
@@ -1718,7 +1718,7 @@
                                 </div>
 
                                 <div t-if="this.state.teamProgressLoading and !this.state.teamProgressData" class="ai-progress-empty">
-                                    <i class="fa fa-refresh tutor-oi-spinner me-2" aria-hidden="true"/>
+                                    <i class="oi tutor-oi-spinner me-2" data-icon="refresh" aria-hidden="true"/>
                                     <t t-out="this.translate('Loading team adoption metrics...')"/>
                                 </div>
                                 <div t-elif="this.state.teamProgressError" class="alert alert-warning py-2 px-3 small mb-2" role="alert">
