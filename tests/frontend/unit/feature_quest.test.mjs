@@ -79,4 +79,35 @@ describe("feature_quest", () => {
         expect(shouldShowCreatorNudgeHint(eligible)).toBe(false);
         expect(shouldShowCreatorNudgeHint({ ...eligible, now: now + CREATOR_NUDGE_SNOOZE_MS + 1 })).toBe(true);
     });
+
+    it("builds module-aware dynamic questions prioritizing currentModule and selectedTopics safely", () => {
+        const catalog = [
+            { id: "Sales", exercises: [] },
+            { id: "Inventory", exercises: [] },
+        ];
+        const stockWelcome = buildFeatureQuestWelcome(
+            { topics: ["Sales", "Inventory"] },
+            (text) => text,
+            { catalog, currentModule: "stock.picking", rotationSeed: 0 }
+        );
+        expect(stockWelcome.questionItems).toHaveLength(3);
+        expect(stockWelcome.questionItems[0].title).toBe("What can I do on this screen?");
+        expect(stockWelcome.questionItems[1].title).toContain("Inventory");
+        expect(stockWelcome.questionItems[2].title).toContain("Sales");
+
+        const accWelcome = buildFeatureQuestWelcome(
+            { topics: [] },
+            (text) => text,
+            { catalog: [], currentModule: "account_accountant", rotationSeed: -3 }
+        );
+        expect(accWelcome.questionItems).toHaveLength(3);
+        expect(accWelcome.questionItems[1].title).toMatch(/invoice|Accounting/i);
+
+        const safeUnknown = buildFeatureQuestWelcome(
+            { topics: ["constructor"] },
+            (text) => text,
+            { catalog: [], currentModule: "toString", rotationSeed: Number.NaN }
+        );
+        expect(new Set(safeUnknown.questionItems.map((q) => q.title)).size).toBe(3);
+    });
 });

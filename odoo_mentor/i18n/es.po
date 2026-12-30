@@ -3342,6 +3342,90 @@ msgstr "No se pudo iniciar el ejercicio."
 
 #. module: odoo_mentor
 #. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I convert a quotation into a sales order and invoice it?"
+msgstr "¿Cómo convierto un presupuesto en un pedido de venta y lo facturo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I convert a lead into an opportunity and schedule activities?"
+msgstr "¿Cómo convierto un lead en una oportunidad y programo actividades?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do internal transfers and storage locations work in Inventory?"
+msgstr "¿Cómo funcionan las transferencias internas y ubicaciones en Inventario?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I check stock levels and configure reordering rules?"
+msgstr "¿Cómo consulto el stock y configuro reglas de reabastecimiento?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I create an RFQ and turn it into a Purchase Order?"
+msgstr "¿Cómo creo una solicitud de presupuesto y la convierto en pedido de compra?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do vendor pricelists and three-way matching work in Purchase?"
+msgstr "¿Cómo funcionan las tarifas de proveedor y el cotejo en Compras?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I track tasks, stages, and timesheets in Project?"
+msgstr "¿Cómo gestiono tareas, etapas y partes de horas en Proyectos?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I enable billable timesheets on a project?"
+msgstr "¿Cómo activo los partes de horas facturables en un proyecto?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I create, post, and register payment on a customer invoice?"
+msgstr "¿Cómo creo, confirmo y registro el pago de una factura de cliente?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do taxes, journals, and bank reconciliation work in Accounting?"
+msgstr "¿Cómo funcionan los impuestos, diarios y la conciliación bancaria en Contabilidad?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I organize departments, job positions, and managers in Employees?"
+msgstr "¿Cómo organizo departamentos, puestos y responsables en Empleados?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I manage employee onboarding and approval workflows?"
+msgstr "¿Cómo gestiono el onboarding de empleados y los flujos de aprobación?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I search, filter, and group records efficiently in Odoo?"
+msgstr "¿Cómo busco, filtro y agrupo registros de forma eficiente en Odoo?"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/core/feature_quest.js:0
+msgid "How do I schedule activities and mention teammates in the chatter?"
+msgstr "¿Cómo programo actividades y menciono a compañeros en el chatter?"
+
+#. module: odoo_mentor
+#. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "e.g. Create a new CRM opportunity and move it to Proposition"
 msgstr "ej. Crear una nueva oportunidad en CRM y moverla a Propuesta"
