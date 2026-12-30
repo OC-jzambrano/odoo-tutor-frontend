@@ -206,7 +206,8 @@
     color: #ffffff;
 }
 
-#offcanvasAiSidebar .ai-sidebar-brand-mark .oi {
+#offcanvasAiSidebar .ai-sidebar-brand-mark .oi,
+#offcanvasAiSidebar .ai-sidebar-brand-mark .fa {
     font-size: 17px;
 }
 
@@ -2233,7 +2234,8 @@
     margin: 0 !important;
 }
 
-#offcanvasAiSidebar .dk-btn .oi {
+#offcanvasAiSidebar .dk-btn .oi,
+#offcanvasAiSidebar .dk-btn .fa {
     font-size: 18px;
 }
 
@@ -3816,51 +3818,6 @@
     cursor: pointer;
 }
 
-#offcanvasAiSidebar .o_ai_rec_ex_total_badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    background: rgba(113, 75, 103, 0.14);
-    color: var(--tutor-accent);
-}
-#offcanvasAiSidebar .o_ai_rec_ex_title_row {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    margin-bottom: 6px;
-}
-#offcanvasAiSidebar .o_ai_rec_ex_index {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    padding: 2px 6px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.3;
-    background: rgba(113, 75, 103, 0.12);
-    color: var(--tutor-accent);
-    margin-top: 1px;
-}
-#offcanvasAiSidebar .o_ai_rec_ex_title_row .o_ai_rec_ex_title {
-    margin-bottom: 0;
-}
-#offcanvasAiSidebar .o_ai_rec_ex_try_btn {
-    background-color: var(--tutor-accent);
-    border-color: var(--tutor-accent);
-    color: #ffffff;
-}
-#offcanvasAiSidebar .o_ai_rec_ex_try_btn:hover:not(:disabled) {
-    filter: brightness(1.08);
-}
 #offcanvasAiSidebar .o_ai_rec_ex_title {
     font-size: 13px;
     font-weight: 700;
@@ -5102,7 +5059,7 @@
 }
 .ai-progress-chat-kpis {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 6px;
 }
 .ai-progress-chat-kpi {
@@ -5120,6 +5077,17 @@
 .ai-progress-chat-kpi-lbl {
     font-size: 10px;
     opacity: 0.78;
+}
+.ai-progress-chat-mods {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.ai-progress-chat-mod-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 2px;
 }
 .ai-progress-chat-table-section {
     display: flex;

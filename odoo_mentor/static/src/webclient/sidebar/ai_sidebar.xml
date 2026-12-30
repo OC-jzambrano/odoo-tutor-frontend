@@ -616,7 +616,7 @@
                             </t>
 
                             <t t-else="">
-                                <div class="o_ai_recorder_meta d-flex flex-column gap-2">
+                                <div class="o_ai_recorder_meta">
                                     <div>
                                         <label class="form-label small mb-1" t-out="this.translate('Exercise title')"/>
                                         <input type="text"
@@ -1110,7 +1110,7 @@
                                                         <i t-att-class="this.state.recorderLocatingStepId === step.id ? 'fa fa-refresh tutor-oi-spinner' : 'fa fa-crosshairs'" aria-hidden="true"/>
                                                     </button>
                                                     <button type="button"
-                                                            class="btn btn-sm btn-outline-danger"
+                                                            class="btn btn-sm btn-outline-danger o_ai_rec_delete_btn"
                                                             t-att-aria-label="this.translate('Remove step')"
                                                             t-on-click.stop.prevent="() => this.onRecorderRemoveStep(step.id)">
                                                         <i class="fa fa-times" aria-hidden="true"/>
