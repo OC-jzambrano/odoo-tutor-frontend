@@ -175,7 +175,7 @@
                                                       t-att-value="this.state.aiCreatorPrompt"
                                                       t-on-input="(ev) => this.state.aiCreatorPrompt = ev.target.value"
                                                       t-on-keydown="this.onAiCreatorPromptKeydown"></textarea>
-                                            <t t-if="!(this.state.aiCreatorPrompt || '').trim()">
+                                            <t t-if="!(this.state.aiCreatorPrompt || '')">
                                                 <span class="o_ai_creator_ghost_text"
                                                       t-att-class="{ 'is-fading': this.state.aiCreatorPlaceholderFading }"
                                                       aria-hidden="true"
