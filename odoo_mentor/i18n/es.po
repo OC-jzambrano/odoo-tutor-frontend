@@ -3083,7 +3083,7 @@ msgstr "¿Qué debe aprender el estudiante?"
 
 #. module: odoo_mentor
 #. odoo-javascript
-#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "e.g. Create a new department in Employees and assign a manager"
 msgstr "ej. Crear un nuevo departamento en Empleados y asignar un responsable"
 
@@ -3339,6 +3339,42 @@ msgstr "Error inesperado del servidor"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Could not start exercise."
 msgstr "No se pudo iniciar el ejercicio."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new CRM opportunity and move it to Proposition"
+msgstr "ej. Crear una nueva oportunidad en CRM y moverla a Propuesta"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a quotation in Sales, add a product, and confirm the order"
+msgstr "ej. Crear un presupuesto en Ventas, añadir un producto y confirmar el pedido"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new Purchase Order for a vendor and confirm it"
+msgstr "ej. Crear un nuevo pedido de compra para un proveedor y confirmarlo"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new Project and add a task assigned to a user"
+msgstr "ej. Crear un nuevo proyecto y añadir una tarea asignada a un usuario"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "e.g. Create a new warehouse location in Inventory and configure its parent"
+msgstr "ej. Crear una nueva ubicación de almacén en Inventario y configurar su ubicación padre"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Proposed module: %s"
+msgstr "Módulo propuesto: %s"
 
 #. module: odoo_mentor
 #. odoo-javascript

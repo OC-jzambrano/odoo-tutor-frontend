@@ -171,7 +171,7 @@
                                                   maxlength="600"
                                                   t-att-value="this.state.aiCreatorPrompt"
                                                   t-on-input="(ev) => this.state.aiCreatorPrompt = ev.target.value"
-                                                  t-att-placeholder="this.translate('e.g. Create a new department in Employees and assign a manager')"></textarea>
+                                                  t-att-placeholder="this.aiCreatorPromptPlaceholder"></textarea>
                                     </div>
 
                                     <div class="o_ai_creator_field">
@@ -181,7 +181,7 @@
                                                class="form-control form-control-sm"
                                                maxlength="80"
                                                t-att-value="this.state.aiCreatorModule"
-                                               t-on-input="(ev) => this.state.aiCreatorModule = ev.target.value"
+                                               t-on-input="this.onAiCreatorModuleInput"
                                                t-att-placeholder="this.translate('e.g. purchase, stock, crm, sale, hr, account')"/>
                                     </div>
 
@@ -253,7 +253,10 @@
                                         <div class="o_ai_creator_blueprint_goal" t-out="this.state.aiCreatorBlueprint.goal"/>
 
                                         <div class="o_ai_creator_chips"
-                                             t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length or this.state.aiCreatorBlueprint.docs_context_used">
+                                             t-if="this.aiCreatorBlueprintModuleLabel or (this.state.aiCreatorBlueprint.golden_example_ids || []).length or this.state.aiCreatorBlueprint.docs_context_used">
+                                            <span class="o_ai_creator_chip is-accent" t-if="this.aiCreatorBlueprintModuleLabel">
+                                                <t t-out="this.translate('Proposed module: %s', this.aiCreatorBlueprintModuleLabel)"/>
+                                            </span>
                                             <span class="o_ai_creator_chip is-success" t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length">
                                                 <t t-out="this.translate('Golden Datasets: %s', this.state.aiCreatorBlueprint.golden_example_ids.length)"/>
                                             </span>
