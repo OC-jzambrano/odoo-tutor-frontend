@@ -567,25 +567,12 @@
         0 10px 22px rgba(0, 0, 0, 0.24);
 }
 
-#offcanvasAiSidebar.is-dark-theme .ai-sidebar-meta-chip {
-    background: rgba(27, 34, 48, 0.9);
-    border-color: rgba(248, 250, 252, 0.08);
-    color: var(--tutor-text-muted);
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-sidebar-meta-chip.is-context {
-    background: rgba(38, 28, 39, 0.92);
-    color: #ecd8e6;
-    border-color: rgba(248, 250, 252, 0.06);
-}
-
 #offcanvasAiSidebar.is-dark-theme .ai-sidebar-reset {
     background: rgba(27, 34, 48, 0.92);
     border-color: rgba(248, 250, 252, 0.08);
     color: #dcb7d1;
 }
 
-#offcanvasAiSidebar.is-dark-theme .btn-recorder-toggle,
 #offcanvasAiSidebar.is-dark-theme .btn-close {
     background-color: rgba(27, 34, 48, 0.9);
     border-color: rgba(248, 250, 252, 0.08);
@@ -667,31 +654,6 @@
     }
 }
 
-/* Recorder toggle styles. */
-
-#offcanvasAiSidebar .btn-recorder-toggle {
-    min-height: 34px;
-    border: 1px solid var(--tutor-border-strong);
-    background: rgba(255, 255, 255, 0.9);
-    color: var(--tutor-text);
-    border-radius: var(--tutor-radius-pill);
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    transition: transform var(--tutor-motion-fast), background-color var(--tutor-motion-fast), border-color var(--tutor-motion-fast);
-}
-
-#offcanvasAiSidebar .btn-recorder-toggle:hover {
-    background: var(--tutor-accent-soft);
-    border-color: rgba(113, 75, 103, 0.18);
-}
-
-#offcanvasAiSidebar .btn-recorder-toggle:active {
-    transform: translateY(1px);
-}
-
 #offcanvasAiSidebar .btn-close {
     width: 34px;
     height: 34px;
@@ -711,54 +673,6 @@
 
 #offcanvasAiSidebar .btn-close:active {
     transform: scale(0.96);
-}
-
-/* Result modal styles. */
-
-#offcanvasAiSidebar .result-modal-overlay {
-    position: fixed;
-    inset: 0;
-    background-color: rgba(15, 23, 42, 0.42);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    backdrop-filter: blur(4px);
-}
-
-#offcanvasAiSidebar .result-modal-content {
-    background: var(--tutor-surface);
-    padding: 20px;
-    border-radius: var(--tutor-radius-md);
-    width: 600px;
-    max-width: 90%;
-    max-height: 80vh;
-    overflow-y: auto;
-    box-shadow: var(--tutor-shadow-md);
-    border: 1px solid var(--tutor-border);
-}
-
-#offcanvasAiSidebar .result-title {
-    margin-top: 0;
-    border-bottom: 1px solid var(--tutor-border);
-    padding-bottom: 10px;
-}
-
-#offcanvasAiSidebar .step-description {
-    background-color: var(--tutor-surface-soft);
-    padding: 15px;
-    border-left: 4px solid var(--tutor-danger);
-    border-radius: var(--tutor-radius-sm);
-    margin: 15px 0;
-}
-
-#offcanvasAiSidebar .step-details pre {
-    background-color: var(--tutor-surface-soft);
-    padding: 10px;
-    border-radius: var(--tutor-radius-sm);
-    max-height: 200px;
-    overflow-y: auto;
-    font-size: 13px;
 }
 
 #offcanvasAiSidebar .modal-footer {
@@ -2248,12 +2162,6 @@
     transform: translateY(1px);
 }
 
-#offcanvasAiSidebar .dk-btn-primary {
-    background: linear-gradient(135deg, #9d6b8b, var(--tutor-accent-strong));
-    color: #fff;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
-}
-
 #offcanvasAiSidebar .dk-btn-secondary {
     background: linear-gradient(135deg, #fafafb, #eef1f5);
     color: #495057;
@@ -3096,7 +3004,6 @@
     background: rgba(220, 38, 38, 0.12) !important;
     text-decoration: none !important;
 }
-
 
 /* Base chat colors. */
 
@@ -4176,18 +4083,6 @@
     display: block;
 }
 
-#offcanvasAiSidebar .ai-onboard-emblem-lg {
-    width: 58px;
-    height: 58px;
-    border-radius: 14px;
-    margin: 0 auto 16px;
-}
-
-#offcanvasAiSidebar .ai-onboard-emblem-lg img {
-    width: 38px;
-    height: 38px;
-}
-
 #offcanvasAiSidebar .ai-onboard-hero-copy {
     min-width: 0;
 }
@@ -4206,12 +4101,6 @@
     font-size: 12.5px;
     line-height: 1.45;
     color: var(--tutor-text-muted);
-}
-
-#offcanvasAiSidebar .ai-onboard-divider {
-    height: 1px;
-    background: var(--tutor-border);
-    margin: 0 0 16px;
 }
 
 #offcanvasAiSidebar .ai-onboard-alert {
@@ -4329,65 +4218,6 @@
     margin-top: 2px;
 }
 
-#offcanvasAiSidebar .ai-onboard-chip {
-    appearance: none;
-    border: 1px solid var(--tutor-border-strong);
-    background: var(--tutor-surface);
-    color: var(--tutor-text);
-    border-radius: 9px;
-    padding: 7px 11px;
-    font: inherit;
-    font-size: 12.2px;
-    font-weight: 600;
-    line-height: 1.2;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
-}
-
-#offcanvasAiSidebar .ai-onboard-chip:hover {
-    border-color: var(--tutor-accent-strong);
-    background: var(--tutor-surface-soft);
-}
-
-#offcanvasAiSidebar .ai-onboard-chip:active {
-    transform: scale(0.97);
-}
-
-#offcanvasAiSidebar .ai-onboard-chip:focus-visible {
-    outline: 2px solid var(--tutor-accent-strong);
-    outline-offset: 2px;
-}
-
-#offcanvasAiSidebar .ai-onboard-chip-check {
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
-    border: 1px solid var(--tutor-border-strong);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    color: transparent;
-    background: transparent;
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-#offcanvasAiSidebar .ai-onboard-chip.is-selected {
-    background: var(--tutor-accent-strong);
-    border-color: var(--tutor-accent-strong);
-    color: #ffffff;
-    box-shadow: 0 2px 6px rgba(113, 75, 103, 0.2);
-}
-
-#offcanvasAiSidebar .ai-onboard-chip.is-selected .ai-onboard-chip-check {
-    background: rgba(255, 255, 255, 0.18);
-    border-color: rgba(255, 255, 255, 0.32);
-    color: #ffffff;
-}
-
 #offcanvasAiSidebar .ai-onboard-footer {
     flex: 0 0 auto;
     padding: 14px 18px 16px 18px;
@@ -4463,121 +4293,6 @@
     background: var(--tutor-surface-soft);
 }
 
-/* Kinetic Workspace Setup Transition — crisp progress bar & checklist (zero AI-slop glow). */
-#offcanvasAiSidebar .ai-onboard-transition {
-    flex: 1 1 auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px 10px;
-    animation: tutor-onboard-fade-up 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-#offcanvasAiSidebar .ai-onboard-transition-card {
-    width: 100%;
-    max-width: 332px;
-    padding: 26px 22px 22px;
-    border-radius: 14px;
-    border: 1px solid var(--tutor-border);
-    background: var(--tutor-surface);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 12px 28px rgba(15, 23, 42, 0.06);
-    text-align: center;
-}
-
-#offcanvasAiSidebar .ai-onboard-transition-title {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--tutor-text);
-}
-
-#offcanvasAiSidebar .ai-onboard-transition-sub {
-    margin: 5px 0 18px;
-    font-size: 12.5px;
-    color: var(--tutor-text-muted);
-}
-
-#offcanvasAiSidebar .ai-onboard-progress-track {
-    width: 100%;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--tutor-border);
-    overflow: hidden;
-    margin-bottom: 18px;
-}
-
-#offcanvasAiSidebar .ai-onboard-progress-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: var(--tutor-accent-strong);
-    transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-#offcanvasAiSidebar .ai-onboard-checklist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    text-align: left;
-}
-
-#offcanvasAiSidebar .ai-onboard-check-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 11px;
-    border-radius: 9px;
-    border: 1px solid transparent;
-    background: var(--tutor-surface-soft);
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--tutor-text-muted);
-    opacity: 0.52;
-    transition: opacity 0.24s ease, border-color 0.24s ease, background-color 0.24s ease, color 0.24s ease;
-}
-
-#offcanvasAiSidebar .ai-onboard-check-item.is-active {
-    opacity: 1;
-    color: var(--tutor-text);
-    background: var(--tutor-surface);
-    border-color: var(--tutor-border-strong);
-}
-
-#offcanvasAiSidebar .ai-onboard-check-item.is-done {
-    opacity: 1;
-    color: var(--tutor-text);
-    background: var(--tutor-surface);
-    border-color: var(--tutor-border);
-}
-
-#offcanvasAiSidebar .ai-onboard-check-mark {
-    width: 20px;
-    height: 20px;
-    flex: 0 0 auto;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 700;
-    background: var(--tutor-border);
-    color: var(--tutor-text-muted);
-    transition: background-color 0.22s ease, color 0.22s ease;
-}
-
-#offcanvasAiSidebar .ai-onboard-check-item.is-active .ai-onboard-check-mark {
-    background: var(--tutor-accent-soft);
-    color: var(--tutor-accent-strong);
-}
-
-#offcanvasAiSidebar .ai-onboard-check-item.is-done .ai-onboard-check-mark {
-    background: var(--tutor-accent-strong);
-    color: #ffffff;
-}
-
 /* Dark theme overrides for onboarding panel */
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-emblem {
     background: rgba(30, 41, 59, 0.72);
@@ -4607,23 +4322,6 @@
     background-size: 14px 14px;
 }
 
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-chip {
-    background: rgba(15, 23, 42, 0.52);
-    border-color: rgba(148, 163, 184, 0.22);
-    color: var(--tutor-text);
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-chip:hover {
-    border-color: #b785ab;
-    background: rgba(30, 41, 59, 0.78);
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-chip.is-selected {
-    background: #875a7b;
-    border-color: #9e6d90;
-    color: #ffffff;
-}
-
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-submit {
     background: #875a7b;
     border-color: #9e6d90;
@@ -4637,32 +4335,6 @@
 
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-req {
     color: #d8a9cb;
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-transition-card {
-    background: rgba(15, 23, 42, 0.64);
-    border-color: rgba(148, 163, 184, 0.2);
-    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-check-item {
-    background: rgba(15, 23, 42, 0.44);
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-check-item.is-active,
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-check-item.is-done {
-    background: rgba(30, 41, 59, 0.72);
-    border-color: rgba(148, 163, 184, 0.24);
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-check-item.is-active .ai-onboard-check-mark {
-    background: rgba(135, 90, 123, 0.28);
-    color: #f3d7eb;
-}
-
-#offcanvasAiSidebar.is-dark-theme .ai-onboard-check-item.is-done .ai-onboard-check-mark {
-    background: #875a7b;
-    color: #ffffff;
 }
 
 #offcanvasAiSidebar.is-dark-theme .ai-onboard-alert {
@@ -4770,14 +4442,11 @@
     #offcanvasAiSidebar .ai-onboard-hero,
     #offcanvasAiSidebar .ai-onboard-fields,
     #offcanvasAiSidebar .ai-onboard-footer,
-    #offcanvasAiSidebar .ai-onboard-transition,
-    #offcanvasAiSidebar .ai-onboard-progress-fill,
     #offcanvasAiSidebar .ai-onboard-submit-arrow {
         animation: none !important;
         transition: none !important;
     }
 }
-
 
 /* ==================== Track Progress & Team Adoption UI ==================== */
 .ai-sidebar-progress-toggle {
@@ -4890,37 +4559,10 @@
     font-size: 11px;
     opacity: 0.75;
 }
-.ai-progress-section-kicker {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #2563eb;
-}
 .ai-progress-section-title {
     font-size: 13px;
     font-weight: 700;
     margin-bottom: 8px;
-}
-.ai-progress-rec-title {
-    font-size: 14px;
-    font-weight: 700;
-    margin-top: 2px;
-}
-.ai-progress-rec-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    margin-top: 4px;
-}
-.ai-progress-module-chip {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(37, 99, 235, 0.14);
-    color: #2563eb;
 }
 .ai-progress-focus-callout {
     border-left: 3px solid #f59e0b;
@@ -5199,7 +4841,6 @@
     border-radius: 4px;
 }
 
-
 /* Dark Theme overrides for Track Progress & Team Adoption (token-driven, zero rogue blues) */
 #offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel {
     color: var(--tutor-text);
@@ -5226,14 +4867,6 @@
 #offcanvasAiSidebar.is-dark-theme .o_ai_progress_panel .btn-outline-secondary {
     color: var(--tutor-text);
     border-color: var(--tutor-border-strong);
-}
-#offcanvasAiSidebar.is-dark-theme .ai-progress-section-kicker,
-#offcanvasAiSidebar.is-dark-theme .ai-progress-module-chip {
-    background: var(--tutor-accent-soft);
-    color: var(--tutor-accent-ink);
-}
-#offcanvasAiSidebar.is-dark-theme .ai-progress-section-kicker {
-    background: transparent;
 }
 #offcanvasAiSidebar.is-dark-theme .ai-progress-badge.is-success,
 #offcanvasAiSidebar.is-dark-theme .ai-progress-cell-pill.is-success,
@@ -6698,15 +6331,6 @@
 
 #offcanvasAiSidebar .ai-progress-bar-fill {
     background: linear-gradient(90deg, var(--tutor-accent) 0%, var(--tutor-accent-light) 100%);
-}
-
-#offcanvasAiSidebar .ai-progress-section-kicker {
-    color: var(--tutor-accent-ink);
-}
-
-#offcanvasAiSidebar .ai-progress-module-chip {
-    background: var(--tutor-accent-soft);
-    color: var(--tutor-accent-ink);
 }
 
 #offcanvasAiSidebar .ai-progress-badge.is-completed,
