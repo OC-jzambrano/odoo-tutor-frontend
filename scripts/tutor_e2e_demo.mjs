@@ -21,9 +21,20 @@ const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || "").trim();
 const AGENT_MODEL = process.env.AGENT_MODEL || "gpt-4.1-mini";
 const BACKEND_URL = (process.env.BACKEND_URL || "").replace(/\/+$/, "");
 const BACKEND_API_KEY = (process.env.BACKEND_API_KEY || "").trim();
-const CHAT_PROMPT =
+const RAW_CHAT_PROMPT =
   process.env.CHAT_PROMPT ||
   "How to create a product configured as inventory-tracked goods, with a sales price and a cost";
+const DEMO_MODE = (
+  process.env.DEMO_MODE ||
+  (/^\[ADHOC\]/i.test(RAW_CHAT_PROMPT)
+    ? "adhoc"
+    : /^\[FRICTION\]/i.test(RAW_CHAT_PROMPT)
+      ? "friction"
+      : "guided")
+)
+  .trim()
+  .toLowerCase();
+const CHAT_PROMPT = RAW_CHAT_PROMPT.replace(/^\[(ADHOC|FRICTION)\]\s*/i, "").trim();
 const APP_MENU_XMLID = process.env.APP_MENU_XMLID || "stock.menu_stock_root";
 const OUT_DIR = process.env.OUT_DIR || "test-results/tutor-e2e-demo";
 const MAX_TURNS = Number(process.env.MAX_TURNS || "35");
@@ -393,58 +404,93 @@ async function decideTutorStepWithOpenAI({ tutorMessage, domSnapshot, history, d
   return JSON.parse(data.choices?.[0]?.message?.content || "{}");
 }
 
+async function ensurePlumCursor(page) {
+  await page.evaluate(() => {
+    const styleId = "odoo-tutor-plum-cursor-style";
+    if (!document.getElementById(styleId)) {
+      const st = document.createElement("style");
+      st.id = styleId;
+      st.textContent = `
+        @keyframes odooTutorPlumRipple {
+          0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
+          100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+        }
+        #odoo-tutor-plum-cursor {
+          position: fixed;
+          left: 50vw;
+          top: 50vh;
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          background: rgba(113, 75, 103, 0.94);
+          border: 2.5px solid #ffffff;
+          box-shadow: 0 4px 14px rgba(113, 75, 103, 0.45), 0 0 0 1px rgba(113, 75, 103, 0.25);
+          transform: translate(-50%, -50%);
+          pointer-events: none;
+          z-index: 2147483647;
+          transition: left 260ms cubic-bezier(0.22, 1, 0.36, 1), top 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms ease;
+        }
+      `;
+      document.head.appendChild(st);
+    }
+    if (!document.getElementById("odoo-tutor-plum-cursor")) {
+      const cur = document.createElement("div");
+      cur.id = "odoo-tutor-plum-cursor";
+      cur.setAttribute("data-ai-tutor-ignore-event", "true");
+      document.body.appendChild(cur);
+    }
+  }).catch(() => {});
+}
+
+async function glideCursorAndRipple(page, x, y, { ripple = true, box = null } = {}) {
+  await ensurePlumCursor(page);
+  await page.evaluate(({ cx, cy }) => {
+    const cur = document.getElementById("odoo-tutor-plum-cursor");
+    if (cur) {
+      cur.style.left = `${cx}px`;
+      cur.style.top = `${cy}px`;
+    }
+  }, { cx: x, cy: y }).catch(() => {});
+  await page.waitForTimeout(280);
+  if (!ripple) return;
+  await page.evaluate(({ cx, cy, b }) => {
+    const cur = document.getElementById("odoo-tutor-plum-cursor");
+    if (cur) {
+      cur.style.transform = "translate(-50%, -50%) scale(0.82)";
+      setTimeout(() => { cur.style.transform = "translate(-50%, -50%) scale(1)"; }, 160);
+    }
+    if (b && b.width > 0 && b.height > 0) {
+      const boxEl = document.createElement("div");
+      boxEl.setAttribute("data-ai-tutor-ignore-event", "true");
+      boxEl.style.cssText = `
+        position: fixed; left: ${b.x}px; top: ${b.y}px; width: ${b.width}px; height: ${b.height}px;
+        border: 2.5px solid #714b67; border-radius: 8px; background: rgba(113, 75, 103, 0.14);
+        pointer-events: none; z-index: 2147483646; box-sizing: border-box;
+      `;
+      document.body.appendChild(boxEl);
+      setTimeout(() => boxEl.remove(), 650);
+    }
+    const ring = document.createElement("div");
+    ring.setAttribute("data-ai-tutor-ignore-event", "true");
+    ring.style.cssText = `
+      position: fixed; left: ${cx}px; top: ${cy}px; width: 42px; height: 42px;
+      border: 3px solid #714b67; background: rgba(113, 75, 103, 0.22); border-radius: 50%;
+      pointer-events: none; z-index: 2147483647;
+      animation: odooTutorPlumRipple 0.62s ease-out forwards;
+    `;
+    document.body.appendChild(ring);
+    setTimeout(() => ring.remove(), 680);
+  }, { cx: x, cy: y, b: box }).catch(() => {});
+  await page.waitForTimeout(220);
+}
+
 async function showClickIndicator(page, loc, actionLabel = "") {
   try {
     const box = await loc.boundingBox({ timeout: 2000 });
     if (!box || box.width <= 0 || box.height <= 0) return;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    await page.evaluate(({ x, y, w, h, rx, ry, label }) => {
-      const styleId = "tutor-e2e-click-indicator-style";
-      if (!document.getElementById(styleId)) {
-        const st = document.createElement("style");
-        st.id = styleId;
-        st.textContent = `
-          @keyframes tutorE2eRipple {
-            0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
-            70% { transform: translate(-50%, -50%) scale(1.65); opacity: 0.45; }
-            100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
-          }
-          @keyframes tutorE2eDot {
-            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
-            80% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
-            100% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
-          }
-        `;
-        document.head.appendChild(st);
-      }
-      const boxEl = document.createElement("div");
-      boxEl.style.cssText = `
-        position: fixed; left: ${rx}px; top: ${ry}px; width: ${w}px; height: ${h}px;
-        border: 3px solid #ff2d55; border-radius: 6px; background: rgba(255, 45, 85, 0.12);
-        pointer-events: none; z-index: 2147483646; box-sizing: border-box;
-      `;
-      const ring = document.createElement("div");
-      ring.style.cssText = `
-        position: fixed; left: ${x}px; top: ${y}px; width: 34px; height: 34px;
-        border: 4px solid #ff2d55; border-radius: 50%;
-        pointer-events: none; z-index: 2147483647;
-        animation: tutorE2eRipple 0.7s ease-out forwards;
-      `;
-      const dot = document.createElement("div");
-      dot.style.cssText = `
-        position: fixed; left: ${x}px; top: ${y}px; width: 14px; height: 14px;
-        background: #ff2d55; border: 2px solid #ffffff; border-radius: 50%;
-        box-shadow: 0 0 8px rgba(0,0,0,0.45);
-        pointer-events: none; z-index: 2147483647;
-        animation: tutorE2eDot 0.7s ease-out forwards;
-      `;
-      document.body.appendChild(boxEl);
-      document.body.appendChild(ring);
-      document.body.appendChild(dot);
-      setTimeout(() => { boxEl.remove(); ring.remove(); dot.remove(); }, 750);
-    }, { x: cx, y: cy, w: box.width, h: box.height, rx: box.x, ry: box.y, label: actionLabel });
-    await page.waitForTimeout(350);
+    await glideCursorAndRipple(page, cx, cy, { ripple: true, box });
   } catch {
     // Non-fatal visual helper
   }
@@ -707,9 +753,106 @@ async function main() {
       console.log(`[tutor-e2e] Warning: could not write trim_start_sec.txt: ${err?.message || err}`);
     }
 
+    await ensurePlumCursor(page);
+
+    if (DEMO_MODE === "adhoc") {
+      // Ad-Hoc Open-Record Diagnosis Demo: open an existing record, ask Tutor why it cannot be invoiced yet, showcase live diagnosis.
+      await dismissSidebarIfOpen();
+      const firstRow = page.locator(".o_list_view tbody tr.o_data_row").first();
+      if (await firstRow.isVisible({ timeout: 10000 }).catch(() => false)) {
+        await showClickIndicator(page, firstRow, "open_record");
+        await firstRow.click();
+        await page.waitForSelector(".o_form_view", { timeout: 15000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+      }
+      const trimAdhoc = Math.max(0, (performance.now() - videoStartMs) / 1000 - 1.0).toFixed(2);
+      fs.writeFileSync(path.join(OUT_DIR, "trim_start_sec.txt"), `${trimAdhoc}\n`, "utf8");
+      const toggleBtn = page.locator("[data-ai-sidebar-toggle]").first();
+      if (await toggleBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+        await showClickIndicator(page, toggleBtn, "open_tutor");
+        await toggleBtn.click();
+        await page.waitForTimeout(1200);
+      }
+      const adhocInput = page
+        .locator("#offcanvasAiSidebar textarea, #offcanvasAiSidebar input[type='text']")
+        .locator("visible=true")
+        .last();
+      if (await adhocInput.isVisible({ timeout: 8000 }).catch(() => false)) {
+        await showClickIndicator(page, adhocInput, "type_prompt");
+        await adhocInput.click();
+        await adhocInput.type(CHAT_PROMPT, { delay: 28 });
+        await page.waitForTimeout(400);
+        await adhocInput.press("Enter");
+        const beforeState = await readTutorState(page);
+        await waitForTutorUpdate(page, beforeState, 30000);
+        await page.waitForTimeout(3500);
+        const lastBot = page.locator("#offcanvasAiSidebar .ai-message-bot, #offcanvasAiSidebar .o_tutor_message_bot").last();
+        if (await lastBot.isVisible({ timeout: 2000 }).catch(() => false)) {
+          await showClickIndicator(page, lastBot, "highlight_diagnosis");
+        }
+        await page.waitForTimeout(2500);
+      }
+      completed = true;
+      await page.screenshot({ path: path.join(OUT_DIR, "tutor-completed.png") });
+      return;
+    }
+
+    if (DEMO_MODE === "friction") {
+      // Proactive Friction / Blocking + Exercise Suggestion Demo
+      await dismissSidebarIfOpen();
+      const trimFriction = Math.max(0, (performance.now() - videoStartMs) / 1000 - 1.0).toFixed(2);
+      fs.writeFileSync(path.join(OUT_DIR, "trim_start_sec.txt"), `${trimFriction}\n`, "utf8");
+      const newBtn = page.locator("button.o_list_button_add, button.o_form_button_create, button:has-text('New'), button:has-text('Nuevo')").first();
+      if (await newBtn.isVisible({ timeout: 8000 }).catch(() => false)) {
+        await showClickIndicator(page, newBtn, "new_record");
+        await newBtn.click();
+        await page.waitForSelector(".o_form_view", { timeout: 15000 }).catch(() => {});
+        await page.waitForTimeout(1200);
+      }
+      // Trigger a real blocking validation error (e.g. Confirm/Save empty required record)
+      const confirmBtn = page.locator("button[name='action_confirm'], button.o_form_button_save, button:has-text('Confirm'), button:has-text('Confirmar')").first();
+      if (await confirmBtn.isVisible({ timeout: 6000 }).catch(() => false)) {
+        await showClickIndicator(page, confirmBtn, "trigger_block");
+        await confirmBtn.click().catch(() => {});
+        await page.waitForTimeout(2200);
+        const modalOk = page.locator(".modal.show button.btn-primary, .modal.show button:has-text('Ok'), .modal.show button:has-text('Aceptar'), .modal.show .btn-close").first();
+        if (await modalOk.isVisible({ timeout: 3000 }).catch(() => false)) {
+          await showClickIndicator(page, modalOk, "close_error_modal");
+          await modalOk.click().catch(() => {});
+          await page.waitForTimeout(1500);
+        }
+      }
+      // Wait for proactive Owl friction badge / suggestion card to appear (up to 18s)
+      const proactiveCard = page.locator(".ai-proactive-card, .ai-friction-card, .ai-tutor-floating-bubble, [data-ai-proactive-cta]").first();
+      if (await proactiveCard.isVisible({ timeout: 18000 }).catch(() => false)) {
+        await showClickIndicator(page, proactiveCard, "proactive_suggestion");
+        const cta = proactiveCard.locator("button, a").first();
+        if (await cta.isVisible({ timeout: 2000 }).catch(() => false)) {
+          await showClickIndicator(page, cta, "accept_suggestion");
+          await cta.click().catch(() => {});
+          await page.waitForTimeout(3000);
+        }
+      } else {
+        // Fallback: open Tutor sidebar so contextual suggestion is visible
+        const toggleBtn = page.locator("[data-ai-sidebar-toggle]").first();
+        if (await toggleBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+          await showClickIndicator(page, toggleBtn, "open_tutor");
+          await toggleBtn.click().catch(() => {});
+          await page.waitForTimeout(2500);
+        }
+      }
+      await page.waitForTimeout(2500);
+      completed = true;
+      await page.screenshot({ path: path.join(OUT_DIR, "tutor-completed.png") });
+      return;
+    }
+
     if (!alreadyStarted && composer && (await composer.isVisible({ timeout: 3000 }).catch(() => false))) {
       console.log(`[tutor-e2e] Sending prompt: "${CHAT_PROMPT}"`);
-      await composer.fill(CHAT_PROMPT);
+      await showClickIndicator(page, composer, "type_prompt");
+      await composer.click();
+      await composer.type(CHAT_PROMPT, { delay: 24 });
+      await page.waitForTimeout(350);
       await composer.press("Enter");
       // Wait directly for the Yes confirmation button (or fallback after 15s)
       await yesBtn.waitFor({ state: "visible", timeout: 25000 }).catch(() => {});
@@ -732,6 +875,7 @@ async function main() {
     // Accept exercise confirmation if offered (wait up to 15s for async backend reply)
     if (await yesBtn.isVisible({ timeout: 15000 }).catch(() => false)) {
       console.log("[tutor-e2e] Clicking Yes to start exercise...");
+      await showClickIndicator(page, yesBtn, "accept_yes");
       await yesBtn.click();
       tutorState = await waitForTutorUpdate(page, tutorState, 25000);
       console.log(`[tutor-e2e] Exercise started: ${tutorState.activeText || "(none)"}`);
