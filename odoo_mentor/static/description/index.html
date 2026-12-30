@@ -1,290 +1,585 @@
 <section class="oe_container" style="max-width:1040px;margin:0 auto;padding:0 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;line-height:1.6;">
 
-  <!-- Hero Section & Promo Walkthrough GIF -->
-  <div style="margin:28px 0 52px 0;text-align:center;">
-    <span style="display:inline-block;padding:5px 14px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:14px;">Odoo Tutor &middot; Odoo 19 &middot; EN + ES</span>
-    <h2 style="font-size:36px;font-weight:800;letter-spacing:-0.5px;color:#0f172a;margin:0 0 14px 0;">Learn &amp; Master Odoo 19 While You Work.</h2>
-    <p style="font-size:16px;color:#475569;max-width:740px;margin:0 auto 18px auto;">Odoo Tutor is an all-in-one AI adoption companion built directly inside Odoo 19 &mdash; combining <strong>40 verified bilingual exercises</strong>, proactive friction &amp; error detection, <strong>read-only open-record diagnosis</strong>, advanced company SOP recording, autonomous <strong>AI exercise creation</strong>, and <strong>Team Adoption analytics</strong>.</p>
-    <p style="font-size:13px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;max-width:740px;margin:0 auto 28px auto;"><strong>Cloud Service &amp; Free Trial:</strong> Connects to <strong>Odoo Tutor Cloud</strong>, includes a <strong>14-day free trial</strong>, and supports <strong>BYOK</strong> (OpenAI, Anthropic, or Google API keys). <a href="https://demo.iapps.bond/demo/start" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:700;text-decoration:none;margin-left:8px;">Try Live Demo &rarr;</a></p>
-    <figure style="margin:0;">
-      <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;">
-        <img class="img-fluid" src="demo_sales_quotation.gif" alt="Animated walkthrough of Odoo Tutor guiding a complete B2B sales quotation exercise in Odoo 19" style="max-width:100%;height:auto;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 20px 44px rgba(30,41,59,0.12);"/>
-      </a>
-      <figcaption style="color:#64748b;margin-top:12px;font-size:14px;">Click to watch the full 1080p HD walkthrough on <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">YouTube &rarr;</a></figcaption>
-    </figure>
+  <!-- Language Toggle (Pure Bootstrap Tabs — No JS required, Odoo Apps Store & sanitizer safe) -->
+  <div style="margin:18px 0 12px 0;text-align:center;">
+    <ul class="nav nav-pills justify-content-center" id="odooTutorLangTabs" role="tablist" aria-label="Language" style="display:inline-flex;gap:6px;padding:5px;margin:0;background-color:#f3eef6;background:#f3eef6;border:1px solid #e2d6ea;border-radius:999px;--bs-nav-link-color:#475569;--bs-nav-link-hover-color:#714b67;--bs-nav-pills-link-active-color:#ffffff;--bs-nav-pills-link-active-bg:#714b67;--bs-nav-pills-border-radius:999px;">
+      <li class="nav-item" role="presentation" style="list-style:none;">
+        <a class="nav-link active" id="ot-tab-en" data-bs-toggle="tab" data-toggle="tab" href="#ot-lang-en" role="tab" aria-controls="ot-lang-en" aria-selected="true" style="border-radius:999px;padding:6px 18px;font-size:13px;font-weight:700;text-decoration:none;">EN &middot; English</a>
+      </li>
+      <li class="nav-item" role="presentation" style="list-style:none;">
+        <a class="nav-link" id="ot-tab-es" data-bs-toggle="tab" data-toggle="tab" href="#ot-lang-es" role="tab" aria-controls="ot-lang-es" aria-selected="false" style="border-radius:999px;padding:6px 18px;font-size:13px;font-weight:700;text-decoration:none;">ES &middot; Espa&ntilde;ol</a>
+      </li>
+    </ul>
   </div>
 
-  <!-- All-in-One AI Adoption Suite -->
-  <div style="margin:0 0 56px 0;">
-    <div style="text-align:center;margin-bottom:28px;">
-      <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#714b67;text-transform:uppercase;margin-bottom:8px;">New Capabilities</p>
-      <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0 0 8px 0;">All-in-One AI Adoption Suite</h2>
-      <p style="font-size:15px;color:#64748b;max-width:680px;margin:0 auto;">Everything your team or Odoo Partner practice needs to accelerate onboarding, resolve live blockers, and prove Go-Live readiness.</p>
-    </div>
+  <div class="tab-content" id="odooTutorLangContent">
 
-    <!-- Bento Row 1: Proactive Intent/Friction (7) + Ad-Hoc Record Support (5) -->
-    <div class="row" style="margin:0 -10px;">
-      <div class="col-md-7" style="padding:10px;">
-        <div style="padding:28px;background-color:#faf8fc;background:linear-gradient(180deg,#ffffff 0%,#faf8fc 100%);border:1px solid #e6dce9;border-radius:20px;height:100%;box-shadow:0 8px 24px rgba(113,75,103,0.05);">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">01 &middot; Proactive Detection</span>
-          <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Exercise Intent &amp; Error Detection</h3>
-          <p style="font-size:14px;color:#475569;margin:0 0 14px 0;">Detects user hesitation, validation errors, repeated clicks, or active screen context (tabs, fields, settings) and proactively suggests the exact guided exercise with a non-intrusive <strong>Practice now &rarr;</strong> banner.</p>
-          <div style="padding:12px 16px;background:#ffffff;border:1px solid #d1fae5;border-radius:12px;font-size:13px;color:#065f46;">
-            <strong>Smart Context Matching:</strong> Works across Sales, CRM, Inventory, Purchase, and Project without waiting for the user to ask.
+    <!-- ===================== ENGLISH ===================== -->
+    <div class="tab-pane fade show active" id="ot-lang-en" lang="en" role="tabpanel" aria-labelledby="ot-tab-en">
+
+      <!-- Hero Section & Promo Walkthrough GIF -->
+      <div style="margin:24px 0 52px 0;text-align:center;">
+        <span style="display:inline-block;padding:5px 14px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:14px;">Odoo Tutor &middot; Odoo 19 &middot; EN + ES</span>
+        <h2 style="font-size:36px;font-weight:800;letter-spacing:-0.5px;color:#0f172a;margin:0 0 14px 0;">Learn &amp; Master Odoo 19 While You Work.</h2>
+        <p style="font-size:16px;color:#475569;max-width:740px;margin:0 auto 18px auto;">Odoo Tutor is an all-in-one AI adoption companion built directly inside Odoo 19 &mdash; combining <strong>40 verified bilingual exercises</strong>, proactive friction &amp; error detection, <strong>read-only open-record diagnosis</strong>, advanced company SOP recording, autonomous <strong>AI exercise creation</strong>, and <strong>Team Adoption analytics</strong>.</p>
+        <p style="font-size:13px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;max-width:740px;margin:0 auto 28px auto;"><strong>Cloud Service &amp; Free Trial:</strong> Connects to <strong>Odoo Tutor Cloud</strong>, includes a <strong>14-day free trial</strong>, and supports <strong>BYOK</strong> (OpenAI, Anthropic, or Google API keys). <a href="https://demo.iapps.bond/demo/start" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:700;text-decoration:none;margin-left:8px;">Try Live Demo &rarr;</a></p>
+        <figure style="margin:0;">
+          <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;">
+            <img class="img-fluid" src="demo_sales_quotation.gif" alt="Animated walkthrough of Odoo Tutor guiding a complete B2B sales quotation exercise in Odoo 19" style="max-width:100%;height:auto;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 20px 44px rgba(30,41,59,0.12);"/>
+          </a>
+          <figcaption style="color:#64748b;margin-top:12px;font-size:14px;">Click to watch the full 1080p HD walkthrough on <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">YouTube &rarr;</a></figcaption>
+        </figure>
+      </div>
+
+      <!-- All-in-One AI Adoption Suite -->
+      <div style="margin:0 0 56px 0;">
+        <div style="text-align:center;margin-bottom:28px;">
+          <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#714b67;text-transform:uppercase;margin-bottom:8px;">New Capabilities</p>
+          <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0 0 8px 0;">All-in-One AI Adoption Suite</h2>
+          <p style="font-size:15px;color:#64748b;max-width:680px;margin:0 auto;">Everything your team or Odoo Partner practice needs to accelerate onboarding, resolve live blockers, and prove Go-Live readiness.</p>
+        </div>
+
+        <!-- Bento Row 1 -->
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-7" style="padding:10px;">
+            <div style="padding:28px;background-color:#faf8fc;background:linear-gradient(180deg,#ffffff 0%,#faf8fc 100%);border:1px solid #e6dce9;border-radius:20px;height:100%;box-shadow:0 8px 24px rgba(113,75,103,0.05);">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">01 &middot; Proactive Detection</span>
+              <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Exercise Intent &amp; Error Detection</h3>
+              <p style="font-size:14px;color:#475569;margin:0 0 14px 0;">Detects user hesitation, validation errors, repeated clicks, or active screen context (tabs, fields, settings) and proactively suggests the exact guided exercise with a non-intrusive <strong>Practice now &rarr;</strong> banner.</p>
+              <div style="padding:12px 16px;background:#ffffff;border:1px solid #d1fae5;border-radius:12px;font-size:13px;color:#065f46;">
+                <strong>Smart Context Matching:</strong> Works across Sales, CRM, Inventory, Purchase, and Project without waiting for the user to ask.
+              </div>
+            </div>
+          </div>
+          <div class="col-md-5" style="padding:10px;">
+            <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;box-shadow:0 8px 24px rgba(15,23,42,0.04);">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">02 &middot; Ad-Hoc Support</span>
+              <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Open-Record Diagnosis (Read-Only)</h3>
+              <p style="font-size:14px;color:#475569;margin:0;">Ask <em>&ldquo;Why can&rsquo;t I invoice this quotation yet?&rdquo;</em> and Odoo Tutor reads the open record in real time &mdash; respecting the user&rsquo;s own Odoo ACLs (zero <code>.sudo()</code>) with a one-click <strong>Disable</strong> toggle.</p>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="col-md-5" style="padding:10px;">
-        <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;box-shadow:0 8px 24px rgba(15,23,42,0.04);">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">02 &middot; Ad-Hoc Support</span>
-          <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Open-Record Diagnosis (Read-Only)</h3>
-          <p style="font-size:14px;color:#475569;margin:0;">Ask <em>&ldquo;Why can&rsquo;t I invoice this quotation yet?&rdquo;</em> and Odoo Tutor reads the open record in real time &mdash; respecting the user&rsquo;s own Odoo ACLs (zero <code>.sudo()</code>) with a one-click <strong>Disable</strong> toggle.</p>
-        </div>
-      </div>
-    </div>
 
-    <!-- Bento Row 2: Advanced Recording (4) + AI Exercise Creator (4) + Enterprise & Bilingual (4) -->
-    <div class="row" style="margin:0 -10px;">
-      <div class="col-md-4" style="padding:10px;">
-        <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">03 &middot; Recording Studio</span>
-          <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Advanced Exercise Recording</h3>
-          <p style="font-size:14px;color:#475569;margin:0;">Capture company SOPs as you click, drag-and-drop to reorder, insert/mark optional steps, polish instructions with AI, verify with interactive <strong>Dry-Run</strong>, and publish in EN &amp; ES with Creator/Reviewer/Admin RBAC.</p>
-        </div>
-      </div>
-      <div class="col-md-4" style="padding:10px;">
-        <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">04 &middot; Autonomous AI</span>
-          <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">AI Exercise Creator &amp; Visual Check</h3>
-          <p style="font-size:14px;color:#475569;margin:0 0 12px 0;">Generate complete exercises automatically with <strong>semantic Visual Check</strong> (reference vs. actual screenshots) and <strong>Student Visual Fallback</strong> so exercises keep working even in customized Odoo databases.</p>
-          <a href="https://drive.google.com/file/d/1hpVymU8t3XxTzKTI9Lo48_6cbhldAIQG/view" target="_blank" rel="noopener noreferrer" style="font-size:13px;color:#714b67;font-weight:700;text-decoration:none;">Watch AI Creator 3-mission demo &rarr;</a>
-        </div>
-      </div>
-      <div class="col-md-4" style="padding:10px;">
-        <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
-          <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">05 &middot; Enterprise Ready</span>
-          <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Bilingual EN/ES &amp; BYOK</h3>
-          <p style="font-size:14px;color:#475569;margin:0;">Full English &amp; Spanish UI and exercise catalog built for <strong>Odoo 19</strong> (also available for Odoo 20 on Odoo Apps). Start with a 14-day free trial or bring your own API key (OpenAI, Anthropic, or Google) with strict tenant &amp; database isolation.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bento Row 3: Track Progress & Team Adoption Full-Width Banner -->
-    <div class="row" style="margin:0 -10px;">
-      <div class="col-md-12" style="padding:10px;">
-        <div style="padding:30px 32px;background-color:#faf8fc;background:linear-gradient(135deg,#faf8fc 0%,#ffffff 60%,#f0fdf4 100%);border:1px solid #e6dce9;border-radius:20px;box-shadow:0 8px 24px rgba(113,75,103,0.05);">
-          <div class="row align-items-center">
-            <div class="col-md-8">
-              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#714b67;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">06 &middot; Metrics &amp; Go-Live Analytics</span>
-              <h3 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 10px 0;">Track Progress &amp; Team Adoption Dashboard</h3>
-              <p style="font-size:14px;color:#475569;margin:0;">Type <code>track progress</code> or <code>mi progreso</code> in chat for an instant zero-LLM summary card, track personal mastery &amp; streaks in <strong>My Progress</strong>, and empower Managers &amp; Partners with a <strong>Team &times; Modules Traffic-Light Matrix</strong>, <strong>Friction Bottleneck Map</strong>, and <strong>CSV Go-Live certification export</strong>.</p>
+        <!-- Bento Row 2 -->
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-4" style="padding:10px;">
+            <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">03 &middot; Recording Studio</span>
+              <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Advanced Exercise Recording</h3>
+              <p style="font-size:14px;color:#475569;margin:0;">Capture company SOPs as you click, drag-and-drop to reorder, insert/mark optional steps, polish instructions with AI, verify with interactive <strong>Dry-Run</strong>, and publish in EN &amp; ES with Creator/Reviewer/Admin RBAC.</p>
             </div>
-            <div class="col-md-4 mt-3 mt-md-0">
-              <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 18px;font-size:13px;color:#334155;">
-                <div style="margin-bottom:6px;">&#9989; <strong>Mastered vs. Completed</strong> tracking</div>
-                <div style="margin-bottom:6px;">&#128293; <strong>Friction Bottleneck</strong> heatmaps</div>
-                <div>&#128202; <strong>RBAC-protected</strong> CSV export</div>
+          </div>
+          <div class="col-md-4" style="padding:10px;">
+            <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">04 &middot; Autonomous AI</span>
+              <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">AI Exercise Creator &amp; Visual Check</h3>
+              <p style="font-size:14px;color:#475569;margin:0 0 12px 0;">Generate complete exercises automatically with <strong>semantic Visual Check</strong> (reference vs. actual screenshots) and <strong>Student Visual Fallback</strong> so exercises keep working even in customized Odoo databases.</p>
+              <a href="https://drive.google.com/file/d/1hpVymU8t3XxTzKTI9Lo48_6cbhldAIQG/view" target="_blank" rel="noopener noreferrer" style="font-size:13px;color:#714b67;font-weight:700;text-decoration:none;">Watch AI Creator 3-mission demo &rarr;</a>
+            </div>
+          </div>
+          <div class="col-md-4" style="padding:10px;">
+            <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">05 &middot; Enterprise Ready</span>
+              <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Bilingual EN/ES &amp; BYOK</h3>
+              <p style="font-size:14px;color:#475569;margin:0;">Full English &amp; Spanish UI and exercise catalog built for <strong>Odoo 19</strong> (also available for Odoo 20 on Odoo Apps). Start with a 14-day free trial or bring your own API key (OpenAI, Anthropic, or Google) with strict tenant &amp; database isolation.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento Row 3 -->
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-12" style="padding:10px;">
+            <div style="padding:30px 32px;background-color:#faf8fc;background:linear-gradient(135deg,#faf8fc 0%,#ffffff 60%,#f0fdf4 100%);border:1px solid #e6dce9;border-radius:20px;box-shadow:0 8px 24px rgba(113,75,103,0.05);">
+              <div class="row align-items-center">
+                <div class="col-md-8">
+                  <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#714b67;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">06 &middot; Metrics &amp; Go-Live Analytics</span>
+                  <h3 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 10px 0;">Track Progress &amp; Team Adoption Dashboard</h3>
+                  <p style="font-size:14px;color:#475569;margin:0;">Type <code>track progress</code> or <code>mi progreso</code> in chat for an instant zero-LLM summary card, track personal mastery &amp; streaks in <strong>My Progress</strong>, and empower Managers &amp; Partners with a <strong>Team &times; Modules Traffic-Light Matrix</strong>, <strong>Friction Bottleneck Map</strong>, and <strong>CSV Go-Live certification export</strong>.</p>
+                </div>
+                <div class="col-md-4 mt-3 mt-md-0">
+                  <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 18px;font-size:13px;color:#334155;">
+                    <div style="margin-bottom:6px;">&#9989; <strong>Mastered vs. Completed</strong> tracking</div>
+                    <div style="margin-bottom:6px;">&#128293; <strong>Friction Bottleneck</strong> heatmaps</div>
+                    <div>&#128202; <strong>RBAC-protected</strong> CSV export</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Live Feature Gallery -->
-  <div style="margin:0 0 56px 0;">
-    <div style="text-align:center;margin-bottom:24px;">
-      <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#714b67;text-transform:uppercase;margin-bottom:8px;">Inside Odoo 19</p>
-      <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0;">See Odoo Tutor in Action</h2>
-    </div>
+      <!-- Live Feature Gallery -->
+      <div style="margin:0 0 56px 0;">
+        <div style="text-align:center;margin-bottom:24px;">
+          <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#714b67;text-transform:uppercase;margin-bottom:8px;">Inside Odoo 19</p>
+          <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0;">See Odoo Tutor in Action</h2>
+        </div>
 
-    <!-- Real Ad-Hoc Open-Record Screenshot -->
-    <div class="row" style="margin:0 -10px 20px -10px;">
-      <div class="col-md-12" style="padding:10px;">
-        <figure style="margin:0;text-align:center;">
-          <img class="img-fluid" src="adhoc_record_diagnosis.png" alt="Odoo Tutor reading an open Odoo 20 Sales Quotation (S00003) in Spanish UI and diagnosing why it cannot be invoiced yet" style="max-width:100%;height:auto;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 12px 30px rgba(30,41,59,0.09);"/>
-          <figcaption style="color:#64748b;margin-top:10px;font-size:13px;"><strong>Live Ad-Hoc Open-Record Support (EN + ES):</strong> Reads open quotation <code>S00003</code> (read-only ORM) and explains why it cannot be invoiced yet &middot; <a href="https://drive.google.com/file/d/1fXuABl7zNvg7ocmxp2xXuXGEDTWm1y2L/view" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Watch live MP4 demo &rarr;</a></figcaption>
-        </figure>
-      </div>
-    </div>
-
-    <!-- Track Progress UI Previews -->
-    <div class="row" style="margin:0 -10px 20px -10px;">
-      <div class="col-md-6" style="padding:10px;">
-        <figure style="margin:0;text-align:center;">
-          <img class="img-fluid" src="track_progress_student.jpg" alt="UI preview of Student My Progress view in Spanish showing completion percentage, streak, and module progress bars" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
-          <figcaption style="color:#64748b;margin-top:8px;font-size:13px;"><strong>Student Progress UI Preview (EN + ES):</strong> Module completion, mastery streaks, and next recommended exercise</figcaption>
-        </figure>
-      </div>
-      <div class="col-md-6" style="padding:10px;">
-        <figure style="margin:0;text-align:center;">
-          <img class="img-fluid" src="track_progress_admin.jpg" alt="UI preview of Admin Team Adoption analytics in Spanish showing Go-Live readiness KPIs, traffic-light matrix, and friction bottleneck map" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
-          <figcaption style="color:#64748b;margin-top:8px;font-size:13px;"><strong>Admin &amp; Partner Adoption UI Preview (EN + ES):</strong> Go-Live matrix, friction bottlenecks, and RBAC-protected CSV export</figcaption>
-        </figure>
-      </div>
-    </div>
-
-    <!-- Guided Exercise & Floating Assistant -->
-    <div class="row align-items-center" style="margin:0 -10px;">
-      <div class="col-md-8" style="padding:10px;">
-        <figure style="margin:0;text-align:center;">
-          <img class="img-fluid" src="tutor_crm_exercise.png" alt="Step-by-step CRM exercise guidance beside an Odoo 20 form view" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
-          <figcaption style="color:#64748b;margin-top:8px;font-size:13px;">Guided exercise sidebar with live UI spotlights alongside your Odoo 19 form</figcaption>
-        </figure>
-      </div>
-      <div class="col-md-4" style="padding:10px;">
-        <figure style="margin:0;text-align:center;">
-          <img class="img-fluid" src="tutor_welcome_preview.png" alt="Odoo Tutor floating assistant inviting the user to resume an exercise" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
-          <figcaption style="color:#64748b;margin-top:8px;font-size:13px;">Floating assistant to resume or start exercises</figcaption>
-        </figure>
-      </div>
-    </div>
-  </div>
-
-  <!-- 40 Official Bilingual Exercises Catalog -->
-  <div style="padding:40px 32px;background:#faf8fc;border:1px solid #ece4f1;border-radius:22px;margin:0 0 56px 0;">
-    <div style="text-align:center;margin-bottom:28px;">
-      <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;">40 Ready-to-Use Exercises &middot; EN + ES</span>
-      <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0 0 8px 0;">Complete Odoo 19 Guided Exercise Catalog</h2>
-      <p style="font-size:15px;color:#64748b;margin:0;">Every workflow below is verified end-to-end in Odoo 19 (English &amp; Spanish) &mdash; just ask Odoo Tutor in chat to start.</p>
-    </div>
-
-    <div class="row" style="margin:0 -10px;">
-      <!-- Sales (8) -->
-      <div class="col-md-6" style="padding:10px;">
-        <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
-          <div style="margin-bottom:12px;">
-            <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#714b67;color:#ffffff;font-size:12px;font-weight:700;">Sales &middot; 8 Exercises</span>
+        <div class="row" style="margin:0 -10px 20px -10px;">
+          <div class="col-md-12" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="adhoc_record_diagnosis.png" alt="Odoo Tutor reading an open Odoo 19 Sales Quotation (S00003) in Spanish UI and diagnosing why it cannot be invoiced yet" style="max-width:100%;height:auto;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 12px 30px rgba(30,41,59,0.09);"/>
+              <figcaption style="color:#64748b;margin-top:10px;font-size:13px;"><strong>Live Ad-Hoc Open-Record Support (EN + ES):</strong> Reads open quotation <code>S00003</code> (read-only ORM) and explains why it cannot be invoiced yet &middot; <a href="https://drive.google.com/file/d/1fXuABl7zNvg7ocmxp2xXuXGEDTWm1y2L/view" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Watch live MP4 demo &rarr;</a></figcaption>
+            </figure>
           </div>
-          <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
-            <li>Create a B2B sales quotation with custom quantities &amp; unit prices</li>
-            <li>Structure a quotation with section and note lines, then confirm it</li>
-            <li>Create a billable Service product (<em>Consulting Time</em>)</li>
-            <li>Enable Discounts in Sales Settings</li>
-            <li>Apply a 5% global discount on an existing sales quotation</li>
-            <li>Enable Pricelists &amp; create a VIP 10% Pricelist</li>
-            <li>Create a B2B company customer with billing email</li>
-            <li>Configure a child Delivery Address contact on a customer</li>
-          </ul>
+        </div>
+
+        <div class="row" style="margin:0 -10px 20px -10px;">
+          <div class="col-md-6" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="track_progress_student.jpg" alt="UI preview of Student My Progress view in Spanish showing completion percentage, streak, and module progress bars" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;"><strong>Student Progress UI Preview (EN + ES):</strong> Module completion, mastery streaks, and next recommended exercise</figcaption>
+            </figure>
+          </div>
+          <div class="col-md-6" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="track_progress_admin.jpg" alt="UI preview of Admin Team Adoption analytics in Spanish showing Go-Live readiness KPIs, traffic-light matrix, and friction bottleneck map" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;"><strong>Admin &amp; Partner Adoption UI Preview (EN + ES):</strong> Go-Live matrix, friction bottlenecks, and RBAC-protected CSV export</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="row align-items-center" style="margin:0 -10px;">
+          <div class="col-md-8" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="tutor_crm_exercise.png" alt="Step-by-step CRM exercise guidance beside an Odoo 19 form view" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;">Guided exercise sidebar with live UI spotlights alongside your Odoo 19 form</figcaption>
+            </figure>
+          </div>
+          <div class="col-md-4" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="tutor_welcome_preview.png" alt="Odoo Tutor floating assistant inviting the user to resume an exercise" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;">Floating assistant to resume or start exercises</figcaption>
+            </figure>
+          </div>
         </div>
       </div>
 
-      <!-- CRM (6) -->
-      <div class="col-md-6" style="padding:10px;">
-        <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
-          <div style="margin-bottom:12px;">
-            <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#0f766e;color:#ffffff;font-size:12px;font-weight:700;">CRM &middot; 6 Exercises</span>
-          </div>
-          <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
-            <li>Manually create an opportunity &amp; validate it in the pipeline</li>
-            <li>Define &amp; configure pipeline stages aligned with your sales process</li>
-            <li>Use internal notes &amp; Chatter for team collaboration and traceability</li>
-            <li>Configure Sales Teams with leaders, members, targets &amp; visibility</li>
-            <li>Create a custom CRM Activity Type (Phonecall follow-up)</li>
-            <li>Schedule, complete &amp; verify follow-up activities in My Activities</li>
-          </ul>
+      <!-- 40 Official Bilingual Exercises Catalog -->
+      <div style="padding:40px 32px;background:#faf8fc;border:1px solid #ece4f1;border-radius:22px;margin:0 0 56px 0;">
+        <div style="text-align:center;margin-bottom:28px;">
+          <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;">40 Ready-to-Use Exercises &middot; EN + ES</span>
+          <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0 0 8px 0;">Complete Odoo 19 Guided Exercise Catalog</h2>
+          <p style="font-size:15px;color:#64748b;margin:0;">Every workflow below is verified end-to-end in Odoo 19 (English &amp; Spanish) &mdash; just ask Odoo Tutor in chat to start.</p>
         </div>
-      </div>
 
-      <!-- Inventory (6) -->
-      <div class="col-md-6" style="padding:10px;">
-        <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
-          <div style="margin-bottom:12px;">
-            <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#b45309;color:#ffffff;font-size:12px;font-weight:700;">Inventory &middot; 6 Exercises</span>
-          </div>
-          <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
-            <li>Create an inventory-tracked storable product with price &amp; cost</li>
-            <li>Adjust on-hand stock through a physical inventory count</li>
-            <li>Create &amp; validate a scrap order for damaged stock</li>
-            <li>Configure a min/max reordering rule for automatic replenishment</li>
-            <li>Enable Storage Locations in Inventory Settings</li>
-            <li>Create an internal warehouse transfer &amp; mark it as Todo</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Project (6) -->
-      <div class="col-md-6" style="padding:10px;">
-        <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
-          <div style="margin-bottom:12px;">
-            <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#4338ca;color:#ffffff;font-size:12px;font-weight:700;">Project &middot; 6 Exercises</span>
-          </div>
-          <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
-            <li>Create a Dependency Control Project &amp; enable Task Dependencies</li>
-            <li>Add custom stages &amp; create linked tasks (Requirements &amp; Design)</li>
-            <li>Configure <em>Blocked By</em> dependencies and unlock tasks on Done</li>
-            <li>Enable Time &amp; Billing / Timesheets in Project Settings</li>
-            <li>Create &amp; assign a Q1 Audit Task from All Tasks</li>
-            <li>Filter by My Tasks &amp; group tasks by Project</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Purchase (14) -->
-      <div class="col-md-12" style="padding:10px;">
-        <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;">
-          <div style="margin-bottom:12px;">
-            <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#714b67;color:#ffffff;font-size:12px;font-weight:700;">Purchase &middot; 14 Exercises</span>
-          </div>
-          <div class="row">
-            <div class="col-md-6">
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#714b67;color:#ffffff;font-size:12px;font-weight:700;">Sales &middot; 8 Exercises</span>
+              </div>
               <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
-                <li>Enable Purchase Agreements in Purchase Settings</li>
-                <li>Open the Blanket Orders menu &amp; configure agreements</li>
-                <li>Create &amp; confirm an RFQ for 100 units into a Purchase Order</li>
-                <li>Create two competing vendor RFQs to compare offers</li>
-                <li>Compare competing vendor RFQs &amp; confirm the best offer</li>
-                <li>Configure automatic weekly Group RFQ consolidation on a vendor</li>
-                <li>Create an international import RFQ with FOB Hamburg Incoterms</li>
+                <li>Create a B2B sales quotation with custom quantities &amp; unit prices</li>
+                <li>Structure a quotation with section and note lines, then confirm it</li>
+                <li>Create a billable Service product (<em>Consulting Time</em>)</li>
+                <li>Enable Discounts in Sales Settings</li>
+                <li>Apply a 5% global discount on an existing sales quotation</li>
+                <li>Enable Pricelists &amp; create a VIP 10% Pricelist</li>
+                <li>Create a B2B company customer with billing email</li>
+                <li>Configure a child Delivery Address contact on a customer</li>
               </ul>
             </div>
-            <div class="col-md-6">
+          </div>
+
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#0f766e;color:#ffffff;font-size:12px;font-weight:700;">CRM &middot; 6 Exercises</span>
+              </div>
               <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
-                <li>Add multiple products to an international RFQ &amp; confirm the PO</li>
-                <li>Create two draft RFQs for the same vendor ready to merge</li>
-                <li>Merge two draft RFQs via <em>Actions &rarr; Merge RFQs</em></li>
-                <li>Create &amp; save a draft RFQ with custom line quantity</li>
-                <li>Confirm a Purchase Order &amp; inspect the Purchase Orders list</li>
-                <li>Enable Purchase Warnings in Settings &amp; set product warnings</li>
-                <li>Create an RFQ with a vendor and add a product line</li>
+                <li>Manually create an opportunity &amp; validate it in the pipeline</li>
+                <li>Define &amp; configure pipeline stages aligned with your sales process</li>
+                <li>Use internal notes &amp; Chatter for team collaboration and traceability</li>
+                <li>Configure Sales Teams with leaders, members, targets &amp; visibility</li>
+                <li>Create a custom CRM Activity Type (Phonecall follow-up)</li>
+                <li>Schedule, complete &amp; verify follow-up activities in My Activities</li>
               </ul>
+            </div>
+          </div>
+
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#b45309;color:#ffffff;font-size:12px;font-weight:700;">Inventory &middot; 6 Exercises</span>
+              </div>
+              <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                <li>Create an inventory-tracked storable product with price &amp; cost</li>
+                <li>Adjust on-hand stock through a physical inventory count</li>
+                <li>Create &amp; validate a scrap order for damaged stock</li>
+                <li>Configure a min/max reordering rule for automatic replenishment</li>
+                <li>Enable Storage Locations in Inventory Settings</li>
+                <li>Create an internal warehouse transfer &amp; mark it as Todo</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#4338ca;color:#ffffff;font-size:12px;font-weight:700;">Project &middot; 6 Exercises</span>
+              </div>
+              <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                <li>Create a Dependency Control Project &amp; enable Task Dependencies</li>
+                <li>Add custom stages &amp; create linked tasks (Requirements &amp; Design)</li>
+                <li>Configure <em>Blocked By</em> dependencies and unlock tasks on Done</li>
+                <li>Enable Time &amp; Billing / Timesheets in Project Settings</li>
+                <li>Create &amp; assign a Q1 Audit Task from All Tasks</li>
+                <li>Filter by My Tasks &amp; group tasks by Project</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-12" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#714b67;color:#ffffff;font-size:12px;font-weight:700;">Purchase &middot; 14 Exercises</span>
+              </div>
+              <div class="row">
+                <div class="col-md-6">
+                  <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                    <li>Enable Purchase Agreements in Purchase Settings</li>
+                    <li>Open the Blanket Orders menu &amp; configure agreements</li>
+                    <li>Create &amp; confirm an RFQ for 100 units into a Purchase Order</li>
+                    <li>Create two competing vendor RFQs to compare offers</li>
+                    <li>Compare competing vendor RFQs &amp; confirm the best offer</li>
+                    <li>Configure automatic weekly Group RFQ consolidation on a vendor</li>
+                    <li>Create an international import RFQ with FOB Hamburg Incoterms</li>
+                  </ul>
+                </div>
+                <div class="col-md-6">
+                  <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                    <li>Add multiple products to an international RFQ &amp; confirm the PO</li>
+                    <li>Create two draft RFQs for the same vendor ready to merge</li>
+                    <li>Merge two draft RFQs via <em>Actions &rarr; Merge RFQs</em></li>
+                    <li>Create &amp; save a draft RFQ with custom line quantity</li>
+                    <li>Confirm a Purchase Order &amp; inspect the Purchase Orders list</li>
+                    <li>Enable Purchase Warnings in Settings &amp; set product warnings</li>
+                    <li>Create an RFQ with a vendor and add a product line</li>
+                  </ul>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Requirements, Security & Quick Setup -->
-  <div class="row" style="margin:0 -10px 40px -10px;">
-    <div class="col-md-6" style="padding:10px;">
-      <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;height:100%;">
-        <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 12px 0;">Requirements &amp; Security</h3>
-        <ul style="padding-left:18px;margin:0;font-size:14px;color:#475569;line-height:1.8;">
-          <li><strong>Odoo 19</strong> with standard web client (install Sales, CRM, Inventory, Purchase &amp; Project for all 40 exercises).</li>
-          <li><strong>Read-Only ORM &amp; ACLs</strong>: open-record diagnosis executes strictly under the logged-in user&rsquo;s Odoo permissions (never <code>.sudo()</code>) with field allowlisting and a one-click Disable toggle.</li>
-          <li><strong>Server-side auth &amp; RBAC</strong>: installation credentials stay on the Odoo server; browsers receive short-lived tickets and team adoption analytics require Admin/Reviewer roles.</li>
-          <li><strong>Online tutor service</strong>: connects to Odoo Tutor Cloud (not offline); includes a 14-day free trial and optional BYOK (OpenAI, Anthropic, or Google).</li>
-        </ul>
+      <!-- Requirements, Security & Quick Setup -->
+      <div class="row" style="margin:0 -10px 40px -10px;">
+        <div class="col-md-6" style="padding:10px;">
+          <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;height:100%;">
+            <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 12px 0;">Requirements &amp; Security</h3>
+            <ul style="padding-left:18px;margin:0;font-size:14px;color:#475569;line-height:1.8;">
+              <li><strong>Odoo 19</strong> with standard web client (install Sales, CRM, Inventory, Purchase &amp; Project for all 40 exercises).</li>
+              <li><strong>Read-Only ORM &amp; ACLs</strong>: open-record diagnosis executes strictly under the logged-in user&rsquo;s Odoo permissions (never <code>.sudo()</code>) with field allowlisting and a one-click Disable toggle.</li>
+              <li><strong>Server-side auth &amp; RBAC</strong>: installation credentials stay on the Odoo server; browsers receive short-lived tickets and team adoption analytics require Admin/Reviewer roles.</li>
+              <li><strong>Online tutor service</strong>: connects to Odoo Tutor Cloud (not offline); includes a 14-day free trial and optional BYOK (OpenAI, Anthropic, or Google).</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-md-6" style="padding:10px;">
+          <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;height:100%;">
+            <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 12px 0;">Quick Setup (HTTPS)</h3>
+            <ol style="padding-left:18px;margin:0;font-size:14px;color:#475569;line-height:1.8;">
+              <li>Serve Odoo over <strong>HTTPS</strong> (Odoo.sh, reverse proxy with <code>proxy_mode</code>, or an <code>ngrok</code> tunnel for local dev).</li>
+              <li>Set <code>web.base.url</code> to your HTTPS URL and configure the <code>wss://</code> service URL in Odoo Tutor settings.</li>
+              <li>Sign in via the HTTPS URL, open Odoo Tutor, and start practising with 40 bilingual exercises or record your own company SOPs.</li>
+            </ol>
+          </div>
+        </div>
       </div>
-    </div>
-    <div class="col-md-6" style="padding:10px;">
-      <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;height:100%;">
-        <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 12px 0;">Quick Setup (HTTPS)</h3>
-        <ol style="padding-left:18px;margin:0;font-size:14px;color:#475569;line-height:1.8;">
-          <li>Serve Odoo over <strong>HTTPS</strong> (Odoo.sh, reverse proxy with <code>proxy_mode</code>, or an <code>ngrok</code> tunnel for local dev).</li>
-          <li>Set <code>web.base.url</code> to your HTTPS URL and configure the <code>wss://</code> service URL in Odoo Tutor settings.</li>
-          <li>Sign in via the HTTPS URL, open Odoo Tutor, and start practising with 40 bilingual exercises or record your own company SOPs.</li>
-        </ol>
+
+      <!-- Minimal Support Footer -->
+      <div style="padding:28px 32px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;text-align:center;margin-bottom:24px;">
+        <p style="font-size:15px;color:#334155;margin:0 0 6px 0;"><strong>Questions about compatibility, custom exercises, or Partner onboarding?</strong></p>
+        <p style="font-size:14px;color:#64748b;margin:0;">Contact <a href="mailto:juanzamdev@gmail.com" style="color:#714b67;font-weight:600;text-decoration:none;">juanzamdev@gmail.com</a> &middot; <a href="https://demo.iapps.bond/demo/start" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Live Demo</a> &middot; <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">YouTube Demo</a></p>
       </div>
+
+    </div>
+
+    <!-- ===================== ESPAÑOL ===================== -->
+    <div class="tab-pane fade" id="ot-lang-es" lang="es" role="tabpanel" aria-labelledby="ot-tab-es">
+
+      <!-- Hero Section & Promo Walkthrough GIF -->
+      <div style="margin:24px 0 52px 0;text-align:center;">
+        <span style="display:inline-block;padding:5px 14px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:14px;">Odoo Tutor &middot; Odoo 19 &middot; EN + ES</span>
+        <h2 style="font-size:36px;font-weight:800;letter-spacing:-0.5px;color:#0f172a;margin:0 0 14px 0;">Aprende y Domina Odoo 19 Mientras Trabajas.</h2>
+        <p style="font-size:16px;color:#475569;max-width:740px;margin:0 auto 18px auto;">Odoo Tutor es un copiloto de adopci&oacute;n con IA integrado directamente dentro de Odoo 19 &mdash; que combina <strong>40 ejercicios biling&uuml;es verificados</strong>, detecci&oacute;n proactiva de fricci&oacute;n y errores, <strong>diagn&oacute;stico en solo lectura del registro abierto</strong>, grabaci&oacute;n avanzada de procesos internos (SOPs), <strong>creaci&oacute;n aut&oacute;noma de ejercicios con IA</strong> y <strong>anal&iacute;tica de adopci&oacute;n del equipo</strong>.</p>
+        <p style="font-size:13px;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 18px;max-width:740px;margin:0 auto 28px auto;"><strong>Servicio en la Nube y Prueba Gratuita:</strong> Se conecta a <strong>Odoo Tutor Cloud</strong>, incluye <strong>14 d&iacute;as de prueba gratis</strong> y soporta <strong>BYOK</strong> (claves API de OpenAI, Anthropic o Google). <a href="https://demo.iapps.bond/demo/start" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:700;text-decoration:none;margin-left:8px;">Probar Demo en Vivo &rarr;</a></p>
+        <figure style="margin:0;">
+          <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;">
+            <img class="img-fluid" src="demo_sales_quotation.gif" alt="Recorrido animado de Odoo Tutor guiando un ejercicio completo de presupuesto B2B en Odoo 19" style="max-width:100%;height:auto;border-radius:18px;border:1px solid #e2e8f0;box-shadow:0 20px 44px rgba(30,41,59,0.12);"/>
+          </a>
+          <figcaption style="color:#64748b;margin-top:12px;font-size:14px;">Haz clic para ver el recorrido completo en 1080p HD en <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">YouTube &rarr;</a></figcaption>
+        </figure>
+      </div>
+
+      <!-- All-in-One AI Adoption Suite -->
+      <div style="margin:0 0 56px 0;">
+        <div style="text-align:center;margin-bottom:28px;">
+          <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#714b67;text-transform:uppercase;margin-bottom:8px;">Capacidades Clave</p>
+          <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0 0 8px 0;">Suite Integral de Adopci&oacute;n con IA</h2>
+          <p style="font-size:15px;color:#64748b;max-width:680px;margin:0 auto;">Todo lo que tu equipo o tu consultora Partner de Odoo necesita para acelerar el onboarding, destrabar bloqueos en vivo y demostrar preparaci&oacute;n antes del Go-Live.</p>
+        </div>
+
+        <!-- Bento Row 1 -->
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-7" style="padding:10px;">
+            <div style="padding:28px;background-color:#faf8fc;background:linear-gradient(180deg,#ffffff 0%,#faf8fc 100%);border:1px solid #e6dce9;border-radius:20px;height:100%;box-shadow:0 8px 24px rgba(113,75,103,0.05);">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">01 &middot; Detecci&oacute;n Proactiva</span>
+              <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Detecci&oacute;n de Intenci&oacute;n y Errores</h3>
+              <p style="font-size:14px;color:#475569;margin:0 0 14px 0;">Detecta dudas del usuario, errores de validaci&oacute;n, clics repetidos o el contexto de la pantalla activa (pesta&ntilde;as, campos, ajustes) y sugiere proactivamente el ejercicio guiado exacto con un aviso no intrusivo <strong>Practicar ahora &rarr;</strong>.</p>
+              <div style="padding:12px 16px;background:#ffffff;border:1px solid #d1fae5;border-radius:12px;font-size:13px;color:#065f46;">
+                <strong>Coincidencia Inteligente de Contexto:</strong> Funciona en Ventas, CRM, Inventario, Compras y Proyecto sin esperar a que el usuario pregunte.
+              </div>
+            </div>
+          </div>
+          <div class="col-md-5" style="padding:10px;">
+            <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;box-shadow:0 8px 24px rgba(15,23,42,0.04);">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">02 &middot; Soporte Ad-Hoc</span>
+              <h3 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Diagn&oacute;stico del Registro Abierto (Solo Lectura)</h3>
+              <p style="font-size:14px;color:#475569;margin:0;">Pregunta <em>&laquo;&iquest;Por qu&eacute; no puedo facturar este presupuesto todav&iacute;a?&raquo;</em> y Odoo Tutor lee el registro abierto en tiempo real &mdash; respetando las ACLs del propio usuario en Odoo (cero <code>.sudo()</code>) con bot&oacute;n de <strong>Desactivar</strong> en un clic.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento Row 2 -->
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-4" style="padding:10px;">
+            <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">03 &middot; Estudio de Grabaci&oacute;n</span>
+              <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Grabaci&oacute;n Avanzada de Ejercicios</h3>
+              <p style="font-size:14px;color:#475569;margin:0;">Captura los SOPs de tu empresa mientras haces clic, reordena pasos arrastrando, inserta o marca pasos opcionales, pule instrucciones con IA, valida con <strong>Dry-Run</strong> interactivo y publica en EN y ES con RBAC (Creador/Revisor/Admin).</p>
+            </div>
+          </div>
+          <div class="col-md-4" style="padding:10px;">
+            <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">04 &middot; IA Aut&oacute;noma</span>
+              <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Creador de Ejercicios IA y Control Visual</h3>
+              <p style="font-size:14px;color:#475569;margin:0 0 12px 0;">Genera ejercicios completos autom&aacute;ticamente con <strong>Verificaci&oacute;n Visual sem&aacute;ntica</strong> (captura de referencia vs. real) y <strong>Fallback Visual para Estudiantes</strong> para que los flujos sigan funcionando incluso en bases de datos personalizadas.</p>
+              <a href="https://drive.google.com/file/d/1hpVymU8t3XxTzKTI9Lo48_6cbhldAIQG/view" target="_blank" rel="noopener noreferrer" style="font-size:13px;color:#714b67;font-weight:700;text-decoration:none;">Ver demo del Creador IA (3 misiones) &rarr;</a>
+            </div>
+          </div>
+          <div class="col-md-4" style="padding:10px;">
+            <div style="padding:26px;background:#ffffff;border:1px solid #e2e8f0;border-radius:20px;height:100%;">
+              <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">05 &middot; Listo para Empresas</span>
+              <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 10px 0;">Biling&uuml;e EN/ES y BYOK</h3>
+              <p style="font-size:14px;color:#475569;margin:0;">Interfaz y cat&aacute;logo completo en espa&ntilde;ol e ingl&eacute;s dise&ntilde;ado para <strong>Odoo 19</strong> (tambi&eacute;n disponible para Odoo 20 en Odoo Apps). Empieza con 14 d&iacute;as gratis o conecta tu propia clave API (OpenAI, Anthropic o Google) con aislamiento estricto por empresa y base de datos.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bento Row 3 -->
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-12" style="padding:10px;">
+            <div style="padding:30px 32px;background-color:#faf8fc;background:linear-gradient(135deg,#faf8fc 0%,#ffffff 60%,#f0fdf4 100%);border:1px solid #e6dce9;border-radius:20px;box-shadow:0 8px 24px rgba(113,75,103,0.05);">
+              <div class="row align-items-center">
+                <div class="col-md-8">
+                  <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:#714b67;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:12px;">06 &middot; M&eacute;tricas y Anal&iacute;tica Go-Live</span>
+                  <h3 style="font-size:22px;font-weight:800;color:#0f172a;margin:0 0 10px 0;">Seguimiento de Progreso y Panel de Adopci&oacute;n del Equipo</h3>
+                  <p style="font-size:14px;color:#475569;margin:0;">Escribe <code>mi progreso</code> o <code>track progress</code> en el chat para obtener una tarjeta resumen instant&aacute;nea sin consumir tokens de IA, revisa tu dominio y racha en <strong>Mi progreso</strong>, y da a Gerentes y Partners una <strong>Matriz Sem&aacute;foro Equipo &times; M&oacute;dulos</strong>, <strong>Mapa de Cuellos de Botella</strong> y <strong>exportaci&oacute;n CSV para certificaci&oacute;n Go-Live</strong>.</p>
+                </div>
+                <div class="col-md-4 mt-3 mt-md-0">
+                  <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 18px;font-size:13px;color:#334155;">
+                    <div style="margin-bottom:6px;">&#9989; Seguimiento <strong>Dominado vs. Completado</strong></div>
+                    <div style="margin-bottom:6px;">&#128293; Mapas de <strong>Cuellos de Botella</strong></div>
+                    <div>&#128202; Exportaci&oacute;n CSV <strong>protegida por RBAC</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Feature Gallery -->
+      <div style="margin:0 0 56px 0;">
+        <div style="text-align:center;margin-bottom:24px;">
+          <p style="font-size:12px;font-weight:700;letter-spacing:1.6px;color:#714b67;text-transform:uppercase;margin-bottom:8px;">Dentro de Odoo 19</p>
+          <h2 style="font-size:26px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0;">Odoo Tutor en Acci&oacute;n</h2>
+        </div>
+
+        <div class="row" style="margin:0 -10px 20px -10px;">
+          <div class="col-md-12" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="adhoc_record_diagnosis.png" alt="Odoo Tutor leyendo un presupuesto abierto de Odoo 19 (S00003) en espa&ntilde;ol y diagnosticando por qu&eacute; a&uacute;n no se puede facturar" style="max-width:100%;height:auto;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 12px 30px rgba(30,41,59,0.09);"/>
+              <figcaption style="color:#64748b;margin-top:10px;font-size:13px;"><strong>Soporte Ad-Hoc en Vivo (EN + ES):</strong> Lee el presupuesto abierto <code>S00003</code> (ORM de solo lectura) y explica por qu&eacute; a&uacute;n no puede facturarse &middot; <a href="https://drive.google.com/file/d/1fXuABl7zNvg7ocmxp2xXuXGEDTWm1y2L/view" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Ver demo MP4 en vivo &rarr;</a></figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="row" style="margin:0 -10px 20px -10px;">
+          <div class="col-md-6" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="track_progress_student.jpg" alt="Vista Mi Progreso del estudiante en espa&ntilde;ol con porcentaje global, racha y barras por m&oacute;dulo" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;"><strong>Vista Mi Progreso del Estudiante (EN + ES):</strong> Avance por m&oacute;dulo, rachas de dominio y siguiente ejercicio recomendado</figcaption>
+            </figure>
+          </div>
+          <div class="col-md-6" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="track_progress_admin.jpg" alt="Panel de Adopci&oacute;n del Equipo para Admin y Partners con KPIs de preparaci&oacute;n Go-Live, matriz sem&aacute;foro y mapa de fricci&oacute;n" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;"><strong>Panel de Adopci&oacute;n para Admin y Partners (EN + ES):</strong> Matriz Go-Live, cuellos de botella y exportaci&oacute;n CSV con RBAC</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="row align-items-center" style="margin:0 -10px;">
+          <div class="col-md-8" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="tutor_crm_exercise.png" alt="Gu&iacute;a paso a paso de un ejercicio de CRM junto a un formulario de Odoo 19" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;">Panel lateral guiado con se&ntilde;aladores visuales en vivo junto a tu formulario de Odoo 19</figcaption>
+            </figure>
+          </div>
+          <div class="col-md-4" style="padding:10px;">
+            <figure style="margin:0;text-align:center;">
+              <img class="img-fluid" src="tutor_welcome_preview.png" alt="Asistente flotante de Odoo Tutor invitando al usuario a retomar o iniciar un ejercicio" style="max-width:100%;height:auto;border-radius:14px;border:1px solid #e2e8f0;box-shadow:0 10px 26px rgba(30,41,59,0.08);"/>
+              <figcaption style="color:#64748b;margin-top:8px;font-size:13px;">Asistente flotante para retomar o iniciar ejercicios</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <!-- 40 Official Bilingual Exercises Catalog -->
+      <div style="padding:40px 32px;background:#faf8fc;border:1px solid #ece4f1;border-radius:22px;margin:0 0 56px 0;">
+        <div style="text-align:center;margin-bottom:28px;">
+          <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#f3eef6;color:#714b67;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px;">40 Ejercicios Listos para Usar &middot; EN + ES</span>
+          <h2 style="font-size:28px;font-weight:800;letter-spacing:-0.3px;color:#0f172a;margin:0 0 8px 0;">Cat&aacute;logo Completo de Ejercicios Guiados para Odoo 19</h2>
+          <p style="font-size:15px;color:#64748b;margin:0;">Cada flujo est&aacute; verificado de punta a punta en Odoo 19 (espa&ntilde;ol e ingl&eacute;s) &mdash; solo p&iacute;delo en el chat de Odoo Tutor para comenzar.</p>
+        </div>
+
+        <div class="row" style="margin:0 -10px;">
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#714b67;color:#ffffff;font-size:12px;font-weight:700;">Ventas &middot; 8 Ejercicios</span>
+              </div>
+              <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                <li>Crear un presupuesto B2B con cantidades y precios unitarios personalizados</li>
+                <li>Estructurar un presupuesto con l&iacute;neas de secci&oacute;n y nota, y confirmarlo</li>
+                <li>Crear un producto de servicio facturable (<em>Horas de consultor&iacute;a</em>)</li>
+                <li>Activar Descuentos en los ajustes de Ventas</li>
+                <li>Aplicar un descuento global del 5% en un presupuesto existente</li>
+                <li>Activar Tarifas y crear una tarifa VIP con 10% de descuento</li>
+                <li>Crear un cliente empresa B2B con correo de facturaci&oacute;n</li>
+                <li>Configurar un contacto de direcci&oacute;n de entrega en un cliente</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#0f766e;color:#ffffff;font-size:12px;font-weight:700;">CRM &middot; 6 Ejercicios</span>
+              </div>
+              <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                <li>Crear manualmente una oportunidad y validarla en el flujo</li>
+                <li>Definir y configurar etapas del pipeline alineadas a tu proceso comercial</li>
+                <li>Usar notas internas y el Chatter para colaboraci&oacute;n y trazabilidad</li>
+                <li>Configurar Equipos de ventas con l&iacute;deres, miembros, metas y visibilidad</li>
+                <li>Crear un tipo de actividad CRM personalizado (seguimiento telef&oacute;nico)</li>
+                <li>Planificar, completar y verificar actividades en Mis Actividades</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#b45309;color:#ffffff;font-size:12px;font-weight:700;">Inventario &middot; 6 Ejercicios</span>
+              </div>
+              <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                <li>Crear un producto almacenable con seguimiento de inventario, precio y coste</li>
+                <li>Ajustar el stock a mano mediante un recuento de inventario f&iacute;sico</li>
+                <li>Crear y validar una orden de desecho para stock da&ntilde;ado</li>
+                <li>Configurar una regla de reabastecimiento m&iacute;n/m&aacute;x autom&aacute;tica</li>
+                <li>Activar Ubicaciones de almacenamiento en ajustes de Inventario</li>
+                <li>Crear una transferencia interna entre almacenes y marcarla como Por realizar</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-6" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;height:100%;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#4338ca;color:#ffffff;font-size:12px;font-weight:700;">Proyecto &middot; 6 Ejercicios</span>
+              </div>
+              <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                <li>Crear un proyecto con control de dependencias y activar Dependencias de tareas</li>
+                <li>A&ntilde;adir etapas personalizadas y crear tareas vinculadas (Requisitos y Dise&ntilde;o)</li>
+                <li>Configurar dependencias <em>Bloqueado por</em> y desbloquear tareas al completar</li>
+                <li>Activar Hojas de horas / Tiempo y facturaci&oacute;n en ajustes de Proyecto</li>
+                <li>Crear y asignar una tarea de auditor&iacute;a Q1 desde Todas las tareas</li>
+                <li>Filtrar por Mis tareas y agrupar tareas por Proyecto</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-12" style="padding:10px;">
+            <div style="padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;">
+              <div style="margin-bottom:12px;">
+                <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#714b67;color:#ffffff;font-size:12px;font-weight:700;">Compras &middot; 14 Ejercicios</span>
+              </div>
+              <div class="row">
+                <div class="col-md-6">
+                  <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                    <li>Activar Acuerdos de compra en los ajustes de Compras</li>
+                    <li>Abrir el men&uacute; de Pedidos abiertos y configurar acuerdos</li>
+                    <li>Crear y confirmar una SdP por 100 unidades a Pedido de compra</li>
+                    <li>Crear dos SdP de proveedores competidores para comparar ofertas</li>
+                    <li>Comparar ofertas de proveedores y confirmar la mejor opci&oacute;n</li>
+                    <li>Configurar consolidaci&oacute;n semanal autom&aacute;tica de SdP en un proveedor</li>
+                    <li>Crear una SdP de importaci&oacute;n internacional con Incoterm FOB Hamburg</li>
+                  </ul>
+                </div>
+                <div class="col-md-6">
+                  <ul style="padding-left:18px;margin:0;font-size:13.5px;color:#334155;line-height:1.8;">
+                    <li>A&ntilde;adir m&uacute;ltiples productos a una SdP internacional y confirmar el pedido</li>
+                    <li>Crear dos SdP en borrador del mismo proveedor listas para fusionar</li>
+                    <li>Fusionar dos SdP en borrador desde <em>Acciones &rarr; Fusionar SdP</em></li>
+                    <li>Crear y guardar una SdP en borrador con cantidad personalizada</li>
+                    <li>Confirmar un Pedido de compra e inspeccionar la lista de Pedidos de compra</li>
+                    <li>Activar Advertencias de compra en ajustes y configurar alertas de producto</li>
+                    <li>Crear una SdP con un proveedor y a&ntilde;adir una l&iacute;nea de producto</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Requirements, Security & Quick Setup -->
+      <div class="row" style="margin:0 -10px 40px -10px;">
+        <div class="col-md-6" style="padding:10px;">
+          <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;height:100%;">
+            <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 12px 0;">Requisitos y Seguridad</h3>
+            <ul style="padding-left:18px;margin:0;font-size:14px;color:#475569;line-height:1.8;">
+              <li><strong>Odoo 19</strong> con cliente web est&aacute;ndar (instala Ventas, CRM, Inventario, Compras y Proyecto para los 40 ejercicios).</li>
+              <li><strong>ORM de Solo Lectura y ACLs</strong>: el diagn&oacute;stico del registro abierto se ejecuta estrictamente con los permisos del usuario conectado (nunca <code>.sudo()</code>), con lista blanca de campos y bot&oacute;n de Desactivar en un clic.</li>
+              <li><strong>Autenticaci&oacute;n en servidor y RBAC</strong>: las credenciales permanecen en el servidor Odoo; el navegador recibe tickets ef&iacute;meros y la anal&iacute;tica de equipo exige rol Admin/Revisor.</li>
+              <li><strong>Servicio tutor en l&iacute;nea</strong>: se conecta a Odoo Tutor Cloud (no offline); incluye 14 d&iacute;as gratis y opci&oacute;n BYOK (OpenAI, Anthropic o Google).</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-md-6" style="padding:10px;">
+          <div style="padding:28px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;height:100%;">
+            <h3 style="font-size:18px;font-weight:700;color:#0f172a;margin:0 0 12px 0;">Configuraci&oacute;n R&aacute;pida (HTTPS)</h3>
+            <ol style="padding-left:18px;margin:0;font-size:14px;color:#475569;line-height:1.8;">
+              <li>Sirve Odoo sobre <strong>HTTPS</strong> (Odoo.sh, proxy inverso con <code>proxy_mode</code> o un t&uacute;nel <code>ngrok</code> en desarrollo local).</li>
+              <li>Configura <code>web.base.url</code> con tu URL HTTPS y la URL <code>wss://</code> en los ajustes de Odoo Tutor.</li>
+              <li>Inicia sesi&oacute;n desde la URL HTTPS, abre Odoo Tutor y comienza a practicar con 40 ejercicios biling&uuml;es o graba los procesos de tu empresa.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimal Support Footer -->
+      <div style="padding:28px 32px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;text-align:center;margin-bottom:24px;">
+        <p style="font-size:15px;color:#334155;margin:0 0 6px 0;"><strong>&iquest;Dudas sobre compatibilidad, ejercicios a medida o programas para Partners?</strong></p>
+        <p style="font-size:14px;color:#64748b;margin:0;">Contacto: <a href="mailto:juanzamdev@gmail.com" style="color:#714b67;font-weight:600;text-decoration:none;">juanzamdev@gmail.com</a> &middot; <a href="https://demo.iapps.bond/demo/start" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Demo en Vivo</a> &middot; <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Demo en YouTube</a></p>
+      </div>
+
     </div>
   </div>
-
-  <!-- Minimal Support Footer -->
-  <div style="padding:28px 32px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;text-align:center;margin-bottom:24px;">
-    <p style="font-size:15px;color:#334155;margin:0 0 6px 0;"><strong>Questions about compatibility, custom exercises, or Partner onboarding?</strong></p>
-    <p style="font-size:14px;color:#64748b;margin:0;">Contact <a href="mailto:juanzamdev@gmail.com" style="color:#714b67;font-weight:600;text-decoration:none;">juanzamdev@gmail.com</a> &middot; <a href="https://demo.iapps.bond/demo/start" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">Live Demo</a> &middot; <a href="https://youtu.be/Ki0tSjDGM0k" target="_blank" rel="noopener noreferrer" style="color:#714b67;font-weight:600;text-decoration:none;">YouTube Demo</a></p>
-  </div>
-
 </section>
