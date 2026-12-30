@@ -822,8 +822,36 @@ async function highlightTargetForVideo(page, loc, decision) {
       const rect = el.getBoundingClientRect();
       if (!rect || (rect.width === 0 && rect.height === 0)) return;
 
-      // Remove any previous highlight overlay
+      // Remove any previous transient highlight overlay (keep persistent gliding Plum cursor)
       document.querySelectorAll("[data-ai-demo-cursor='1']").forEach((n) => n.remove());
+
+      const styleId = "odoo-tutor-plum-recorder-style";
+      if (!document.getElementById(styleId)) {
+        const st = document.createElement("style");
+        st.id = styleId;
+        st.textContent = `
+          @keyframes odooTutorPlumRipple {
+            0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0.95; }
+            100% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+          }
+          #odoo-tutor-plum-cursor {
+            position: fixed; left: 50vw; top: 50vh; width: 18px; height: 18px;
+            border-radius: 50%; background: rgba(113, 75, 103, 0.94);
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 4px 14px rgba(113, 75, 103, 0.45);
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 2147483647;
+            transition: left 260ms cubic-bezier(0.22, 1, 0.36, 1), top 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms ease;
+          }
+        `;
+        document.head.appendChild(st);
+      }
+      let cur = document.getElementById("odoo-tutor-plum-cursor");
+      if (!cur) {
+        cur = document.createElement("div");
+        cur.id = "odoo-tutor-plum-cursor";
+        cur.setAttribute("data-ai-tutor-ignore-event", "true");
+        document.body.appendChild(cur);
+      }
 
       const box = document.createElement("div");
       box.setAttribute("data-ai-demo-cursor", "1");
@@ -834,31 +862,36 @@ async function highlightTargetForVideo(page, loc, decision) {
         top: `${Math.max(0, rect.top - 4)}px`,
         width: `${Math.max(16, rect.width + 8)}px`,
         height: `${Math.max(16, rect.height + 8)}px`,
-        border: "4px solid #ff2d20",
-        borderRadius: "6px",
-        boxShadow: "0 0 0 4px rgba(255, 45, 32, 0.28)",
-        background: "rgba(255, 45, 32, 0.08)",
+        border: "3px solid #714b67",
+        borderRadius: "8px",
+        boxShadow: "0 0 0 4px rgba(113, 75, 103, 0.22)",
+        background: "rgba(113, 75, 103, 0.12)",
         pointerEvents: "none",
         zIndex: "2147483645",
       });
 
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
+      cur.style.left = `${cx}px`;
+      cur.style.top = `${cy}px`;
+      cur.style.transform = "translate(-50%, -50%) scale(0.84)";
+      setTimeout(() => { cur.style.transform = "translate(-50%, -50%) scale(1)"; }, 180);
+
       const dot = document.createElement("div");
       dot.setAttribute("data-ai-demo-cursor", "1");
       dot.setAttribute("data-ai-tutor-ignore-event", "true");
       Object.assign(dot.style, {
         position: "fixed",
-        left: `${cx - 14}px`,
-        top: `${cy - 14}px`,
-        width: "28px",
-        height: "28px",
+        left: `${cx}px`,
+        top: `${cy}px`,
+        width: "42px",
+        height: "42px",
         borderRadius: "50%",
-        border: "4px solid #ff2d20",
-        background: "rgba(255, 45, 32, 0.35)",
-        boxShadow: "0 0 12px rgba(255, 45, 32, 0.85)",
+        border: "3px solid #714b67",
+        background: "rgba(113, 75, 103, 0.22)",
         pointerEvents: "none",
         zIndex: "2147483646",
+        animation: "odooTutorPlumRipple 0.62s ease-out forwards",
       });
 
       const badge = document.createElement("div");
@@ -872,13 +905,13 @@ async function highlightTargetForVideo(page, loc, decision) {
         top: `${Math.min(window.innerHeight - 32, Math.max(8, badgeTop))}px`,
         padding: "3px 9px",
         borderRadius: "999px",
-        background: "#ff2d20",
+        background: "#714b67",
         color: "#ffffff",
         fontFamily: "system-ui, -apple-system, sans-serif",
         fontSize: "12px",
         fontWeight: "700",
         letterSpacing: "0.02em",
-        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.35)",
+        boxShadow: "0 2px 8px rgba(113, 75, 103, 0.38)",
         whiteSpace: "nowrap",
         pointerEvents: "none",
         zIndex: "2147483647",
