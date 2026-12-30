@@ -6720,6 +6720,7 @@ export class AiSidebar extends Component {
         const wasEditingExistingExercise = Boolean(this._editingExerciseId);
         try {
             let result;
+            let savedDraft = draft;
             let supersededOldDraft = null;
             if (this._editingExerciseId) {
                 result = await rpc("/ai_chat/exercises/update", {
@@ -6739,6 +6740,9 @@ export class AiSidebar extends Component {
                         steps: this.state.recorderSteps,
                     });
                     result = await rpc("/ai_chat/recording_drafts/save", { draft: retryDraft });
+                    if (!result?.error) {
+                        savedDraft = retryDraft;
+                    }
                     if (!result?.error && previousRecordingId) {
                         supersededOldDraft = {
                             recordingId: previousRecordingId,
@@ -6764,9 +6768,9 @@ export class AiSidebar extends Component {
             }
             markFeatureQuestCompleted("record");
             trackTutorEvent("exercise_recording_saved", {
-                recording_id: result?.recording_id || draft?.recording_id || null,
-                module: draft?.module || null,
-                step_count: Array.isArray(draft?.steps) ? draft.steps.length : 0,
+                recording_id: result?.recording_id || savedDraft?.recording_id || null,
+                module: savedDraft?.module || null,
+                step_count: Array.isArray(savedDraft?.steps) ? savedDraft.steps.length : 0,
             });
             if (supersededOldDraft && this.state.canReviewRecordings) {
                 try {
