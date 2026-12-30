@@ -253,7 +253,10 @@
                                         <div class="o_ai_creator_blueprint_goal" t-out="this.state.aiCreatorBlueprint.goal"/>
 
                                         <div class="o_ai_creator_chips"
-                                             t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length or this.state.aiCreatorBlueprint.docs_context_used">
+                                             t-if="this.aiCreatorBlueprintModuleLabel or (this.state.aiCreatorBlueprint.golden_example_ids || []).length or this.state.aiCreatorBlueprint.docs_context_used">
+                                            <span class="o_ai_creator_chip is-accent" t-if="this.aiCreatorBlueprintModuleLabel">
+                                                <t t-out="this.translate('Proposed module: %s', this.aiCreatorBlueprintModuleLabel)"/>
+                                            </span>
                                             <span class="o_ai_creator_chip is-success" t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length">
                                                 <t t-out="this.translate('Golden Datasets: %s', this.state.aiCreatorBlueprint.golden_example_ids.length)"/>
                                             </span>

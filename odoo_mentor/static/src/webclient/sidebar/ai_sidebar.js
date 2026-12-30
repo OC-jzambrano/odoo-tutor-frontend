@@ -6821,6 +6821,18 @@ export class AiSidebar extends Component {
         return this.translate(list[idx]);
     }
 
+    get aiCreatorBlueprintModuleLabel() {
+        const mod = String(this.state.aiCreatorBlueprint?.module || "").trim();
+        if (!mod) return "";
+        const apps = this.menuService?.getApps?.() || [];
+        const matched = findAppForModule(apps, mod);
+        const appName = String(matched?.name || "").trim();
+        if (appName && appName.toLowerCase() !== mod.toLowerCase()) {
+            return `${appName} (${mod})`;
+        }
+        return mod;
+    }
+
     onAiCreatorModuleInput(ev) {
         const value = String(ev?.target?.value ?? "");
         this.state.aiCreatorModule = value;

@@ -3373,6 +3373,12 @@ msgstr "ej. Crear una nueva ubicación de almacén en Inventario y configurar su
 #. module: odoo_mentor
 #. odoo-javascript
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Proposed module: %s"
+msgstr "Módulo propuesto: %s"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
 msgid "Next recommended"
 msgstr "Siguiente recomendado"
 
