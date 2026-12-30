@@ -3,6 +3,9 @@
     --tutor-float-accent-strong: #5e3d56;
     --tutor-float-accent-soft: rgba(113, 75, 103, 0.12);
     --tutor-float-accent-glow: rgba(113, 75, 103, 0.28);
+    --tutor-owl-glasses: #007498;
+    --tutor-owl-glasses-strong: #005b78;
+    --tutor-owl-glasses-light: #1294b8;
     --tutor-float-teal: #43b7a4;
     --tutor-float-surface: #ffffff;
     --tutor-float-surface-soft: #f7f8fb;
@@ -224,13 +227,13 @@
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: linear-gradient(135deg, var(--tutor-float-accent) 0%, var(--tutor-float-accent-strong) 100%);
+    background: linear-gradient(135deg, var(--tutor-owl-glasses) 0%, var(--tutor-owl-glasses-strong) 100%);
     color: #fff;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    box-shadow: 0 10px 20px rgba(113, 75, 103, 0.3);
+    box-shadow: 0 10px 20px rgba(0, 116, 152, 0.32);
     pointer-events: none;
 }
 
@@ -483,7 +486,7 @@
 }
 
 .ai-floating-button.is-fresh .ai-owl-trigger-badge {
-    background: linear-gradient(135deg, var(--tutor-float-teal) 0%, var(--tutor-float-accent) 100%);
+    background: linear-gradient(135deg, var(--tutor-owl-glasses-light) 0%, var(--tutor-owl-glasses) 100%);
 }
 
 .ai-floating-button:not(.is-dragging) .ai-owl-trigger:hover .ai-owl-trigger-shell {
