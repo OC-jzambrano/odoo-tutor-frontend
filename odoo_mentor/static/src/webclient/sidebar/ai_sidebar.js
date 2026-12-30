@@ -6963,7 +6963,11 @@ export class AiSidebar extends Component {
         const prevKey = this._normalizeAiCreatorExampleModule(this.state.aiCreatorModule);
         const value = String(ev?.target?.value ?? "");
         this.state.aiCreatorModule = value;
-        this._aiCreatorModuleUserEdited = true;
+        this._aiCreatorModuleUserEdited = Boolean(value);
+        if (!value) {
+            // "Auto-detect" chosen: resume following the current screen.
+            this._syncAiCreatorModule({ force: true });
+        }
         if (this._normalizeAiCreatorExampleModule(value) !== prevKey) {
             this.state.aiCreatorPlaceholderIndex = 0;
             this.state.aiCreatorPlaceholderFading = false;
@@ -6972,6 +6976,9 @@ export class AiSidebar extends Component {
 
     _syncAiCreatorModule({ force = false } = {}) {
         if (globalThis.document?.activeElement?.id === "o_ai_creator_module") return;
+        if (!(this.state.recorderModuleOptions || []).length) {
+            this._loadRecorderModuleOptions();
+        }
         const detected = this._detectActiveAiCreatorModule();
         const changed = detected !== this._lastDetectedAiCreatorModule;
         this._lastDetectedAiCreatorModule = detected;
@@ -6989,21 +6996,39 @@ export class AiSidebar extends Component {
         }
     }
 
+    get aiCreatorModuleOptions() {
+        const options = [...(this.state.recorderModuleOptions || [])];
+        const current = String(this.state.aiCreatorModule || "").trim().toLowerCase();
+        if (current && !options.some((opt) => opt.value === current)) {
+            options.unshift({ value: current, label: current });
+        }
+        return options;
+    }
+
     _detectActiveAiCreatorModule() {
+        // Only suggest modules that are real, installed apps (the dropdown options).
+        // This skips the Tutor app itself (odoo_mentor), which is not a teachable module.
+        const options = this.state.recorderModuleOptions || [];
+        const isSelectable = (value) =>
+            Boolean(value) && (!options.length || options.some((opt) => opt.value === value));
         const currentApp = this.menuService?.getCurrentApp?.();
-        const appModule = extractModuleFromApp(currentApp);
-        if (appModule) {
+        const appModule = String(extractModuleFromApp(currentApp) || "").toLowerCase();
+        if (isSelectable(appModule)) {
             return appModule;
         }
         const rawModel = String(this.state.currentContext?.model || "").trim().toLowerCase();
         if (rawModel) {
             const prefix = rawModel.split(".")[0];
             if (prefix && !["res", "ir", "base", "mail", "bus", "web"].includes(prefix)) {
-                return prefix;
+                const app = findAppForModule(this.menuService?.getApps?.() || [], prefix);
+                const mapped = String(extractModuleFromApp(app) || prefix).toLowerCase();
+                if (isSelectable(mapped)) {
+                    return mapped;
+                }
             }
         }
         const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
-        if (recorderMod && recorderMod !== "general") {
+        if (recorderMod && recorderMod !== "general" && isSelectable(recorderMod)) {
             return recorderMod;
         }
         return "";
@@ -7118,6 +7143,16 @@ export class AiSidebar extends Component {
                 String(this.state.aiCreatorModule || "").trim().toLowerCase() ||
                 this._detectActiveAiCreatorModule() ||
                 "general";
+
+            // Open the chosen module right away so the exploration starts on the right app.
+            const startApp = findAppForModule(this.menuService?.getApps?.() || [], moduleName);
+            if (startApp?.id && this.menuService?.selectMenu) {
+                try {
+                    await this.menuService.selectMenu(startApp.id);
+                } catch (e) {
+                    console.warn("[AiSidebar] AI Creator open module failed:", e);
+                }
+            }
 
             // Stage 1: Plan
             const planRes = await rpc("/ai_chat/recording_drafts/ai_creator/plan", {
