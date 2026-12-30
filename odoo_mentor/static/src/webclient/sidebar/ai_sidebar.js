@@ -515,6 +515,7 @@ export class AiSidebar extends Component {
             aiCreatorPrompt: "",
             aiCreatorModule: "",
             aiCreatorPlaceholderIndex: 0,
+            aiCreatorPlaceholderFading: false,
             aiCreatorLoading: false,
             aiCreatorRunning: false,
             aiCreatorStatusText: "",
@@ -870,13 +871,20 @@ export class AiSidebar extends Component {
                     this._isSidebarOpen() &&
                     this.state.showRecorderPanel &&
                     this.state.recorderTab === "ai_creator" &&
+                    !this._aiCreatorPromptHovered &&
                     !(this.state.aiCreatorPrompt || "").trim()
                 ) {
-                    this.state.aiCreatorPlaceholderIndex =
-                        ((this.state.aiCreatorPlaceholderIndex || 0) + 1) %
-                        this._aiCreatorExamplePrompts.length;
+                    this.state.aiCreatorPlaceholderFading = true;
+                    clearTimeout(this._aiCreatorPlaceholderFadeTimer);
+                    this._aiCreatorPlaceholderFadeTimer = setTimeout(() => {
+                        if (this._isUnmounted) return;
+                        this.state.aiCreatorPlaceholderIndex =
+                            ((this.state.aiCreatorPlaceholderIndex || 0) + 1) %
+                            this._aiCreatorExamplePrompts.length;
+                        this.state.aiCreatorPlaceholderFading = false;
+                    }, 280);
                 }
-            }, 5000);
+            }, 8500);
 
             this.observer = new MutationObserver(() => this._scheduleChatLayoutSync());
 
@@ -1113,6 +1121,8 @@ export class AiSidebar extends Component {
             clearInterval(this.contextInterval);
             clearInterval(this._aiCreatorPlaceholderInterval);
             this._aiCreatorPlaceholderInterval = null;
+            clearTimeout(this._aiCreatorPlaceholderFadeTimer);
+            this._aiCreatorPlaceholderFadeTimer = null;
             this._teardownTutorPushListener();
             this._teardownHistoryListener();
             this._resetInlineHintState({ clearMessage: true });
@@ -6831,6 +6841,36 @@ export class AiSidebar extends Component {
         if (!list.length) return "";
         const idx = (this.state.aiCreatorPlaceholderIndex || 0) % list.length;
         return String(list[idx] || "");
+    }
+
+    acceptAiCreatorExamplePrompt() {
+        const raw = this.aiCreatorPromptPlaceholder;
+        const cleaned = raw.replace(/^(?:e\.g\.|ej\.)\s*/i, "").trim();
+        if (!cleaned) return;
+        this.state.aiCreatorPrompt = cleaned;
+        this.state.aiCreatorPlaceholderFading = false;
+        requestAnimationFrame(() => {
+            const el = this.chatUiRef?.el?.ownerDocument?.getElementById?.("o_ai_creator_prompt") ||
+                globalThis.document?.getElementById?.("o_ai_creator_prompt");
+            if (el) {
+                el.focus();
+                el.setSelectionRange?.(cleaned.length, cleaned.length);
+            }
+        });
+    }
+
+    onAiCreatorPromptKeydown(ev) {
+        if (
+            ev?.key === "Tab" &&
+            !ev.shiftKey &&
+            !ev.ctrlKey &&
+            !ev.altKey &&
+            !ev.metaKey &&
+            !(this.state.aiCreatorPrompt || "").trim()
+        ) {
+            ev.preventDefault();
+            this.acceptAiCreatorExamplePrompt();
+        }
     }
 
     get aiCreatorBlueprintModuleLabel() {
