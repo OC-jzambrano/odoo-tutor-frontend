@@ -143,7 +143,6 @@
                                                 class="btn btn-sm"
                                                 t-att-class="this.state.recorderTab === 'ai_creator' ? 'btn-dark' : 'btn-outline-secondary'"
                                                 t-on-click.stop.prevent="() => this.setRecorderTab('ai_creator')">
-                                            <i class="fa fa-magic me-1" aria-hidden="true"/>
                                             <t t-out="this.translate('AI Creator')"/>
                                         </button>
                                     </div>
@@ -151,23 +150,21 @@
                             </div>
 
                             <t t-if="this.state.recorderTab === 'ai_creator' and this.state.canSeeRecorderToggle">
-                                <div class="o_ai_creator_panel d-flex flex-column gap-2 p-2">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <strong>
-                                            <i class="fa fa-magic me-1" aria-hidden="true"/>
-                                            <t t-out="this.translate('Create Exercise with AI')"/>
-                                        </strong>
-                                        <span class="badge bg-secondary">
+                                <div class="o_ai_creator_panel">
+                                    <div class="o_ai_creator_header">
+                                        <div class="o_ai_creator_title">
+                                            <svg class="o_ai_sparkle_icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1l1.7 4.3L14 7l-4.3 1.7L8 13l-1.7-4.3L2 7l4.3-1.7L8 1z"/></svg>
+                                            <span t-out="this.translate('Create Exercise with AI')"/>
+                                        </div>
+                                        <span class="o_ai_creator_pill">
                                             <t t-out="this.translate('Auto version and language')"/>
                                         </span>
                                     </div>
 
-                                    <div class="small text-muted">
-                                        <t t-out="this.translate('Describe the Odoo workflow to teach. Version and language are detected automatically from your current Odoo instance.')"/>
-                                    </div>
+                                    <p class="o_ai_creator_desc" t-out="this.translate('Describe the Odoo workflow to teach. Version and language are detected automatically from your current Odoo instance.')"/>
 
-                                    <div class="d-flex flex-column gap-1">
-                                        <label for="o_ai_creator_prompt" class="form-label small fw-semibold mb-0" t-out="this.translate('What should the student learn?')"/>
+                                    <div class="o_ai_creator_field">
+                                        <label for="o_ai_creator_prompt" class="o_ai_creator_label" t-out="this.translate('What should the student learn?')"/>
                                         <textarea id="o_ai_creator_prompt"
                                                   class="form-control form-control-sm"
                                                   rows="3"
@@ -177,8 +174,8 @@
                                                   t-att-placeholder="this.translate('e.g. Create a new department in Employees and assign a manager')"></textarea>
                                     </div>
 
-                                    <div class="d-flex flex-column gap-1">
-                                        <label for="o_ai_creator_module" class="form-label small fw-semibold mb-0" t-out="this.translate('Module (auto-detected from current screen)')"/>
+                                    <div class="o_ai_creator_field">
+                                        <label for="o_ai_creator_module" class="o_ai_creator_label" t-out="this.translate('Module (auto-detected from current screen)')"/>
                                         <input id="o_ai_creator_module"
                                                type="text"
                                                class="form-control form-control-sm"
@@ -188,18 +185,18 @@
                                                t-att-placeholder="this.translate('e.g. purchase, stock, crm, sale, hr, account')"/>
                                     </div>
 
-                                    <div class="d-flex gap-2">
+                                    <div class="o_ai_creator_actions">
                                         <button type="button"
-                                                class="btn btn-sm btn-primary flex-grow-1"
+                                                class="btn btn-sm o_ai_creator_primary_btn flex-grow-1"
                                                 t-att-disabled="this.state.aiCreatorLoading or this.state.aiCreatorRunning or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
                                                 t-on-click.stop.prevent="this.runAiCreatorEndToEnd">
-                                            <i t-att-class="this.state.aiCreatorRunning ? 'fa fa-refresh me-1 tutor-oi-spinner' : 'fa fa-play me-1'" aria-hidden="true"/>
+                                            <i t-att-class="this.state.aiCreatorRunning ? 'fa fa-refresh tutor-oi-spinner' : 'fa fa-play'" aria-hidden="true"/>
                                             <t t-if="this.state.aiCreatorRunning" t-out="this.translate('Creating and verifying...')"/>
                                             <t t-else="" t-out="this.translate('Create and Verify with AI')"/>
                                         </button>
                                         <button t-if="this.state.aiCreatorRunning"
                                                 type="button"
-                                                class="btn btn-sm btn-outline-danger"
+                                                class="btn btn-sm btn-outline-danger o_ai_creator_icon_btn"
                                                 t-att-title="this.translate('Stop')"
                                                 t-att-aria-label="this.translate('Stop')"
                                                 t-on-click.stop.prevent="this.stopAiCreatorRun">
@@ -207,79 +204,80 @@
                                         </button>
                                         <button t-else=""
                                                 type="button"
-                                                class="btn btn-sm btn-outline-secondary"
+                                                class="btn btn-sm btn-outline-secondary o_ai_creator_icon_btn"
                                                 t-att-disabled="this.state.aiCreatorLoading or (this.state.aiCreatorPrompt || '').trim().length &lt; 4"
                                                 t-on-click.stop.prevent="this.generateAiCreatorBlueprint"
                                                 t-att-title="this.translate('Generate plan only')"
                                                 t-att-aria-label="this.translate('Generate plan only')">
-                                            <i class="fa fa-magic" aria-hidden="true"/>
+                                            <svg class="o_ai_sparkle_icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 1l1.7 4.3L14 7l-4.3 1.7L8 13l-1.7-4.3L2 7l4.3-1.7L8 1z"/></svg>
                                         </button>
                                     </div>
 
-                                    <div t-if="this.state.aiCreatorStatusText" class="alert alert-info py-2 px-2 mb-0 small" role="status">
-                                        <i class="fa fa-refresh me-1 tutor-oi-spinner" aria-hidden="true"/>
+                                    <div t-if="this.state.aiCreatorStatusText" class="o_ai_creator_status" role="status">
+                                        <i class="fa fa-refresh tutor-oi-spinner" aria-hidden="true"/>
                                         <t t-out="this.state.aiCreatorStatusText"/>
                                     </div>
 
-                                    <div t-if="this.state.aiCreatorError" class="alert alert-danger py-2 px-2 mb-0 small" role="alert">
+                                    <div t-if="this.state.aiCreatorError" class="o_ai_creator_error" role="alert">
                                         <t t-out="this.state.aiCreatorError"/>
                                     </div>
 
-                                    <div t-if="this.state.aiCreatorRunResult" class="alert py-2 px-2 mb-0 small"
-                                         t-att-class="this.state.aiCreatorRunResult.verified ? 'alert-success' : 'alert-warning'">
-                                        <div class="fw-semibold">
+                                    <div t-if="this.state.aiCreatorRunResult" class="o_ai_creator_result"
+                                         t-att-class="this.state.aiCreatorRunResult.verified ? 'is-verified' : 'is-warning'">
+                                        <div class="o_ai_creator_result_title">
                                             <t t-if="this.state.aiCreatorRunResult.verified" t-out="this.translate('Exercise Created and Verified!')"/>
                                             <t t-else="" t-out="this.translate('Exercise Created (Review Needed)')"/>
                                         </div>
-                                        <div class="d-flex flex-wrap gap-1 mt-1">
-                                            <span class="badge bg-primary" t-if="this.state.aiCreatorRunResult.missions_count &gt;= 2">
+                                        <div class="o_ai_creator_chips">
+                                            <span class="o_ai_creator_chip is-accent" t-if="this.state.aiCreatorRunResult.missions_count &gt;= 2">
                                                 <t t-out="this.translate('%s missions', this.state.aiCreatorRunResult.missions_count)"/>
                                             </span>
-                                            <span class="badge bg-dark" t-if="this.state.aiCreatorRunResult.steps_count">
+                                            <span class="o_ai_creator_chip" t-if="this.state.aiCreatorRunResult.steps_count">
                                                 <t t-out="this.state.aiCreatorRunResult.steps_count + ' ' + this.translate('steps')"/>
                                             </span>
-                                            <span class="badge bg-success" t-if="this.state.aiCreatorRunResult.quality_score != null">
+                                            <span class="o_ai_creator_chip is-success" t-if="this.state.aiCreatorRunResult.quality_score != null">
                                                 <t t-out="this.translate('Score: %s/100', this.state.aiCreatorRunResult.quality_score)"/>
                                             </span>
                                         </div>
                                         <div t-if="!this.state.aiCreatorRunResult.verified and (this.state.aiCreatorRunResult.dry_run_error or (this.state.aiCreatorRunResult.visual_oracle and this.state.aiCreatorRunResult.visual_oracle.reason))"
-                                             class="mt-1 small">
+                                             class="o_ai_creator_result_reason">
                                             <t t-out="this.state.aiCreatorRunResult.dry_run_error or this.state.aiCreatorRunResult.visual_oracle.reason"/>
                                         </div>
                                     </div>
 
-                                    <div t-if="this.state.aiCreatorBlueprint" class="o_ai_creator_blueprint border rounded p-2 d-flex flex-column gap-2">
-                                        <div class="d-flex justify-content-between align-items-start gap-2">
-                                            <strong class="small" t-out="this.state.aiCreatorBlueprint.title"/>
-                                            <span t-if="this.state.aiCreatorBlueprint.odoo_version" class="badge bg-info text-dark" t-out="'Odoo ' + this.state.aiCreatorBlueprint.odoo_version"/>
+                                    <div t-if="this.state.aiCreatorBlueprint" class="o_ai_creator_blueprint">
+                                        <div class="o_ai_creator_blueprint_head">
+                                            <strong class="o_ai_creator_blueprint_title" t-out="this.state.aiCreatorBlueprint.title"/>
+                                            <span t-if="this.state.aiCreatorBlueprint.odoo_version" class="o_ai_creator_chip" t-out="'Odoo ' + this.state.aiCreatorBlueprint.odoo_version"/>
                                         </div>
-                                        <div class="small text-muted" t-out="this.state.aiCreatorBlueprint.goal"/>
+                                        <div class="o_ai_creator_blueprint_goal" t-out="this.state.aiCreatorBlueprint.goal"/>
 
-                                        <div class="d-flex flex-wrap gap-1">
-                                            <span class="badge bg-success" t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length">
+                                        <div class="o_ai_creator_chips"
+                                             t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length or this.state.aiCreatorBlueprint.docs_context_used">
+                                            <span class="o_ai_creator_chip is-success" t-if="(this.state.aiCreatorBlueprint.golden_example_ids || []).length">
                                                 <t t-out="this.translate('Golden Datasets: %s', this.state.aiCreatorBlueprint.golden_example_ids.length)"/>
                                             </span>
-                                            <span class="badge bg-primary" t-if="this.state.aiCreatorBlueprint.docs_context_used">
+                                            <span class="o_ai_creator_chip is-accent" t-if="this.state.aiCreatorBlueprint.docs_context_used">
                                                 <t t-out="this.translate('Odoo Docs Grounded')"/>
                                             </span>
                                         </div>
 
                                         <div t-if="this.state.aiCreatorBlueprint.business_oracle and this.state.aiCreatorBlueprint.business_oracle.expected_visual_criteria"
-                                             class="small border-start border-3 border-success ps-2">
-                                            <div class="fw-semibold" t-out="this.translate('Business Oracle:')"/>
+                                             class="o_ai_creator_oracle">
+                                            <div class="o_ai_creator_subhead" t-out="this.translate('Business Oracle:')"/>
                                             <div t-out="this.state.aiCreatorBlueprint.business_oracle.expected_visual_criteria"/>
                                         </div>
 
-                                        <div t-if="(this.state.aiCreatorBlueprint.missions || []).length &gt;= 2" class="small d-flex flex-column gap-1">
-                                            <div class="fw-semibold" t-out="this.translate('Planned Missions:')"/>
+                                        <div t-if="(this.state.aiCreatorBlueprint.missions || []).length &gt;= 2" class="o_ai_creator_missions">
+                                            <div class="o_ai_creator_subhead" t-out="this.translate('Planned Missions:')"/>
                                             <t t-foreach="this.state.aiCreatorBlueprint.missions" t-as="mItem" t-key="mItem_index">
-                                                <div class="border-start border-2 border-primary ps-2">
+                                                <div class="o_ai_creator_mission_item">
                                                     <strong t-out="'M' + (mItem.mission_index || (mItem_index + 1)) + ': ' + (mItem.title || '')"/>
                                                 </div>
                                             </t>
                                         </div>
 
-                                        <ol t-elif="(this.state.aiCreatorBlueprint.planned_outline || []).length" class="small mb-0 ps-3">
+                                        <ol t-elif="(this.state.aiCreatorBlueprint.planned_outline || []).length" class="o_ai_creator_outline">
                                             <t t-foreach="this.state.aiCreatorBlueprint.planned_outline" t-as="stepItem" t-key="stepItem_index">
                                                 <li t-out="stepItem"/>
                                             </t>
@@ -287,16 +285,16 @@
 
                                         <button t-if="this.state.aiCreatorRunResult"
                                                 type="button"
-                                                class="btn btn-sm btn-success"
+                                                class="btn btn-sm o_ai_creator_primary_btn"
                                                 t-on-click.stop.prevent="this.openAiCreatorInRecorder">
-                                            <i class="fa fa-check me-1" aria-hidden="true"/>
+                                            <i class="fa fa-check" aria-hidden="true"/>
                                             <t t-out="this.translate('Open in Recorder')"/>
                                         </button>
                                         <button t-else=""
                                                 type="button"
-                                                class="btn btn-sm btn-success"
+                                                class="btn btn-sm o_ai_creator_primary_btn"
                                                 t-on-click.stop.prevent="this.applyAiCreatorBlueprintToRecorder">
-                                            <i class="fa fa-check me-1" aria-hidden="true"/>
+                                            <i class="fa fa-check" aria-hidden="true"/>
                                             <t t-out="this.translate('Load into Recorder')"/>
                                         </button>
                                     </div>
@@ -305,10 +303,10 @@
 
                             <t t-elif="this.state.recorderTab === 'review' and this.state.canReviewRecordings">
                                 <div class="o_ai_rec_review d-flex flex-column gap-2">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <strong t-out="this.translate('Pending Drafts')"/>
+                                    <div class="o_ai_rec_section_head">
+                                        <strong class="o_ai_rec_section_title" t-out="this.translate('Pending Drafts')"/>
                                         <button type="button"
-                                                class="btn btn-sm btn-outline-secondary"
+                                                class="btn btn-sm btn-outline-secondary o_ai_rec_ghost_btn"
                                                 t-att-disabled="this.state.reviewLoading"
                                                 t-on-click.stop.prevent="this.loadReviewQueue">
                                             <t t-out="this.translate('Refresh')"/>

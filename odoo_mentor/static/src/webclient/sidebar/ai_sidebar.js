@@ -3548,6 +3548,7 @@ export class AiSidebar extends Component {
         const root = this.chatUiRef?.el;
         if (!root) return;
         root.querySelectorAll('[data-ai-empty-chat-suggestion="true"]').forEach((el) => {
+            el._stopQuestCarousel?.();
             el.remove();
         });
     }
@@ -3555,12 +3556,9 @@ export class AiSidebar extends Component {
     _clearEmptyChatSuggestionActions() {
         const root = this.chatUiRef?.el;
         if (!root) return;
-        root.querySelectorAll(
-            '[data-ai-empty-chat-suggestion="true"] .ai-quick-replies, [data-ai-empty-chat-suggestion="true"] .ai-quest-list'
-        ).forEach((container) => {
-            if (container.dataset.status !== "sending") {
-                container.remove();
-            }
+        root.querySelectorAll('[data-ai-empty-chat-suggestion="true"]').forEach((el) => {
+            el._stopQuestCarousel?.();
+            el.remove();
         });
     }
 
@@ -3713,6 +3711,7 @@ export class AiSidebar extends Component {
             });
             carousel.addEventListener("touchstart", stopRotation, { passive: true });
             carousel.addEventListener("touchend", startRotation, { passive: true });
+            item._stopQuestCarousel = stopRotation;
             paint();
             startRotation();
         };
@@ -3808,6 +3807,12 @@ export class AiSidebar extends Component {
 
         const profile = profileOverride || this.state.onboardingProfile || null;
         const questState = loadFeatureQuestState();
+        const currentModule =
+            this._detectActiveAiCreatorModule?.() ||
+            String(this.state.currentContext?.model || "").trim();
+        if (this._questRotationSeed == null) {
+            this._questRotationSeed = Math.floor(Date.now() / 60000);
+        }
         const quest = buildFeatureQuestWelcome(
             profile,
             (text) => this.translate(text),
@@ -3815,6 +3820,8 @@ export class AiSidebar extends Component {
                 catalog: this.onboardingTopicCards,
                 questState,
                 canRecord: Boolean(this.state.canSeeRecorderToggle),
+                currentModule,
+                rotationSeed: this._questRotationSeed,
             }
         );
         if (!quest) return false;
@@ -3830,6 +3837,8 @@ export class AiSidebar extends Component {
             leadText: quest.leadText,
             progressLabel: quest.progressLabel,
             canRecord: Boolean(this.state.canSeeRecorderToggle),
+            currentModule,
+            questions: (quest.questionItems || []).map((q) => q.title),
             items: quest.items.map((x) => [x.id, x.completed, x.exerciseCode, x.ctaLabel]),
         });
         if (existing) {

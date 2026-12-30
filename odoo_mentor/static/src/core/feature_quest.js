@@ -200,12 +200,166 @@ function pickPrimaryTopicAndExercise(profile, catalog) {
     };
 }
 
+const TOPIC_TO_QUESTION_MODULE = Object.assign(Object.create(null), {
+    sales: "sale",
+    sale: "sale",
+    sale_management: "sale",
+    crm: "crm",
+    inventory: "stock",
+    stock: "stock",
+    purchase: "purchase",
+    purchases: "purchase",
+    project: "project",
+    projects: "project",
+    project_management: "project",
+    accounting: "account",
+    invoicing: "account",
+    account: "account",
+    account_accountant: "account",
+    employees: "hr",
+    hr: "hr",
+    team_onboarding: "hr",
+    "team onboarding": "hr",
+});
+
+function normalizeQuestionModule(value) {
+    const raw = String(value || "").trim().toLowerCase();
+    if (!raw) return "";
+    const prefix = raw.split(".")[0];
+    return TOPIC_TO_QUESTION_MODULE[raw] || TOPIC_TO_QUESTION_MODULE[prefix] || "";
+}
+
+function getModuleQuestionPool(translate) {
+    return {
+        sale: [
+            translate("How do pricelists and discounts work in Sales?"),
+            translate("How do I convert a quotation into a sales order and invoice it?"),
+        ],
+        crm: [
+            translate("How do I set up CRM stages for my team?"),
+            translate("How do I convert a lead into an opportunity and schedule activities?"),
+        ],
+        stock: [
+            translate("How do internal transfers and storage locations work in Inventory?"),
+            translate("How do I check stock levels and configure reordering rules?"),
+        ],
+        purchase: [
+            translate("How do I create an RFQ and turn it into a Purchase Order?"),
+            translate("How do vendor pricelists and three-way matching work in Purchase?"),
+        ],
+        project: [
+            translate("How do I track tasks, stages, and timesheets in Project?"),
+            translate("How do I enable billable timesheets on a project?"),
+        ],
+        account: [
+            translate("How do I create, post, and register payment on a customer invoice?"),
+            translate("How do taxes, journals, and bank reconciliation work in Accounting?"),
+        ],
+        hr: [
+            translate("How do I organize departments, job positions, and managers in Employees?"),
+            translate("How do I manage employee onboarding and approval workflows?"),
+        ],
+        general: [
+            translate("How do I search, filter, and group records efficiently in Odoo?"),
+            translate("How do I schedule activities and mention teammates in the chatter?"),
+        ],
+    };
+}
+
+function buildDynamicQuestionItems({
+    currentModule = "",
+    selectedTopics = [],
+    state = {},
+    translate = (text) => text,
+    rotationSeed = 0,
+}) {
+    const pool = getModuleQuestionPool(translate);
+    const activeMod = normalizeQuestionModule(currentModule);
+    const topicMods = selectedTopics
+        .map((t) => normalizeQuestionModule(t))
+        .filter(Boolean);
+    const orderedModules = [];
+    const pushUnique = (mod) => {
+        if (mod && pool[mod] && !orderedModules.includes(mod)) {
+            orderedModules.push(mod);
+        }
+    };
+    pushUnique(activeMod);
+    topicMods.forEach(pushUnique);
+    ["sale", "crm", "stock", "purchase", "project", "account", "hr", "general"].forEach(pushUnique);
+
+    const seed = Number.isFinite(rotationSeed) ? Math.abs(Math.floor(rotationSeed)) : 0;
+    const pickedTitles = [translate("What can I do on this screen?")];
+    const addTitle = (title) => {
+        if (title && !pickedTitles.includes(title) && pickedTitles.length < 3) {
+            pickedTitles.push(title);
+        }
+    };
+
+    if (activeMod && pool[activeMod]?.length) {
+        const list = pool[activeMod];
+        addTitle(list[seed % list.length]);
+    }
+
+    const preferredOtherMods = [...new Set(topicMods)].filter(
+        (m) => m !== activeMod && pool[m]
+    );
+    const fallbackMods = [
+        "sale",
+        "crm",
+        "stock",
+        "purchase",
+        "project",
+        "account",
+        "hr",
+        "general",
+    ].filter((m) => m !== activeMod && !preferredOtherMods.includes(m));
+
+    for (const bucket of [preferredOtherMods, fallbackMods]) {
+        for (let i = 0; i < bucket.length && pickedTitles.length < 3; i += 1) {
+            const mod = bucket[(seed + i) % bucket.length];
+            const list = pool[mod];
+            if (list?.length) {
+                addTitle(list[(seed + i) % list.length]);
+            }
+        }
+    }
+
+    // Fill any remaining slot from active module's second question or general pool
+    for (const mod of orderedModules) {
+        for (const title of pool[mod] || []) {
+            addTitle(title);
+            if (pickedTitles.length >= 3) break;
+        }
+        if (pickedTitles.length >= 3) break;
+    }
+
+    return pickedTitles.map((title, idx) => ({
+        id: "question",
+        completed: state.question === true,
+        featured: !state.question && idx === 0,
+        title,
+        subtitle:
+            idx === 0
+                ? translate("Understand this page and its purpose")
+                : translate("Get step-by-step help for this screen"),
+        ctaLabel: translate("Ask"),
+        action: "ask_question",
+        prompt:
+            idx === 0
+                ? translate("Which Odoo screen am I on, and what is it used for?")
+                : title,
+    }));
+}
+
 export function buildFeatureQuestWelcome(
     profile,
     translate = (text) => text,
     {
         catalog = ONBOARDING_TOPIC_META,
         questState = null,
+        currentModule = "",
+        rotationSeed = 0,
     } = {}
 ) {
     const state = questState || createEmptyFeatureQuestState();
@@ -252,38 +406,13 @@ export function buildFeatureQuestWelcome(
             ...(exercise.nextExerciseId ? { nextExerciseId: exercise.nextExerciseId } : {}),
         }));
     });
-    const questionItems = [
-        {
-            id: "question",
-            completed: state.question === true,
-            featured: !state.question,
-            title: translate("What can I do on this screen?"),
-            subtitle: translate("Understand this page and its purpose"),
-            ctaLabel: translate("Ask"),
-            action: "ask_question",
-            prompt: translate("Which Odoo screen am I on, and what is it used for?"),
-        },
-        {
-            id: "question",
-            completed: state.question === true,
-            featured: !state.question,
-            title: translate("How do pricelists and discounts work in Sales?"),
-            subtitle: translate("Explore the tools available in this version"),
-            ctaLabel: translate("Ask"),
-            action: "ask_question",
-            prompt: translate("What can I do in Odoo 20, and which features are available to me?"),
-        },
-        {
-            id: "question",
-            completed: state.question === true,
-            featured: !state.question,
-            title: translate("How do I set up CRM stages for my team?"),
-            subtitle: translate("Get step-by-step help for this screen"),
-            ctaLabel: translate("Ask"),
-            action: "ask_question",
-            prompt: translate("What can I do on this screen, and how do I complete the main task?"),
-        },
-    ];
+    const questionItems = buildDynamicQuestionItems({
+        currentModule,
+        selectedTopics,
+        state,
+        translate,
+        rotationSeed,
+    });
     const guidedExercises = exerciseItems.length ? exerciseItems : [{
         id: "exercise", completed: state.exercise === true, featured: !state.exercise,
         title: translate("Run a guided Odoo exercise"),
