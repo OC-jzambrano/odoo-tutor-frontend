@@ -1,7 +1,9 @@
 # Workspace instructions
 
 - After any CSS, XML, or UI change in `odoo_mentor/static/src/`, run `npm run test:visual` and inspect the generated screenshots in `test-results/visual/` before reporting done.
-- After making changes in this repository, rebuild and start the local Odoo container with `docker compose -f docker-compose.documents.yml up -d --build` before reporting done.
+- **Mandatory dual-language local Docker stack (`en` + `es` + `db`):** After making changes in this repository, always rebuild and start the local Odoo stack with `docker compose -f docker-compose.documents.yml up -d --build` before reporting done. Every Odoo version branch MUST run as a dedicated dual-language Compose project with separate `en` and `es` containers alongside `db` (never a legacy single-container `odoo` service):
+  - `20.0` (`odoo-tutor-frontend-20`): `en` on `http://127.0.0.1:8071` (`odoo20_local`), `es` on `http://127.0.0.1:8072` (`odoo20_es`)
+  - `19.0` (`odoo-tutor-frontend-19`): `en` on `http://127.0.0.1:8070` (`odoo19_en`), `es` on `http://127.0.0.1:8069` (`odoo19_es`)
 - Always design and apply fixes in a scalable, systemic way rather than one-off point patches: address the underlying root cause, shared pattern, or guardrail so the same class of error cannot recur in other scenarios.
 
 ## Production Deployment & PR Automation
