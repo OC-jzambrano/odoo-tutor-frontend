@@ -408,6 +408,16 @@ export class AiSidebar extends Component {
             "project.task": _t("What do you need to know about this Task?"),
             default: _t("How can I help you today?"),
         };
+
+        this._aiCreatorModuleUserEdited = false;
+        this._aiCreatorExamplePrompts = [
+            "e.g. Create a new department in Employees and assign a manager",
+            "e.g. Create a new CRM opportunity and move it to Proposition",
+            "e.g. Create a quotation in Sales, add a product, and confirm the order",
+            "e.g. Create a new Purchase Order for a vendor and confirm it",
+            "e.g. Create a new Project and add a task assigned to a user",
+            "e.g. Create a new warehouse location in Inventory and configure its parent",
+        ];
         // State
         this.state = proxy({
             width: "600px",
@@ -502,6 +512,7 @@ export class AiSidebar extends Component {
             recorderTab: "record", // record | review | exercises | ai_creator
             aiCreatorPrompt: "",
             aiCreatorModule: "",
+            aiCreatorPlaceholderIndex: 0,
             aiCreatorLoading: false,
             aiCreatorRunning: false,
             aiCreatorStatusText: "",
@@ -846,7 +857,23 @@ export class AiSidebar extends Component {
                     this.state.breadcrumbPath = breadcrumbPath;
                     this._sendCurrentLiveContext();
                 }
+
+                if (this.state.showRecorderPanel && this.state.recorderTab === "ai_creator") {
+                    this._syncAiCreatorModule();
+                }
             }, 250);
+
+            this._aiCreatorPlaceholderInterval = setInterval(() => {
+                if (
+                    this.state.showRecorderPanel &&
+                    this.state.recorderTab === "ai_creator" &&
+                    !(this.state.aiCreatorPrompt || "").trim()
+                ) {
+                    this.state.aiCreatorPlaceholderIndex =
+                        ((this.state.aiCreatorPlaceholderIndex || 0) + 1) %
+                        this._aiCreatorExamplePrompts.length;
+                }
+            }, 5000);
 
             this.observer = new MutationObserver(() => this._scheduleChatLayoutSync());
 
@@ -1081,6 +1108,8 @@ export class AiSidebar extends Component {
             if (el && this._onHidden) el.removeEventListener("hidden.bs.offcanvas", this._onHidden);
 
             clearInterval(this.contextInterval);
+            clearInterval(this._aiCreatorPlaceholderInterval);
+            this._aiCreatorPlaceholderInterval = null;
             this._teardownTutorPushListener();
             this._teardownHistoryListener();
             this._resetInlineHintState({ clearMessage: true });
@@ -2973,9 +3002,15 @@ export class AiSidebar extends Component {
         try {
             const response = await this._sendExerciseChoiceToWs({ exerciseId: normalizedExerciseId, answer, action });
             const rawPayload = response?.raw || response;
+            const rawMode = String(rawPayload?.mode || "").trim().toLowerCase();
             const missingModule = extractMissingModule(rawPayload);
+            if (action === "start" && (missingModule || rawMode === "idle")) {
+                this.cancelProcess();
+            }
             const redirected =
-                action === "start" ? await this._autoNavigateToExerciseModule(rawPayload) : false;
+                action === "start" && !missingModule
+                    ? await this._autoNavigateToExerciseModule(rawPayload)
+                    : false;
             this._syncStepTargetFromPayload(rawPayload);
             const responseText = this._prepareAssistantDisplayText(
                 this._extractResponseText(response),
@@ -4033,24 +4068,38 @@ export class AiSidebar extends Component {
         }
 
         try {
-            const replyText = await this.batchText(prompt);
+            const explicitExerciseId = this._normalizeExerciseId(previewExercise?.exerciseCode);
+            const replyText = await this.batchText(
+                prompt,
+                explicitExerciseId
+                    ? { exerciseId: explicitExerciseId, exerciseAction: "try" }
+                    : {}
+            );
             // Capture pending confirmation state BEFORE any DOM injection can reset it.
             const pendingExerciseId =
                 this.state.exerciseChoicePending && this.state.exerciseId
                     ? this.state.exerciseId
                     : null;
 
-            if (pendingExerciseId) {
-                // User already clicked "Start learning ->" in onboarding; auto-confirm
-                // immediately so Step 1 starts without asking "Do you want step-by-step instructions?".
+            const shouldAutoConfirm =
+                Boolean(pendingExerciseId) &&
+                (!explicitExerciseId || pendingExerciseId === explicitExerciseId);
+
+            if (shouldAutoConfirm) {
+                // User already clicked "Start learning ->" / "Try exercise" for this exact
+                // exercise; auto-confirm immediately so Step 1 starts without asking
+                // "Do you want step-by-step instructions?". If the backend offered a
+                // different prerequisite mission, show the prompt + Yes/No buttons instead.
                 this._cancelPendingExerciseActions();
                 await this._handleExerciseChoice({
                     exerciseId: pendingExerciseId,
                     answer: "Yes",
                     action: "start",
                 });
-                // Close sidebar so the user immediately sees the classic floating owl bubble for each instruction.
-                await this.onCloseSidebar();
+                // Close sidebar only if the exercise actually started (not blocked by missing_module).
+                if (this.state.processActive) {
+                    await this.onCloseSidebar();
+                }
                 return;
             }
 
@@ -6760,8 +6809,29 @@ export class AiSidebar extends Component {
             await this.loadReviewQueue();
         } else if (target === "exercises") {
             await this.loadExplorerExercises();
-        } else if (target === "ai_creator" && !this.state.aiCreatorModule) {
-            this.state.aiCreatorModule = this._detectActiveAiCreatorModule();
+        } else if (target === "ai_creator") {
+            this._syncAiCreatorModule();
+        }
+    }
+
+    get aiCreatorPromptPlaceholder() {
+        const list = this._aiCreatorExamplePrompts || [];
+        if (!list.length) return "";
+        const idx = (this.state.aiCreatorPlaceholderIndex || 0) % list.length;
+        return this.translate(list[idx]);
+    }
+
+    onAiCreatorModuleInput(ev) {
+        const value = String(ev?.target?.value ?? "");
+        this.state.aiCreatorModule = value;
+        this._aiCreatorModuleUserEdited = value.trim().length > 0;
+    }
+
+    _syncAiCreatorModule() {
+        if (this._aiCreatorModuleUserEdited) return;
+        const detected = this._detectActiveAiCreatorModule();
+        if (detected !== this.state.aiCreatorModule) {
+            this.state.aiCreatorModule = detected;
         }
     }
 
@@ -6771,16 +6841,16 @@ export class AiSidebar extends Component {
         if (appModule) {
             return appModule;
         }
-        const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
-        if (recorderMod && recorderMod !== "general") {
-            return recorderMod;
-        }
         const rawModel = String(this.state.currentContext?.model || "").trim().toLowerCase();
         if (rawModel) {
             const prefix = rawModel.split(".")[0];
             if (prefix && !["res", "ir", "base", "mail", "bus", "web"].includes(prefix)) {
                 return prefix;
             }
+        }
+        const recorderMod = String(this.state.recorderModule || "").trim().toLowerCase();
+        if (recorderMod && recorderMod !== "general") {
+            return recorderMod;
         }
         return "";
     }
@@ -8926,7 +8996,7 @@ export class AiSidebar extends Component {
         this._recordSnapshotFetcher?.clear?.();
     }
 
-    async sendMessage(message) {
+    async sendMessage(message, { exerciseId = null, exerciseAction = null } = {}) {
         this._clearEmptyChatSuggestionActions();
         markFeatureQuestCompleted("question");
         this._expectingAssistant = true;
@@ -8937,6 +9007,13 @@ export class AiSidebar extends Component {
             model: currentContext.model || this._getCurrentBreadcrumbPath() || "base",
         };
         let payloadExtra = {};
+        const normalizedExplicitId = this._normalizeExerciseId(exerciseId);
+        if (normalizedExplicitId) {
+            payloadExtra.exercise_id = normalizedExplicitId;
+            if (exerciseAction) {
+                payloadExtra.exercise_action = exerciseAction;
+            }
+        }
         if (
             !this.state.processActive &&
             this.state.adhocRecordReadEnabled &&
@@ -8958,7 +9035,7 @@ export class AiSidebar extends Component {
                 }
                 const snapshot = await this._recordSnapshotFetcher.fetch(openRef.model, openRef.resId);
                 if (snapshot) {
-                    payloadExtra = { record_snapshot: snapshot };
+                    payloadExtra = { ...payloadExtra, record_snapshot: snapshot };
                 }
             }
         }
@@ -9113,7 +9190,7 @@ export class AiSidebar extends Component {
         });
     }
 
-    async batchText(message) {
+    async batchText(message, options = {}) {
         this._expectingAssistant = true;
         this.state.isLoading = true;
         this._cancelPendingExerciseActions();
@@ -9125,7 +9202,7 @@ export class AiSidebar extends Component {
         const receivedCountBefore = this._getReceivedMessageCount();
 
         try {
-            const response = await this.sendMessage(message);
+            const response = await this.sendMessage(message, options);
             const messageText = response.result.response;
             const rawPayload = response.raw || response;
             const navTarget = extractNavigateToModule(rawPayload);
