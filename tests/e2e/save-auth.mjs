@@ -2,8 +2,8 @@ import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
-const baseURL = process.env.ODOO_BASE_URL || "http://localhost:8069";
-const database = process.env.ODOO_DATABASE || "odoo20_local";
+const baseURL = process.env.ODOO_BASE_URL || "http://127.0.0.1:8070";
+const database = process.env.ODOO_DATABASE || "odoo19_en";
 const login = process.env.ODOO_LOGIN || "admin";
 const password = process.env.ODOO_PASSWORD || "admin";
 const authFile = resolve("tests/e2e/.auth/user.json");

@@ -53,11 +53,9 @@ services:
 
   es:
     image: odoo-mentor:19-local
+    pull_policy: never
     container_name: odoo-tutor-frontend-19-es
     restart: unless-stopped
-    build:
-      context: .
-      dockerfile: Dockerfile
     depends_on:
       db:
         condition: service_healthy
