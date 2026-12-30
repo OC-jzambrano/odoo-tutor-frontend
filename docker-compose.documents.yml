@@ -1,25 +1,61 @@
+name: odoo-tutor-frontend-19
+
 services:
   db:
     image: postgres:16
+    container_name: odoo-tutor-frontend-19-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
       POSTGRES_PASSWORD: odoo
     volumes:
-      - odoo20_db_data:/var/lib/postgresql/data
+      - odoo19_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  odoo:
-    image: odoo-mentor:local
+  en:
+    image: odoo-mentor:19-local
+    container_name: odoo-tutor-frontend-19-en
     restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8070:8069"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+      APP_ENV: "dev"
+      ODOO_TUTOR_ENABLE_SKIP_STEP: "true"
+      ODOO_TUTOR_FORCE_ONBOARDING: "${ODOO_TUTOR_FORCE_ONBOARDING:-false}"
+      ODOO_TUTOR_HINT_BADGE_SECONDS: "${ODOO_TUTOR_HINT_BADGE_SECONDS:-30}"
+      ODOO_TUTOR_PLANS_URL: "${ODOO_TUTOR_PLANS_URL:-https://odoo-tutor.odoo.com/pricing}"
+    command:
+      - odoo
+      - --proxy-mode
+      - --database=odoo19_en
+      - --db-filter=^odoo19_en$
+      - --dev=assets,qweb
+      - --addons-path=/opt/enterprise-addons,/usr/lib/python3/dist-packages/odoo/addons,/opt/extra-addons
+    volumes:
+      - odoo19_en_data:/var/lib/odoo
+      - ${ODOO_ENTERPRISE_ADDONS_DIR:-./enterprise}:/opt/enterprise-addons:ro
+
+  es:
+    image: odoo-mentor:19-local
+    pull_policy: never
+    container_name: odoo-tutor-frontend-19-es
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -39,16 +75,18 @@ services:
     command:
       - odoo
       - --proxy-mode
-      - --database=odoo20_local
-      - --db-filter=^odoo20_local$
+      - --database=odoo19_es
+      - --db-filter=^odoo19_es$
       - --dev=assets,qweb
       - --addons-path=/opt/enterprise-addons,/usr/lib/python3/dist-packages/odoo/addons,/opt/extra-addons
     volumes:
-      - odoo20_data:/var/lib/odoo
+      - odoo19_es_data:/var/lib/odoo
       - ${ODOO_ENTERPRISE_ADDONS_DIR:-./enterprise}:/opt/enterprise-addons:ro
 
 volumes:
-  odoo20_db_data:
-    name: odoo-tutor-frontend_odoo20_db_data
-  odoo20_data:
-    name: odoo-tutor-frontend_odoo20_data
+  odoo19_db_data:
+    name: odoo-tutor-frontend-19_db_data
+  odoo19_en_data:
+    name: odoo-tutor-frontend-19_en_data
+  odoo19_es_data:
+    name: odoo-tutor-frontend-19_es_data
