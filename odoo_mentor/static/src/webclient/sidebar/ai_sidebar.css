@@ -6624,3 +6624,119 @@
     background: rgba(248, 113, 113, 0.14);
     color: #fecaca;
 }
+
+/* Recorder recent drafts list (newest -> oldest) with discard X button */
+#offcanvasAiSidebar .o_ai_rec_recent_drafts {
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--tutor-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_count {
+    background: var(--tutor-surface-soft);
+    border: 1px solid var(--tutor-border);
+    border-radius: 999px;
+    padding: 0 7px;
+    font-size: 11px;
+    color: var(--tutor-text);
+}
+#offcanvasAiSidebar .o_ai_rec_recent_list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 156px;
+    overflow-y: auto;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--tutor-border);
+    border-radius: 8px;
+    background: var(--tutor-surface-soft);
+    padding: 4px 6px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_item.is-active {
+    border-color: var(--tutor-accent);
+    background: var(--tutor-accent-soft);
+}
+#offcanvasAiSidebar .o_ai_rec_recent_select {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--tutor-text);
+}
+#offcanvasAiSidebar .o_ai_rec_recent_item_title {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_item_meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--tutor-surface);
+    border: 1px solid var(--tutor-border);
+    color: var(--tutor-text-muted);
+}
+#offcanvasAiSidebar .o_ai_rec_recent_badge.is-ai {
+    background: var(--tutor-accent-soft);
+    border-color: var(--tutor-accent-border);
+    color: var(--tutor-accent-ink);
+}
+#offcanvasAiSidebar .o_ai_rec_recent_discard {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--tutor-text-muted);
+    font-size: 15px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+#offcanvasAiSidebar .o_ai_rec_recent_discard:hover {
+    border-color: rgba(220, 38, 38, 0.35);
+    background: rgba(220, 38, 38, 0.1);
+    color: #dc2626;
+}
+#offcanvasAiSidebar.is-dark-theme .o_ai_rec_recent_discard:hover {
+    border-color: rgba(248, 113, 113, 0.45);
+    background: rgba(248, 113, 113, 0.16);
+    color: #f87171;
+}
