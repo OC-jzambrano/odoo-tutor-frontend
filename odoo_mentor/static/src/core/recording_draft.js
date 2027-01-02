@@ -1613,6 +1613,9 @@ function canonicalizeSemanticTargetKey(token) {
     ) {
         return "chatter.mention_item";
     }
+    if (t === "list.create" || t === "kanban.create" || t === "form.create") {
+        return "view.create";
+    }
     if (t === "kanban.quick_create_add" || t.includes("o_kanban_add") || t.includes("o-kanban-add")) {
         return "kanban.quick_create_add";
     }
@@ -1699,6 +1702,9 @@ export function doesEventMatchDraftStep(step, normalized) {
         expectedAction === eventAction ||
         (expectedAction === "change" && isFieldValueClick) ||
         (expectedAction === "click" &&
+            !isMenuStep &&
+            target.kind !== "button" &&
+            target.kind !== "tab" &&
             eventAction === "change" &&
             typeof normalized.value === "boolean");
     if (!actionCompatible) return false;
@@ -1725,8 +1731,8 @@ export function doesEventMatchDraftStep(step, normalized) {
         normalizeMatchToken(target.field) ||
         (expectedKey.startsWith("field.") ? expectedKey.slice(6) : "");
     const eventField = normalizeMatchToken(normalized.field);
-    if (expectedField && eventField && expectedField === eventField) {
-        return true;
+    if (expectedField && eventField) {
+        return expectedField === eventField;
     }
 
     const eventCandidates = [
@@ -1756,8 +1762,11 @@ export function doesEventMatchDraftStep(step, normalized) {
         normalizeMatchToken(target.label),
         normalizeMatchToken(step.target_hint?.label),
     ].filter(Boolean);
-    const eventLabel = normalizeMatchToken(normalized.label);
-    if (eventLabel && expectedLabels.includes(eventLabel)) {
+    const eventLabels = [
+        normalizeMatchToken(normalized.label),
+        normalizeMatchToken(normalized.dom?.text_preview),
+    ].filter(Boolean);
+    if (expectedLabels.length && eventLabels.some((lbl) => expectedLabels.includes(lbl))) {
         return true;
     }
 
@@ -2082,9 +2091,17 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
                     ...(targetScreen ? { target_screen: targetScreen } : {}),
                 },
             };
-            const label = trimText(step?.target_hint?.label || step?.label || "", 120);
+            const label = trimText(
+                step?.target_hint?.label || step?.target?.label || step?.label || "",
+                120
+            );
             if (label) {
                 item.label = label;
+                item.target.label = label;
+            }
+            const kind = trimText(step?.target?.kind || "", 60);
+            if (kind) {
+                item.target.kind = kind;
             }
             if (step?.is_optional === true) {
                 item.is_optional = true;
@@ -2147,7 +2164,7 @@ export function hydrateDraftForEditing(draft) {
                 kind === "menu" &&
                 rawTargetKey &&
                 rawTargetKey.includes(".") &&
-                !rawTargetKey.startsWith("menu.")
+                !/^(menu|field|btn|list|form|kanban|breadcrumb|chatter)\./i.test(rawTargetKey)
                     ? `menu.${rawTargetKey}`
                     : rawTargetKey;
             const minSelected = normalizeMinSelected(step?.target?.min_selected);
@@ -2172,27 +2189,41 @@ export function hydrateDraftForEditing(draft) {
                             : "td.o_list_record_selector input[type='checkbox']",
                     actionLabel: instruction,
                 };
-            } else if (targetKey && targetKey.startsWith("menu.")) {
+            } else if (kind === "menu" || (targetKey && targetKey.startsWith("menu."))) {
                 targetHint = {
                     kind: "menu",
                     field: null,
                     name: null,
-                    xmlid: targetKey.slice(5) || null,
+                    xmlid: targetKey ? targetKey.replace(/^menu\./i, "") || null : null,
+                    label: label || instruction,
+                    selector: null,
+                    actionLabel: instruction,
+                };
+            } else if (kind === "tab") {
+                targetHint = {
+                    kind: "tab",
+                    field: null,
+                    name: targetKey,
+                    xmlid: null,
                     label: label || instruction,
                     selector: null,
                     actionLabel: instruction,
                 };
             } else if (action === "change" || field) {
+                const hintField =
+                    field ||
+                    (targetKey ? targetKey.replace(/^field\./i, "") : null) ||
+                    null;
                 targetHint = {
                     kind: "field",
-                    field: field || targetKey || null,
+                    field: hintField,
                     name: null,
                     xmlid: null,
                     label: label || instruction,
                     selector: null,
                     actionLabel: instruction,
                 };
-            } else if (targetKey) {
+            } else if (targetKey || label) {
                 targetHint = {
                     kind: "button",
                     field: null,
@@ -2843,30 +2874,32 @@ export function extractExerciseExplorerModules(items = []) {
 }
 
 export function upsertRecentRecorderDraft(list = [], draft = null, maxItems = 20) {
-    const existing = Array.isArray(list) ? list.filter((item) => item && item.id) : [];
-    if (!draft || typeof draft !== "object") {
-        return [...existing].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
-    }
-    const id = trimText(draft.id || draft.recording_id || "", 128);
-    if (!id) {
-        return [...existing].sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
-    }
-    const steps = Array.isArray(draft.steps) ? draft.steps : [];
-    const entry = {
-        id,
-        recording_id: id,
-        title: trimText(draft.title || "", 240) || "Untitled draft",
-        module: trimText(draft.module || "", 120) || "",
-        steps,
-        stepsCount: steps.length,
-        missionSplit: draft.missionSplit || null,
-        source: draft.source === "ai_creator" ? "ai_creator" : "manual",
-        verified: typeof draft.verified === "boolean" ? draft.verified : null,
-        updatedAt: Number.isFinite(Number(draft.updatedAt)) ? Number(draft.updatedAt) : Date.now(),
+    const cap = Math.max(1, Number(maxItems) || 20);
+    const normalizeEntry = (item) => {
+        if (!item || typeof item !== "object") return null;
+        const id = trimText(item.id || item.recording_id || "", 128);
+        if (!id) return null;
+        const steps = Array.isArray(item.steps) ? item.steps : [];
+        return {
+            id,
+            recording_id: id,
+            title: trimText(item.title || "", 240) || "Untitled draft",
+            module: trimText(item.module || "", 120) || "",
+            steps,
+            stepsCount: Number.isFinite(Number(item.stepsCount)) ? Number(item.stepsCount) : steps.length,
+            missionSplit: item.missionSplit || null,
+            source: item.source === "ai_creator" ? "ai_creator" : "manual",
+            verified: typeof item.verified === "boolean" ? item.verified : null,
+            updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : Date.now(),
+        };
     };
-    const merged = [entry, ...existing.filter((item) => item.id !== id)];
+    const existing = Array.isArray(list) ? list.map(normalizeEntry).filter(Boolean) : [];
+    const incoming = normalizeEntry(draft);
+    const merged = incoming
+        ? [incoming, ...existing.filter((item) => item.id !== incoming.id)]
+        : [...existing];
     merged.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
-    return merged.slice(0, Math.max(1, Number(maxItems) || 20));
+    return merged.slice(0, cap);
 }
 
 export function removeRecentRecorderDraft(list = [], draftId = "") {
