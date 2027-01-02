@@ -2168,9 +2168,10 @@ export function hydrateDraftForEditing(draft) {
                     : rawTargetKey;
             const minSelected = normalizeMinSelected(step?.target?.min_selected);
             const targetScreen = normalizeTargetScreen(step?.target?.target_screen);
+            const targetLabel = trimText(step?.target?.label || "", 120) || null;
             const label =
                 trimText(
-                    step.label || step?.target?.label || step?.target_hint?.label || "",
+                    step.label || targetLabel || step?.target_hint?.label || "",
                     120
                 ) || null;
 
@@ -2263,7 +2264,7 @@ export function hydrateDraftForEditing(draft) {
                     model,
                     field,
                     target_key: targetKey,
-                    ...(label ? { label } : {}),
+                    ...(targetLabel ? { label: targetLabel } : {}),
                     ...(kind ? { kind } : {}),
                     ...(radioValue ? { radio_value: radioValue } : {}),
                     ...(minSelected ? { min_selected: minSelected } : {}),
