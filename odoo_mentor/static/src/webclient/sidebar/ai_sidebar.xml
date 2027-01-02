@@ -660,6 +660,35 @@
                             </t>
 
                             <t t-else="">
+                                <div t-if="(this.state.recorderRecentDrafts || []).length" class="o_ai_rec_recent_drafts">
+                                    <div class="o_ai_rec_recent_head">
+                                        <span class="o_ai_rec_recent_title" t-out="this.translate('Recent drafts')"/>
+                                        <span class="o_ai_rec_recent_count" t-out="this.state.recorderRecentDrafts.length"/>
+                                    </div>
+                                    <div class="o_ai_rec_recent_list">
+                                        <t t-foreach="this.state.recorderRecentDrafts" t-as="rd" t-key="rd.id">
+                                            <div class="o_ai_rec_recent_item"
+                                                 t-att-class="{ 'is-active': this.state.recorderSessionId === rd.id }">
+                                                <button type="button"
+                                                        class="o_ai_rec_recent_select"
+                                                        t-on-click.stop.prevent="() => this.onSelectRecentRecorderDraft(rd.id)">
+                                                    <span class="o_ai_rec_recent_item_title" t-out="rd.title"/>
+                                                    <span class="o_ai_rec_recent_item_meta">
+                                                        <span t-if="rd.source === 'ai_creator'" class="o_ai_rec_recent_badge is-ai" t-translation="off">AI</span>
+                                                        <span class="o_ai_rec_recent_badge" t-out="(rd.stepsCount || (rd.steps || []).length) + ' ' + this.translate('steps')"/>
+                                                    </span>
+                                                </button>
+                                                <button type="button"
+                                                        class="o_ai_rec_recent_discard"
+                                                        t-att-title="this.translate('Discard draft')"
+                                                        t-att-aria-label="this.translate('Discard draft')"
+                                                        t-on-click.stop.prevent="() => this.onDiscardRecentRecorderDraft(rd.id)">
+                                                    <span aria-hidden="true">×</span>
+                                                </button>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </div>
                                 <div class="o_ai_recorder_meta">
                                     <div>
                                         <label class="form-label small mb-1" t-out="this.translate('Exercise title')"/>

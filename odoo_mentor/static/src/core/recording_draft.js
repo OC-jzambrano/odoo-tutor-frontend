@@ -1613,6 +1613,9 @@ function canonicalizeSemanticTargetKey(token) {
     ) {
         return "chatter.mention_item";
     }
+    if (t === "list.create" || t === "kanban.create" || t === "form.create") {
+        return "view.create";
+    }
     if (t === "kanban.quick_create_add" || t.includes("o_kanban_add") || t.includes("o-kanban-add")) {
         return "kanban.quick_create_add";
     }
@@ -1685,11 +1688,36 @@ export function doesEventMatchDraftStep(step, normalized) {
 
     const expectedAction = target.action === "change" ? "change" : "click";
     const eventAction = normalized.type === "field_changed" ? "change" : "click";
-    if (expectedAction !== eventAction) return false;
+    const isMenuStep =
+        target.kind === "menu" ||
+        expectedKey.startsWith("menu.") ||
+        step.target_hint?.kind === "menu";
+    const isFieldValueClick =
+        Boolean(normalized.field) &&
+        (normalized.type === "link_clicked" ||
+            (normalized.type === "click" &&
+                (typeof normalized.value === "boolean" ||
+                    (normalized.value !== null && normalized.value !== undefined))));
+    const actionCompatible =
+        expectedAction === eventAction ||
+        (expectedAction === "change" && isFieldValueClick) ||
+        (expectedAction === "click" &&
+            !isMenuStep &&
+            target.kind !== "button" &&
+            target.kind !== "tab" &&
+            eventAction === "change" &&
+            typeof normalized.value === "boolean");
+    if (!actionCompatible) return false;
 
     const expectedModel = normalizeMatchToken(target.model);
     const eventModel = normalizeMatchToken(normalized.meta?.model);
-    if (expectedModel && eventModel && expectedModel !== eventModel) {
+    if (
+        expectedModel &&
+        expectedModel.includes(".") &&
+        !isMenuStep &&
+        eventModel &&
+        expectedModel !== eventModel
+    ) {
         return false;
     }
 
@@ -1699,10 +1727,12 @@ export function doesEventMatchDraftStep(step, normalized) {
         return false;
     }
 
-    const expectedField = normalizeMatchToken(target.field);
+    const expectedField =
+        normalizeMatchToken(target.field) ||
+        (expectedKey.startsWith("field.") ? expectedKey.slice(6) : "");
     const eventField = normalizeMatchToken(normalized.field);
-    if (expectedField && eventField && expectedField === eventField) {
-        return true;
+    if (expectedField && eventField) {
+        return expectedField === eventField;
     }
 
     const eventCandidates = [
@@ -1728,9 +1758,15 @@ export function doesEventMatchDraftStep(step, normalized) {
         }
     }
 
-    const expectedLabel = normalizeMatchToken(step.target_hint?.label);
-    const eventLabel = normalizeMatchToken(normalized.label);
-    if (expectedLabel && eventLabel && expectedLabel === eventLabel) {
+    const expectedLabels = [
+        normalizeMatchToken(target.label),
+        normalizeMatchToken(step.target_hint?.label),
+    ].filter(Boolean);
+    const eventLabels = [
+        normalizeMatchToken(normalized.label),
+        normalizeMatchToken(normalized.dom?.text_preview),
+    ].filter(Boolean);
+    if (expectedLabels.length && eventLabels.some((lbl) => expectedLabels.includes(lbl))) {
         return true;
     }
 
@@ -2055,9 +2091,16 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
                     ...(targetScreen ? { target_screen: targetScreen } : {}),
                 },
             };
-            const label = trimText(step?.target_hint?.label || step?.label || "", 120);
+            const label = trimText(
+                step?.target_hint?.label || step?.target?.label || step?.label || "",
+                120
+            );
             if (label) {
                 item.label = label;
+            }
+            const kind = trimText(step?.target?.kind || "", 60);
+            if (kind) {
+                item.target.kind = kind;
             }
             if (step?.is_optional === true) {
                 item.is_optional = true;
@@ -2111,12 +2154,26 @@ export function hydrateDraftForEditing(draft) {
             const instruction = trimText(step.instruction || "", 2000);
             if (!instruction) return null;
             const action = normalizeStepAction(step?.target?.action);
-            const model = trimText(step?.target?.model || "", 240) || null;
+            const rawModel = trimText(step?.target?.model || "", 240) || null;
+            const model = rawModel && rawModel.includes(".") ? rawModel : null;
             const field = trimText(step?.target?.field || "", 240) || null;
-            const targetKey = trimText(step?.target?.target_key || "", 240) || null;
+            const kind = trimText(step?.target?.kind || "", 60) || null;
+            const rawTargetKey = trimText(step?.target?.target_key || "", 240) || null;
+            const targetKey =
+                kind === "menu" &&
+                rawTargetKey &&
+                rawTargetKey.includes(".") &&
+                !/^(menu|field|btn|list|form|kanban|breadcrumb|chatter)\./i.test(rawTargetKey)
+                    ? `menu.${rawTargetKey}`
+                    : rawTargetKey;
             const minSelected = normalizeMinSelected(step?.target?.min_selected);
             const targetScreen = normalizeTargetScreen(step?.target?.target_screen);
-            const label = trimText(step.label || step?.target_hint?.label || "", 120) || null;
+            const targetLabel = trimText(step?.target?.label || "", 120) || null;
+            const label =
+                trimText(
+                    step.label || targetLabel || step?.target_hint?.label || "",
+                    120
+                ) || null;
 
             let targetHint = null;
             if (targetKey === "list.select_rows" || targetKey === "list.select_all") {
@@ -2132,27 +2189,41 @@ export function hydrateDraftForEditing(draft) {
                             : "td.o_list_record_selector input[type='checkbox']",
                     actionLabel: instruction,
                 };
-            } else if (targetKey && targetKey.startsWith("menu.")) {
+            } else if (kind === "menu" || (targetKey && targetKey.startsWith("menu."))) {
                 targetHint = {
                     kind: "menu",
                     field: null,
                     name: null,
-                    xmlid: targetKey.slice(5) || null,
+                    xmlid: targetKey ? targetKey.replace(/^menu\./i, "") || null : null,
+                    label: label || instruction,
+                    selector: null,
+                    actionLabel: instruction,
+                };
+            } else if (kind === "tab") {
+                targetHint = {
+                    kind: "tab",
+                    field: null,
+                    name: targetKey,
+                    xmlid: null,
                     label: label || instruction,
                     selector: null,
                     actionLabel: instruction,
                 };
             } else if (action === "change" || field) {
+                const hintField =
+                    field ||
+                    (targetKey ? targetKey.replace(/^field\./i, "") : null) ||
+                    null;
                 targetHint = {
                     kind: "field",
-                    field: field || targetKey || null,
+                    field: hintField,
                     name: null,
                     xmlid: null,
                     label: label || instruction,
                     selector: null,
                     actionLabel: instruction,
                 };
-            } else if (targetKey) {
+            } else if (targetKey || label) {
                 targetHint = {
                     kind: "button",
                     field: null,
@@ -2193,6 +2264,8 @@ export function hydrateDraftForEditing(draft) {
                     model,
                     field,
                     target_key: targetKey,
+                    ...(targetLabel ? { label: targetLabel } : {}),
+                    ...(kind ? { kind } : {}),
                     ...(radioValue ? { radio_value: radioValue } : {}),
                     ...(minSelected ? { min_selected: minSelected } : {}),
                     ...(targetScreen ? { target_screen: targetScreen } : {}),
@@ -2798,4 +2871,40 @@ export function extractExerciseExplorerModules(items = []) {
         if (mod) modules.add(mod);
     }
     return Array.from(modules).sort((a, b) => a.localeCompare(b));
+}
+
+export function upsertRecentRecorderDraft(list = [], draft = null, maxItems = 20) {
+    const cap = Math.max(1, Number(maxItems) || 20);
+    const normalizeEntry = (item) => {
+        if (!item || typeof item !== "object") return null;
+        const id = trimText(item.id || item.recording_id || "", 128);
+        if (!id) return null;
+        const steps = Array.isArray(item.steps) ? item.steps : [];
+        return {
+            id,
+            recording_id: id,
+            title: trimText(item.title || "", 240) || "Untitled draft",
+            module: trimText(item.module || "", 120) || "",
+            steps,
+            stepsCount: Number.isFinite(Number(item.stepsCount)) ? Number(item.stepsCount) : steps.length,
+            missionSplit: item.missionSplit || null,
+            source: item.source === "ai_creator" ? "ai_creator" : "manual",
+            verified: typeof item.verified === "boolean" ? item.verified : null,
+            updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : Date.now(),
+        };
+    };
+    const existing = Array.isArray(list) ? list.map(normalizeEntry).filter(Boolean) : [];
+    const incoming = normalizeEntry(draft);
+    const merged = incoming
+        ? [incoming, ...existing.filter((item) => item.id !== incoming.id)]
+        : [...existing];
+    merged.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    return merged.slice(0, cap);
+}
+
+export function removeRecentRecorderDraft(list = [], draftId = "") {
+    const targetId = trimText(draftId || "", 128);
+    const existing = Array.isArray(list) ? list.filter((item) => item && item.id) : [];
+    if (!targetId) return existing;
+    return existing.filter((item) => item.id !== targetId);
 }

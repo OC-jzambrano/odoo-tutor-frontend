@@ -4178,3 +4178,27 @@ msgstr "Sitio web"
 #: code:odoo_mentor/static/src/core/recording_draft.js:0
 msgid "Settings"
 msgstr "Ajustes"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Recent drafts"
+msgstr "Borradores recientes"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.xml:0
+msgid "Discard draft"
+msgstr "Descartar borrador"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Untitled draft"
+msgstr "Borrador sin título"
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Pause or finish the active recording first."
+msgstr "Pausa o finaliza primero la grabación activa."
