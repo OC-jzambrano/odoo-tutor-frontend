@@ -2097,7 +2097,6 @@ export function buildRecordingDraftPayload({ recordingId, title, module, steps }
             );
             if (label) {
                 item.label = label;
-                item.target.label = label;
             }
             const kind = trimText(step?.target?.kind || "", 60);
             if (kind) {
