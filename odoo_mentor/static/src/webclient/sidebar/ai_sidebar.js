@@ -141,14 +141,21 @@ import {
 import {
     assignUniqueReplayStepIds,
     buildMissionSpecsFromBlueprint,
+    clearAiCreatorReloadCheckpoint,
     clearCreatorDomMarkers,
+    dismissOpenOdooModals,
     executeCompiledStepInBrowser,
     executeCreatorDomAction,
+    inferStartingModuleForDryRun,
+    isPotentialReloadAction,
+    loadAiCreatorReloadCheckpoint,
     observeOdooScreenForCreator,
     reconcileHydratedMissionSplits,
     removeBlueCursor,
     removeCreatorHudPill,
+    saveAiCreatorReloadCheckpoint,
     setCreatorHudPill,
+    waitForLoadingHidden,
 } from "../../core/ai_creator_runner";
 import {
     buildTeamExportUrl,
@@ -918,7 +925,7 @@ export class AiSidebar extends Component {
             }
 
             this._restoreRecorderSession();
-            this._loadRecorderPermission();
+            this._recorderPermissionPromise = this._loadRecorderPermission();
             this._loadRecorderModuleOptions();
             this.state.breadcrumbPath = this._getCurrentBreadcrumbPath();
             this._scheduleOnboardingTimer(() => {
@@ -1207,9 +1214,34 @@ export class AiSidebar extends Component {
                 this._applyColorSchemeToChat();
                 this._syncComposerDisabledState();
             });
+
+            const scopeKey = this._aiCreatorCheckpointScope();
+            const pendingCreatorCheckpoint = loadAiCreatorReloadCheckpoint({ scopeKey });
+            if (pendingCreatorCheckpoint) {
+                this._aiCreatorResumeTimer = globalThis.setTimeout(async () => {
+                    this._aiCreatorResumeTimer = null;
+                    if (this._isUnmounted) return;
+                    try {
+                        await this._recorderPermissionPromise;
+                        await waitForLoadingHidden(8000);
+                    } catch {
+                        // ignore
+                    }
+                    if (this._isUnmounted) return;
+                    const cp = loadAiCreatorReloadCheckpoint({ scopeKey });
+                    if (!cp) return;
+                    clearAiCreatorReloadCheckpoint({ scopeKey });
+                    if (!this.state.canSeeRecorderToggle) return;
+                    this.runAiCreatorEndToEnd({ resumeCheckpoint: cp });
+                }, 1200);
+            }
         });
 
         onWillUnmount(() => {
+            if (this._aiCreatorResumeTimer) {
+                clearTimeout(this._aiCreatorResumeTimer);
+                this._aiCreatorResumeTimer = null;
+            }
             const el = this._getOffcanvasEl();
             if (el && this._onShown) el.removeEventListener("shown.bs.offcanvas", this._onShown);
             if (el && this._onHidden) el.removeEventListener("hidden.bs.offcanvas", this._onHidden);
@@ -1236,12 +1268,8 @@ export class AiSidebar extends Component {
             }
             this._clearOnboardingTimers();
             this._isUnmounted = true;
-            this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1;
-            this._aiCreatorAbort = true;
+            this.stopAiCreatorRun({ preserveCheckpoint: true });
             this._cancelPendingProgressCards();
-            removeBlueCursor();
-            removeCreatorHudPill();
-            clearCreatorDomMarkers();
             this._clearReferenceCaptureTimers();
             this._clearDryRunVisualTimers();
             this._visualFallbackTracker?.reset?.();
@@ -6030,18 +6058,52 @@ export class AiSidebar extends Component {
             this.notification.add(_t("Record at least one step before testing."), { type: "warning" });
             return;
         }
-        if (this.state.recorderStatus === "recording") {
-            await this.onRecorderPause();
+        if (this._dryRunStarting) return;
+        this._dryRunStarting = true;
+        try {
+            if (this.state.recorderStatus === "recording") {
+                await this.onRecorderPause();
+                if (this._isUnmounted) return;
+            }
+            // Clear any orphaned modal left open by prior exploration or editing.
+            await dismissOpenOdooModals();
+            if (this._isUnmounted) return;
+            // Auto-navigate to the exercise's starting app/module when the current app/model
+            // doesn't match Step 1 (works for both model-first and menu-first exercises).
+            const firstStep = steps[0] || null;
+            const expectedFirstModel = String(firstStep?.target?.model || "").trim().toLowerCase();
+            const liveCtx = this.contextService?.getContext?.() || this.state.currentContext || {};
+            const currentModel = String(liveCtx.model || "").trim().toLowerCase();
+            const startModule = inferStartingModuleForDryRun(this.state.recorderModule, firstStep);
+            if (startModule && startModule !== "general" && this.menuService?.selectMenu) {
+                const startApp = findAppForModule(this.menuService?.getApps?.() || [], startModule);
+                const currentApp = this.menuService?.getCurrentApp?.() || null;
+                const wrongApp = Boolean(startApp?.id && currentApp?.id && currentApp.id !== startApp.id);
+                const wrongModel = Boolean(expectedFirstModel && currentModel !== expectedFirstModel);
+                if (startApp?.id && (wrongApp || wrongModel)) {
+                    try {
+                        await this.menuService.selectMenu(startApp.id);
+                        await new Promise((r) => globalThis.setTimeout(r, 750));
+                        if (this._isUnmounted) return;
+                    } catch (e) {
+                        console.warn("[AiSidebar] Dry-Run starting module navigation failed:", e);
+                    }
+                }
+            }
+            if (this._isUnmounted) return;
+            this.state.dryRunActive = true;
+            this.state.dryRunPaused = false;
+            this.state.dryRunStepIndex = 0;
+            this.state.dryRunEditStepId = null;
+            this.state.dryRunSkippedPromptStepId = null;
+            this.state.dryRunSkippedPromptStepNumber = null;
+            this._attachDryRunListeners();
+            await this.hideSidebar();
+            if (this._isUnmounted) return;
+            this._emitDryRunState();
+        } finally {
+            this._dryRunStarting = false;
         }
-        this.state.dryRunActive = true;
-        this.state.dryRunPaused = false;
-        this.state.dryRunStepIndex = 0;
-        this.state.dryRunEditStepId = null;
-        this.state.dryRunSkippedPromptStepId = null;
-        this.state.dryRunSkippedPromptStepNumber = null;
-        this._attachDryRunListeners();
-        await this.hideSidebar();
-        this._emitDryRunState();
     }
 
     async onRecorderResumeDryRun() {
@@ -7062,12 +7124,26 @@ export class AiSidebar extends Component {
         return "";
     }
 
-    stopAiCreatorRun() {
+    _aiCreatorCheckpointScope() {
+        const sess = (globalThis.odoo && globalThis.odoo.session_info) || {};
+        const db = sess.db || "default_db";
+        const uid = sess.uid || user?.userId || user?.context?.uid || "anon";
+        return `${db}:${uid}`;
+    }
+
+    stopAiCreatorRun(opts = null) {
+        const preserveCheckpoint =
+            Boolean(opts && !(opts instanceof Event) && opts.preserveCheckpoint);
+        if (!preserveCheckpoint) {
+            clearAiCreatorReloadCheckpoint({ scopeKey: this._aiCreatorCheckpointScope() });
+        }
         this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1;
         this._aiCreatorAbort = true;
-        this.state.aiCreatorRunning = false;
-        this.state.aiCreatorLoading = false;
-        this.state.aiCreatorStatusText = "";
+        if (!this._isUnmounted) {
+            this.state.aiCreatorRunning = false;
+            this.state.aiCreatorLoading = false;
+            this.state.aiCreatorStatusText = "";
+        }
         removeBlueCursor();
         removeCreatorHudPill();
         clearCreatorDomMarkers();
@@ -7246,8 +7322,14 @@ export class AiSidebar extends Component {
         this.state.recorderReviewTab = false;
     }
 
-    async runAiCreatorEndToEnd() {
-        if (!this.state.canSeeRecorderToggle) return;
+    async runAiCreatorEndToEnd(opts = null) {
+        const resumeCheckpoint =
+            opts && !(opts instanceof Event) ? opts.resumeCheckpoint || null : null;
+        const checkpointScope = this._aiCreatorCheckpointScope();
+        if (!this.state.canSeeRecorderToggle) {
+            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+            return;
+        }
         if (this.state.recorderStatus === "recording") {
             this.notification?.add?.(
                 this.translate("Stop the active recording before loading a blueprint."),
@@ -7255,8 +7337,16 @@ export class AiSidebar extends Component {
             );
             return;
         }
-        const prompt = String(this.state.aiCreatorPrompt || "").trim();
-        if (prompt.length < 4 || this.state.aiCreatorLoading || this.state.aiCreatorRunning) {
+        const prompt = String(
+            resumeCheckpoint?.prompt ?? this.state.aiCreatorPrompt ?? ""
+        ).trim();
+        if (
+            !resumeCheckpoint &&
+            (prompt.length < 4 || this.state.aiCreatorLoading || this.state.aiCreatorRunning)
+        ) {
+            return;
+        }
+        if (resumeCheckpoint && (this.state.aiCreatorLoading || this.state.aiCreatorRunning)) {
             return;
         }
         const seq = (this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1);
@@ -7267,9 +7357,11 @@ export class AiSidebar extends Component {
         this.state.aiCreatorLoading = true;
         this.state.aiCreatorRunning = true;
         this.state.aiCreatorError = "";
-        this.state.aiCreatorBlueprint = null;
+        this.state.aiCreatorBlueprint = resumeCheckpoint?.bp || null;
         this.state.aiCreatorRunResult = null;
-        this.state.aiCreatorStatusText = this.translate("Stage 1/4: Planning exercise blueprint...");
+        this.state.aiCreatorStatusText = resumeCheckpoint
+            ? this.translate("Resuming AI Creator after page reload...")
+            : this.translate("Stage 1/4: Planning exercise blueprint...");
 
         const updateHud = (msg) => {
             this.state.aiCreatorStatusText = msg;
@@ -7284,54 +7376,84 @@ export class AiSidebar extends Component {
 
         try {
             const moduleName =
+                resumeCheckpoint?.moduleName ||
                 String(this.state.aiCreatorModule || "").trim().toLowerCase() ||
                 this._detectActiveAiCreatorModule() ||
                 "general";
 
-            // Open the chosen module right away so the exploration starts on the right app.
-            const startApp = findAppForModule(this.menuService?.getApps?.() || [], moduleName);
-            if (startApp?.id && this.menuService?.selectMenu) {
-                try {
-                    await this.menuService.selectMenu(startApp.id);
-                } catch (e) {
-                    console.warn("[AiSidebar] AI Creator open module failed:", e);
-                }
-            }
-
-            // Stage 1: Plan (automatic single vs chained multi-mission)
-            const planRes = await rpc("/ai_chat/recording_drafts/ai_creator/plan", {
-                prompt,
-                module: moduleName,
-                max_steps: 10,
-                mission_mode: "auto",
-            });
-            if (isAborted()) return;
-            const bp = planRes?.blueprint || planRes?.data?.blueprint || null;
+            let bp = resumeCheckpoint?.bp || null;
             if (!bp) {
-                this.state.aiCreatorError =
-                    planRes?.error ||
-                    planRes?.detail ||
-                    planRes?.data?.detail ||
-                    this.translate("Could not generate exercise blueprint.");
-                return;
+                // Open the chosen module right away so the exploration starts on the right app.
+                const startApp = findAppForModule(this.menuService?.getApps?.() || [], moduleName);
+                if (startApp?.id && this.menuService?.selectMenu) {
+                    try {
+                        await this.menuService.selectMenu(startApp.id);
+                    } catch (e) {
+                        console.warn("[AiSidebar] AI Creator open module failed:", e);
+                    }
+                }
+
+                // Stage 1: Plan (automatic single vs chained multi-mission)
+                const planRes = await rpc("/ai_chat/recording_drafts/ai_creator/plan", {
+                    prompt,
+                    module: moduleName,
+                    max_steps: 10,
+                    mission_mode: "auto",
+                });
+                if (isAborted()) return;
+                bp = planRes?.blueprint || planRes?.data?.blueprint || null;
+                if (!bp) {
+                    this.state.aiCreatorError =
+                        planRes?.error ||
+                        planRes?.detail ||
+                        planRes?.data?.detail ||
+                        this.translate("Could not generate exercise blueprint.");
+                    return;
+                }
+                this.state.aiCreatorBlueprint = bp;
             }
-            this.state.aiCreatorBlueprint = bp;
 
             await this.hideSidebar();
             if (isAborted()) return;
 
             const apps = this.menuService?.getApps?.() || [];
-            const missionSpecs = buildMissionSpecsFromBlueprint(bp, moduleName);
-            const missionRecordedValues = missionSpecs.map(() => new Map());
-            const replayEntries = [];
-            let allCompiledOk = true;
-            let scoreSum = 0;
-            let lastOracle = null;
-            let firstFailedOracle = null;
-            let lastModule = null;
+            const missionSpecs =
+                Array.isArray(resumeCheckpoint?.missionSpecs) && resumeCheckpoint.missionSpecs.length
+                    ? resumeCheckpoint.missionSpecs
+                    : buildMissionSpecsFromBlueprint(bp, moduleName);
+            const missionRecordedValues = missionSpecs.map((_, idx) => {
+                const savedEntries = Array.isArray(resumeCheckpoint?.missionRecordedValues?.[idx])
+                    ? resumeCheckpoint.missionRecordedValues[idx]
+                    : [];
+                return new Map(savedEntries);
+            });
+            const replayEntries = Array.isArray(resumeCheckpoint?.replayEntries)
+                ? [...resumeCheckpoint.replayEntries]
+                : [];
+            let allCompiledOk =
+                resumeCheckpoint?.allCompiledOk !== undefined
+                    ? Boolean(resumeCheckpoint.allCompiledOk)
+                    : true;
+            let scoreSum = Number(resumeCheckpoint?.scoreSum ?? 0);
+            let lastOracle = resumeCheckpoint?.lastOracle || null;
+            let firstFailedOracle = resumeCheckpoint?.firstFailedOracle || null;
+            // Reset lastModule after a Settings reload so the next mission navigates out of /odoo/settings.
+            let lastModule = resumeCheckpoint ? null : null;
 
-            for (let mIdx = 0; mIdx < missionSpecs.length; mIdx++) {
+            const startPhase = resumeCheckpoint?.phase || "stage2";
+            const startMissionIdx =
+                startPhase === "stage2" && Number.isInteger(resumeCheckpoint?.missionIdx)
+                    ? Math.max(0, resumeCheckpoint.missionIdx)
+                    : startPhase === "stage4"
+                      ? missionSpecs.length
+                      : 0;
+
+            for (let mIdx = startMissionIdx; mIdx < missionSpecs.length; mIdx++) {
                 if (isAborted()) return;
+                const resumingThisMission =
+                    Boolean(resumeCheckpoint) &&
+                    startPhase === "stage2" &&
+                    mIdx === startMissionIdx;
                 const missionBp = missionSpecs[mIdx];
                 const recordedValues = missionRecordedValues[mIdx];
                 const missionPrefix =
@@ -7340,7 +7462,13 @@ export class AiSidebar extends Component {
                         : "";
                 const targetMod = String(missionBp.module || moduleName).trim().toLowerCase();
                 const missionApp = findAppForModule(apps, targetMod);
-                if ((mIdx === 0 || targetMod !== lastModule) && missionApp?.id && this.menuService?.selectMenu) {
+                if (
+                    !resumingThisMission &&
+                    (mIdx === 0 || targetMod !== lastModule) &&
+                    missionApp?.id &&
+                    this.menuService?.selectMenu
+                ) {
+                    await dismissOpenOdooModals();
                     updateHud(
                         `${missionPrefix}${this.translate("Stage 2/4: Exploring Odoo (step %s)...", 1)}`
                     );
@@ -7351,20 +7479,29 @@ export class AiSidebar extends Component {
                 }
 
                 // Stage 2: Autonomous in-browser DOM exploration for this mission
-                const rawSteps = [];
-                const history = [];
+                const rawSteps = resumingThisMission && Array.isArray(resumeCheckpoint.rawSteps)
+                    ? [...resumeCheckpoint.rawSteps]
+                    : [];
+                const history = resumingThisMission && Array.isArray(resumeCheckpoint.history)
+                    ? [...resumeCheckpoint.history]
+                    : [];
                 const maxExploreSteps = Math.min(
                     16,
                     Math.max(8, (missionBp.planned_outline || []).length + 6)
                 );
+                const startStepIdx =
+                    resumingThisMission && Number.isInteger(resumeCheckpoint.stepIdx)
+                        ? Math.max(0, resumeCheckpoint.stepIdx)
+                        : 0;
 
-                for (let stepIdx = 0; stepIdx < maxExploreSteps; stepIdx++) {
+                for (let stepIdx = startStepIdx; stepIdx < maxExploreSteps; stepIdx++) {
                     if (isAborted()) return;
                     updateHud(
                         `${missionPrefix}${this.translate("Stage 2/4: Exploring Odoo (step %s)...", stepIdx + 1)}`
                     );
                     const obs = await observeOdooScreenForCreator({
-                        includeScreenshot: stepIdx === 0 || stepIdx % 2 === 1,
+                        includeScreenshot:
+                            stepIdx === startStepIdx || stepIdx === 0 || stepIdx % 2 === 1,
                         currentModel: this.state.currentContext?.model || null,
                     });
                     if (isAborted()) return;
@@ -7409,11 +7546,91 @@ export class AiSidebar extends Component {
                     if (action.instruction) {
                         updateHud(`${missionPrefix}AI Creator · ${action.instruction}`);
                     }
+
+                    // If this click may trigger a full Odoo page reload (e.g. res.config.settings Save),
+                    // checkpoint progress in sessionStorage before clicking so onMounted resumes cleanly.
+                    const plannedCand =
+                        Number.isInteger(action.element_index) && obs?.elements?.[action.element_index]
+                            ? obs.elements[action.element_index]
+                            : null;
+                    const mayReload =
+                        action.action_type === "click" && isPotentialReloadAction(obs, plannedCand);
+                    let pageUnloading = false;
+                    const markUnloading = () => {
+                        pageUnloading = true;
+                    };
+                    if (mayReload) {
+                        const reloadModel =
+                            typeof obs.model === "string" && obs.model.includes(".") ? obs.model : null;
+                        const pendingStep = {
+                            action: "click",
+                            instruction:
+                                action.instruction ||
+                                `Click ${plannedCand?.label || plannedCand?.name || "Save"}`,
+                            model: reloadModel,
+                            field: null,
+                            target_key: plannedCand?.name || "form.save",
+                            label: plannedCand?.label || plannedCand?.name || "Save",
+                            kind: "button",
+                            value_mode: null,
+                            visual_checkpoint: true,
+                            visual_criteria:
+                                missionBp.business_oracle?.expected_visual_criteria || null,
+                            reference_screenshot: null,
+                            succeeded: true,
+                            backtracked: false,
+                        };
+                        const pendingHistory = {
+                            step_num: stepIdx + 1,
+                            action_type: "click",
+                            label: plannedCand?.label || "",
+                            value: null,
+                            succeeded: true,
+                            error: null,
+                        };
+                        saveAiCreatorReloadCheckpoint(
+                            {
+                                phase: "stage2",
+                                prompt,
+                                moduleName,
+                                bp,
+                                missionSpecs,
+                                missionIdx: mIdx,
+                                stepIdx: stepIdx + 1,
+                                rawSteps: [...rawSteps, pendingStep],
+                                history: [...history, pendingHistory],
+                                missionRecordedValues: missionRecordedValues.map((m) =>
+                                    Array.from(m.entries())
+                                ),
+                                replayEntries,
+                                allCompiledOk,
+                                scoreSum,
+                                lastOracle,
+                                firstFailedOracle,
+                                lastModule: null,
+                            },
+                            { scopeKey: checkpointScope }
+                        );
+                        globalThis.window?.addEventListener?.("beforeunload", markUnloading, { once: true });
+                        globalThis.window?.addEventListener?.("pagehide", markUnloading, { once: true });
+                    }
+
                     const exec = await executeCreatorDomAction(obs, action, {
                         showCursor: true,
                         isAborted,
+                        waitLoadingMs: mayReload ? 20000 : 5000,
                     });
-                    if (isAborted()) return;
+                    if (mayReload) {
+                        if (exec.succeeded && !pageUnloading) {
+                            await new Promise((r) => globalThis.setTimeout(r, 1200));
+                        }
+                        globalThis.window?.removeEventListener?.("beforeunload", markUnloading);
+                        globalThis.window?.removeEventListener?.("pagehide", markUnloading);
+                        if (!pageUnloading) {
+                            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+                        }
+                    }
+                    if (isAborted() || pageUnloading) return;
 
                     const cand = exec.candidate || {};
                     const stepAction =
@@ -7444,10 +7661,11 @@ export class AiSidebar extends Component {
                             ? "form.save"
                             : null);
 
-                    if (action.value) {
-                        if (cand.name) recordedValues.set(cand.name, action.value);
-                        if (targetKey) recordedValues.set(targetKey, action.value);
-                        if (cand.label) recordedValues.set(cand.label, action.value);
+                    const effectiveRecordedValue = exec.selectedLabel || action.value || null;
+                    if (effectiveRecordedValue) {
+                        if (cand.name) recordedValues.set(cand.name, effectiveRecordedValue);
+                        if (targetKey) recordedValues.set(targetKey, effectiveRecordedValue);
+                        if (cand.label) recordedValues.set(cand.label, effectiveRecordedValue);
                     }
 
                     let postScreenshot = null;
@@ -7567,11 +7785,17 @@ export class AiSidebar extends Component {
             updateHud(this.translate("Stage 4/4: Running fast verification test..."));
             let dryRunPassed = true;
             let dryRunError = null;
-            let selfHeals = 0;
-            let lastReplayModule = null;
-            let lastReplayMissionIdx = -1;
+            let selfHeals = Number(resumeCheckpoint?.selfHeals ?? 0);
+            let lastReplayModule = resumeCheckpoint?.lastReplayModule || null;
+            let lastReplayMissionIdx = Number.isInteger(resumeCheckpoint?.lastReplayMissionIdx)
+                ? resumeCheckpoint.lastReplayMissionIdx
+                : -1;
+            const startReplayIdx =
+                startPhase === "stage4" && Number.isInteger(resumeCheckpoint?.replayIdx)
+                    ? Math.max(0, resumeCheckpoint.replayIdx)
+                    : 0;
 
-            for (let i = 0; i < replayEntries.length; i++) {
+            for (let i = startReplayIdx; i < replayEntries.length; i++) {
                 if (isAborted()) return;
                 const entry = replayEntries[i];
                 const currentMissionBp = missionSpecs[entry.missionIdx] || bp;
@@ -7589,6 +7813,7 @@ export class AiSidebar extends Component {
                         replayApp?.id &&
                         this.menuService?.selectMenu
                     ) {
+                        await dismissOpenOdooModals();
                         await this.menuService.selectMenu(replayApp.id);
                         await new Promise((r) => globalThis.setTimeout(r, 900));
                         if (isAborted()) return;
@@ -7612,12 +7837,101 @@ export class AiSidebar extends Component {
                         mRecorded.get(st.target?.field) ??
                         mRecorded.get(st.target?.target_key) ??
                         mRecorded.get(st.target?.label);
+                    const nextStep = replayEntries[i + 1]?.step || null;
+                    const skipSplitAutoClick = Boolean(
+                        nextStep?.target?.action === "click" &&
+                            (nextStep?.target?.kind === "menu" ||
+                                nextStep?.target?.kind === "dropdown_item")
+                    );
+                    const mayReloadReplay =
+                        st?.target?.action === "click" &&
+                        isPotentialReloadAction(
+                            { model: st?.target?.model },
+                            {
+                                kind: "button",
+                                name: st?.target?.target_key,
+                                label: st?.target?.label,
+                            }
+                        );
+                    let replayUnloading = false;
+                    const markReplayUnloading = () => {
+                        replayUnloading = true;
+                    };
+                    if (mayReloadReplay) {
+                        saveAiCreatorReloadCheckpoint(
+                            {
+                                phase: "stage4",
+                                prompt,
+                                moduleName,
+                                bp,
+                                missionSpecs,
+                                missionIdx: missionSpecs.length,
+                                stepIdx: 0,
+                                replayIdx: i + 1,
+                                selfHeals,
+                                lastReplayModule,
+                                lastReplayMissionIdx,
+                                rawSteps: [],
+                                history: [],
+                                missionRecordedValues: missionRecordedValues.map((m) =>
+                                    Array.from(m.entries())
+                                ),
+                                replayEntries,
+                                allCompiledOk,
+                                scoreSum,
+                                lastOracle,
+                                firstFailedOracle,
+                                lastModule,
+                            },
+                            { scopeKey: checkpointScope }
+                        );
+                        globalThis.window?.addEventListener?.("beforeunload", markReplayUnloading, {
+                            once: true,
+                        });
+                        globalThis.window?.addEventListener?.("pagehide", markReplayUnloading, {
+                            once: true,
+                        });
+                    }
                     try {
-                        const ran = await executeCompiledStepInBrowser(st, val, { isAborted });
-                        if (isAborted() || ran === false) return;
+                        const ran = await executeCompiledStepInBrowser(st, val, {
+                            isAborted,
+                            waitLoadingMs: mayReloadReplay ? 20000 : 5000,
+                            skipSplitAutoClick,
+                        });
+                        if (mayReloadReplay) {
+                            if (ran !== false && !replayUnloading) {
+                                await new Promise((r) => globalThis.setTimeout(r, 1200));
+                            }
+                            globalThis.window?.removeEventListener?.(
+                                "beforeunload",
+                                markReplayUnloading
+                            );
+                            globalThis.window?.removeEventListener?.(
+                                "pagehide",
+                                markReplayUnloading
+                            );
+                            if (!replayUnloading) {
+                                clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+                            }
+                        }
+                        if (isAborted() || ran === false || replayUnloading) return;
                         stepOk = true;
                         break;
                     } catch (err) {
+                        if (mayReloadReplay) {
+                            globalThis.window?.removeEventListener?.(
+                                "beforeunload",
+                                markReplayUnloading
+                            );
+                            globalThis.window?.removeEventListener?.(
+                                "pagehide",
+                                markReplayUnloading
+                            );
+                            if (!replayUnloading) {
+                                clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+                            }
+                        }
+                        if (replayUnloading) return;
                         if (attempt >= 1 || selfHeals >= 3) {
                             dryRunError = err?.message || String(err);
                             break;
@@ -7758,6 +8072,8 @@ export class AiSidebar extends Component {
                 }
             }
 
+            await dismissOpenOdooModals();
+            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
             removeBlueCursor();
             removeCreatorHudPill();
             clearCreatorDomMarkers();
@@ -7785,6 +8101,8 @@ export class AiSidebar extends Component {
                 { type: verified ? "success" : "warning" }
             );
         } catch (err) {
+            await dismissOpenOdooModals();
+            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
             removeBlueCursor();
             removeCreatorHudPill();
             clearCreatorDomMarkers();
