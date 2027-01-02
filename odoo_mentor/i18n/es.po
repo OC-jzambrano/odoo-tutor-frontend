@@ -4200,3 +4200,9 @@ msgstr "Borrador sin título"
 #: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
 msgid "Pause or finish the active recording first."
 msgstr "Pausa o finaliza primero la grabación activa."
+
+#. module: odoo_mentor
+#. odoo-javascript
+#: code:odoo_mentor/static/src/webclient/sidebar/ai_sidebar.js:0
+msgid "Resuming AI Creator after page reload..."
+msgstr "Reanudando el Creador IA tras recargar la página..."

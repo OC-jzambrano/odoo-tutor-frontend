@@ -155,6 +155,7 @@ import {
     removeCreatorHudPill,
     saveAiCreatorReloadCheckpoint,
     setCreatorHudPill,
+    waitForLoadingHidden,
 } from "../../core/ai_creator_runner";
 import {
     buildTeamExportUrl,
@@ -929,7 +930,7 @@ export class AiSidebar extends Component {
             }
 
             this._restoreRecorderSession();
-            this._loadRecorderPermission();
+            this._recorderPermissionPromise = this._loadRecorderPermission();
             this._loadRecorderModuleOptions();
             this.state.breadcrumbPath = this._getCurrentBreadcrumbPath();
             this._scheduleOnboardingTimer(() => {
@@ -1212,16 +1213,25 @@ export class AiSidebar extends Component {
                 this._syncComposerDisabledState();
             });
 
-            const pendingCreatorCheckpoint = loadAiCreatorReloadCheckpoint();
+            const scopeKey = this._aiCreatorCheckpointScope();
+            const pendingCreatorCheckpoint = loadAiCreatorReloadCheckpoint({ scopeKey });
             if (pendingCreatorCheckpoint) {
-                this._aiCreatorResumeTimer = globalThis.setTimeout(() => {
+                this._aiCreatorResumeTimer = globalThis.setTimeout(async () => {
                     this._aiCreatorResumeTimer = null;
                     if (this._isUnmounted) return;
-                    const cp = loadAiCreatorReloadCheckpoint();
+                    try {
+                        await this._recorderPermissionPromise;
+                        await waitForLoadingHidden(8000);
+                    } catch {
+                        // ignore
+                    }
+                    if (this._isUnmounted) return;
+                    const cp = loadAiCreatorReloadCheckpoint({ scopeKey });
                     if (!cp) return;
-                    clearAiCreatorReloadCheckpoint();
+                    clearAiCreatorReloadCheckpoint({ scopeKey });
+                    if (!this.state.canSeeRecorderToggle) return;
                     this.runAiCreatorEndToEnd({ resumeCheckpoint: cp });
-                }, 1400);
+                }, 1200);
             }
         });
 
@@ -6148,42 +6158,53 @@ export class AiSidebar extends Component {
             this.notification.add(_t("Record at least one step before testing."), { type: "warning" });
             return;
         }
-        this._clearDryRunVisualTimers();
-        if (this.state.recorderStatus === "recording") {
-            await this.onRecorderPause();
-        }
-        // Clear any orphaned modal left open by prior exploration or editing.
-        await dismissOpenOdooModals();
-        // Auto-navigate to the exercise's starting app/module when the current screen is on a
-        // different model (e.g. starting Dry-Run right after a multi-module AI Creator run).
-        const firstStep = steps[0] || null;
-        const expectedFirstModel = String(firstStep?.target?.model || "").trim().toLowerCase();
-        const currentModel = String(this.state.currentContext?.model || "").trim().toLowerCase();
-        const startModule = inferStartingModuleForDryRun(this.state.recorderModule, firstStep);
-        const needsNav =
-            Boolean(startModule && startModule !== "general") &&
-            ((expectedFirstModel && currentModel && expectedFirstModel !== currentModel) ||
-                (!currentModel && Boolean(expectedFirstModel)));
-        if (needsNav && this.menuService?.selectMenu) {
-            const startApp = findAppForModule(this.menuService?.getApps?.() || [], startModule);
-            if (startApp?.id) {
-                try {
-                    await this.menuService.selectMenu(startApp.id);
-                    await new Promise((r) => globalThis.setTimeout(r, 750));
-                } catch (e) {
-                    console.warn("[AiSidebar] Dry-Run starting module navigation failed:", e);
+        if (this._dryRunStarting) return;
+        this._dryRunStarting = true;
+        try {
+            this._clearDryRunVisualTimers();
+            if (this.state.recorderStatus === "recording") {
+                await this.onRecorderPause();
+                if (this._isUnmounted) return;
+            }
+            // Clear any orphaned modal left open by prior exploration or editing.
+            await dismissOpenOdooModals();
+            if (this._isUnmounted) return;
+            // Auto-navigate to the exercise's starting app/module when the current app/model
+            // doesn't match Step 1 (works for both model-first and menu-first exercises).
+            const firstStep = steps[0] || null;
+            const expectedFirstModel = String(firstStep?.target?.model || "").trim().toLowerCase();
+            const liveCtx = this.contextService?.getContext?.() || this.state.currentContext || {};
+            const currentModel = String(liveCtx.model || "").trim().toLowerCase();
+            const startModule = inferStartingModuleForDryRun(this.state.recorderModule, firstStep);
+            if (startModule && startModule !== "general" && this.menuService?.selectMenu) {
+                const startApp = findAppForModule(this.menuService?.getApps?.() || [], startModule);
+                const currentApp = this.menuService?.getCurrentApp?.() || null;
+                const wrongApp = Boolean(startApp?.id && currentApp?.id && currentApp.id !== startApp.id);
+                const wrongModel = Boolean(expectedFirstModel && currentModel !== expectedFirstModel);
+                if (startApp?.id && (wrongApp || wrongModel)) {
+                    try {
+                        await this.menuService.selectMenu(startApp.id);
+                        await new Promise((r) => globalThis.setTimeout(r, 750));
+                        if (this._isUnmounted) return;
+                    } catch (e) {
+                        console.warn("[AiSidebar] Dry-Run starting module navigation failed:", e);
+                    }
                 }
             }
+            if (this._isUnmounted) return;
+            this.state.dryRunActive = true;
+            this.state.dryRunPaused = false;
+            this.state.dryRunStepIndex = 0;
+            this.state.dryRunEditStepId = null;
+            this.state.dryRunSkippedPromptStepId = null;
+            this.state.dryRunSkippedPromptStepNumber = null;
+            this._attachDryRunListeners();
+            await this.hideSidebar();
+            if (this._isUnmounted) return;
+            this._emitDryRunState();
+        } finally {
+            this._dryRunStarting = false;
         }
-        this.state.dryRunActive = true;
-        this.state.dryRunPaused = false;
-        this.state.dryRunStepIndex = 0;
-        this.state.dryRunEditStepId = null;
-        this.state.dryRunSkippedPromptStepId = null;
-        this.state.dryRunSkippedPromptStepNumber = null;
-        this._attachDryRunListeners();
-        await this.hideSidebar();
-        this._emitDryRunState();
     }
 
     async onRecorderResumeDryRun() {
@@ -7202,15 +7223,26 @@ export class AiSidebar extends Component {
         return "";
     }
 
-    stopAiCreatorRun({ preserveCheckpoint = false } = {}) {
+    _aiCreatorCheckpointScope() {
+        const sess = (globalThis.odoo && globalThis.odoo.session_info) || {};
+        const db = sess.db || "default_db";
+        const uid = sess.uid || user?.userId || user?.context?.uid || "anon";
+        return `${db}:${uid}`;
+    }
+
+    stopAiCreatorRun(opts = null) {
+        const preserveCheckpoint =
+            Boolean(opts && !(opts instanceof Event) && opts.preserveCheckpoint);
         if (!preserveCheckpoint) {
-            clearAiCreatorReloadCheckpoint();
+            clearAiCreatorReloadCheckpoint({ scopeKey: this._aiCreatorCheckpointScope() });
         }
         this._aiCreatorRequestSeq = (this._aiCreatorRequestSeq || 0) + 1;
         this._aiCreatorAbort = true;
-        this.state.aiCreatorRunning = false;
-        this.state.aiCreatorLoading = false;
-        this.state.aiCreatorStatusText = "";
+        if (!this._isUnmounted) {
+            this.state.aiCreatorRunning = false;
+            this.state.aiCreatorLoading = false;
+            this.state.aiCreatorStatusText = "";
+        }
         removeBlueCursor();
         removeCreatorHudPill();
         clearCreatorDomMarkers();
@@ -7389,8 +7421,14 @@ export class AiSidebar extends Component {
         this.state.recorderReviewTab = false;
     }
 
-    async runAiCreatorEndToEnd({ resumeCheckpoint = null } = {}) {
-        if (!resumeCheckpoint && !this.state.canSeeRecorderToggle) return;
+    async runAiCreatorEndToEnd(opts = null) {
+        const resumeCheckpoint =
+            opts && !(opts instanceof Event) ? opts.resumeCheckpoint || null : null;
+        const checkpointScope = this._aiCreatorCheckpointScope();
+        if (!this.state.canSeeRecorderToggle) {
+            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+            return;
+        }
         if (this.state.recorderStatus === "recording") {
             this.notification?.add?.(
                 this.translate("Stop the active recording before loading a blueprint."),
@@ -7483,9 +7521,12 @@ export class AiSidebar extends Component {
                 Array.isArray(resumeCheckpoint?.missionSpecs) && resumeCheckpoint.missionSpecs.length
                     ? resumeCheckpoint.missionSpecs
                     : buildMissionSpecsFromBlueprint(bp, moduleName);
-            const missionRecordedValues = Array.isArray(resumeCheckpoint?.missionRecordedValues)
-                ? resumeCheckpoint.missionRecordedValues.map((entries) => new Map(entries || []))
-                : missionSpecs.map(() => new Map());
+            const missionRecordedValues = missionSpecs.map((_, idx) => {
+                const savedEntries = Array.isArray(resumeCheckpoint?.missionRecordedValues?.[idx])
+                    ? resumeCheckpoint.missionRecordedValues[idx]
+                    : [];
+                return new Map(savedEntries);
+            });
             const replayEntries = Array.isArray(resumeCheckpoint?.replayEntries)
                 ? [...resumeCheckpoint.replayEntries]
                 : [];
@@ -7496,7 +7537,8 @@ export class AiSidebar extends Component {
             let scoreSum = Number(resumeCheckpoint?.scoreSum ?? 0);
             let lastOracle = resumeCheckpoint?.lastOracle || null;
             let firstFailedOracle = resumeCheckpoint?.firstFailedOracle || null;
-            let lastModule = resumeCheckpoint?.lastModule || null;
+            // Reset lastModule after a Settings reload so the next mission navigates out of /odoo/settings.
+            let lastModule = resumeCheckpoint ? null : null;
 
             const startPhase = resumeCheckpoint?.phase || "stage2";
             const startMissionIdx =
@@ -7558,7 +7600,8 @@ export class AiSidebar extends Component {
                         `${missionPrefix}${this.translate("Stage 2/4: Exploring Odoo (step %s)...", stepIdx + 1)}`
                     );
                     const obs = await observeOdooScreenForCreator({
-                        includeScreenshot: stepIdx === 0 || stepIdx % 2 === 1,
+                        includeScreenshot:
+                            stepIdx === startStepIdx || stepIdx === 0 || stepIdx % 2 === 1,
                         currentModel: this.state.currentContext?.model || null,
                     });
                     if (isAborted()) return;
@@ -7612,6 +7655,10 @@ export class AiSidebar extends Component {
                             : null;
                     const mayReload =
                         action.action_type === "click" && isPotentialReloadAction(obs, plannedCand);
+                    let pageUnloading = false;
+                    const markUnloading = () => {
+                        pageUnloading = true;
+                    };
                     if (mayReload) {
                         const reloadModel =
                             typeof obs.model === "string" && obs.model.includes(".") ? obs.model : null;
@@ -7641,34 +7688,49 @@ export class AiSidebar extends Component {
                             succeeded: true,
                             error: null,
                         };
-                        saveAiCreatorReloadCheckpoint({
-                            phase: "stage2",
-                            prompt,
-                            moduleName,
-                            bp,
-                            missionSpecs,
-                            missionIdx: mIdx,
-                            stepIdx: stepIdx + 1,
-                            rawSteps: [...rawSteps, pendingStep],
-                            history: [...history, pendingHistory],
-                            missionRecordedValues: missionRecordedValues.map((m) => Array.from(m.entries())),
-                            replayEntries,
-                            allCompiledOk,
-                            scoreSum,
-                            lastOracle,
-                            firstFailedOracle,
-                            lastModule,
-                        });
+                        saveAiCreatorReloadCheckpoint(
+                            {
+                                phase: "stage2",
+                                prompt,
+                                moduleName,
+                                bp,
+                                missionSpecs,
+                                missionIdx: mIdx,
+                                stepIdx: stepIdx + 1,
+                                rawSteps: [...rawSteps, pendingStep],
+                                history: [...history, pendingHistory],
+                                missionRecordedValues: missionRecordedValues.map((m) =>
+                                    Array.from(m.entries())
+                                ),
+                                replayEntries,
+                                allCompiledOk,
+                                scoreSum,
+                                lastOracle,
+                                firstFailedOracle,
+                                lastModule: null,
+                            },
+                            { scopeKey: checkpointScope }
+                        );
+                        globalThis.window?.addEventListener?.("beforeunload", markUnloading, { once: true });
+                        globalThis.window?.addEventListener?.("pagehide", markUnloading, { once: true });
                     }
 
                     const exec = await executeCreatorDomAction(obs, action, {
                         showCursor: true,
                         isAborted,
+                        waitLoadingMs: mayReload ? 20000 : 5000,
                     });
                     if (mayReload) {
-                        clearAiCreatorReloadCheckpoint();
+                        if (exec.succeeded && !pageUnloading) {
+                            await new Promise((r) => globalThis.setTimeout(r, 1200));
+                        }
+                        globalThis.window?.removeEventListener?.("beforeunload", markUnloading);
+                        globalThis.window?.removeEventListener?.("pagehide", markUnloading);
+                        if (!pageUnloading) {
+                            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+                        }
                     }
-                    if (isAborted()) return;
+                    if (isAborted() || pageUnloading) return;
 
                     const cand = exec.candidate || {};
                     const stepAction =
@@ -7699,10 +7761,11 @@ export class AiSidebar extends Component {
                             ? "form.save"
                             : null);
 
-                    if (action.value) {
-                        if (cand.name) recordedValues.set(cand.name, action.value);
-                        if (targetKey) recordedValues.set(targetKey, action.value);
-                        if (cand.label) recordedValues.set(cand.label, action.value);
+                    const effectiveRecordedValue = exec.selectedLabel || action.value || null;
+                    if (effectiveRecordedValue) {
+                        if (cand.name) recordedValues.set(cand.name, effectiveRecordedValue);
+                        if (targetKey) recordedValues.set(targetKey, effectiveRecordedValue);
+                        if (cand.label) recordedValues.set(cand.label, effectiveRecordedValue);
                     }
 
                     let postScreenshot = null;
@@ -7822,9 +7885,11 @@ export class AiSidebar extends Component {
             updateHud(this.translate("Stage 4/4: Running fast verification test..."));
             let dryRunPassed = true;
             let dryRunError = null;
-            let selfHeals = 0;
-            let lastReplayModule = null;
-            let lastReplayMissionIdx = -1;
+            let selfHeals = Number(resumeCheckpoint?.selfHeals ?? 0);
+            let lastReplayModule = resumeCheckpoint?.lastReplayModule || null;
+            let lastReplayMissionIdx = Number.isInteger(resumeCheckpoint?.lastReplayMissionIdx)
+                ? resumeCheckpoint.lastReplayMissionIdx
+                : -1;
             const startReplayIdx =
                 startPhase === "stage4" && Number.isInteger(resumeCheckpoint?.replayIdx)
                     ? Math.max(0, resumeCheckpoint.replayIdx)
@@ -7872,40 +7937,101 @@ export class AiSidebar extends Component {
                         mRecorded.get(st.target?.field) ??
                         mRecorded.get(st.target?.target_key) ??
                         mRecorded.get(st.target?.label);
+                    const nextStep = replayEntries[i + 1]?.step || null;
+                    const skipSplitAutoClick = Boolean(
+                        nextStep?.target?.action === "click" &&
+                            (nextStep?.target?.kind === "menu" ||
+                                nextStep?.target?.kind === "dropdown_item")
+                    );
                     const mayReloadReplay =
                         st?.target?.action === "click" &&
-                        String(st?.target?.model || "").toLowerCase() === "res.config.settings" &&
-                        /save|guardar|execute|apply|aplicar/i.test(
-                            `${st?.target?.target_key || ""} ${st?.target?.label || ""}`
+                        isPotentialReloadAction(
+                            { model: st?.target?.model },
+                            {
+                                kind: "button",
+                                name: st?.target?.target_key,
+                                label: st?.target?.label,
+                            }
                         );
+                    let replayUnloading = false;
+                    const markReplayUnloading = () => {
+                        replayUnloading = true;
+                    };
                     if (mayReloadReplay) {
-                        saveAiCreatorReloadCheckpoint({
-                            phase: "stage4",
-                            prompt,
-                            moduleName,
-                            bp,
-                            missionSpecs,
-                            missionIdx: missionSpecs.length,
-                            stepIdx: 0,
-                            replayIdx: i + 1,
-                            rawSteps: [],
-                            history: [],
-                            missionRecordedValues: missionRecordedValues.map((m) => Array.from(m.entries())),
-                            replayEntries,
-                            allCompiledOk,
-                            scoreSum,
-                            lastOracle,
-                            firstFailedOracle,
-                            lastModule,
+                        saveAiCreatorReloadCheckpoint(
+                            {
+                                phase: "stage4",
+                                prompt,
+                                moduleName,
+                                bp,
+                                missionSpecs,
+                                missionIdx: missionSpecs.length,
+                                stepIdx: 0,
+                                replayIdx: i + 1,
+                                selfHeals,
+                                lastReplayModule,
+                                lastReplayMissionIdx,
+                                rawSteps: [],
+                                history: [],
+                                missionRecordedValues: missionRecordedValues.map((m) =>
+                                    Array.from(m.entries())
+                                ),
+                                replayEntries,
+                                allCompiledOk,
+                                scoreSum,
+                                lastOracle,
+                                firstFailedOracle,
+                                lastModule,
+                            },
+                            { scopeKey: checkpointScope }
+                        );
+                        globalThis.window?.addEventListener?.("beforeunload", markReplayUnloading, {
+                            once: true,
+                        });
+                        globalThis.window?.addEventListener?.("pagehide", markReplayUnloading, {
+                            once: true,
                         });
                     }
                     try {
-                        await executeCompiledStepInBrowser(st, val, { isAborted });
-                        if (mayReloadReplay) clearAiCreatorReloadCheckpoint();
+                        const ran = await executeCompiledStepInBrowser(st, val, {
+                            isAborted,
+                            waitLoadingMs: mayReloadReplay ? 20000 : 5000,
+                            skipSplitAutoClick,
+                        });
+                        if (mayReloadReplay) {
+                            if (ran !== false && !replayUnloading) {
+                                await new Promise((r) => globalThis.setTimeout(r, 1200));
+                            }
+                            globalThis.window?.removeEventListener?.(
+                                "beforeunload",
+                                markReplayUnloading
+                            );
+                            globalThis.window?.removeEventListener?.(
+                                "pagehide",
+                                markReplayUnloading
+                            );
+                            if (!replayUnloading) {
+                                clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+                            }
+                        }
+                        if (isAborted() || ran === false || replayUnloading) return;
                         stepOk = true;
                         break;
                     } catch (err) {
-                        if (mayReloadReplay) clearAiCreatorReloadCheckpoint();
+                        if (mayReloadReplay) {
+                            globalThis.window?.removeEventListener?.(
+                                "beforeunload",
+                                markReplayUnloading
+                            );
+                            globalThis.window?.removeEventListener?.(
+                                "pagehide",
+                                markReplayUnloading
+                            );
+                            if (!replayUnloading) {
+                                clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
+                            }
+                        }
+                        if (replayUnloading) return;
                         if (attempt >= 1 || selfHeals >= 3) {
                             dryRunError = err?.message || String(err);
                             break;
@@ -8029,7 +8155,7 @@ export class AiSidebar extends Component {
             }
 
             await dismissOpenOdooModals();
-            clearAiCreatorReloadCheckpoint();
+            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
             removeBlueCursor();
             removeCreatorHudPill();
             clearCreatorDomMarkers();
@@ -8058,7 +8184,7 @@ export class AiSidebar extends Component {
             );
         } catch (err) {
             await dismissOpenOdooModals();
-            clearAiCreatorReloadCheckpoint();
+            clearAiCreatorReloadCheckpoint({ scopeKey: checkpointScope });
             removeBlueCursor();
             removeCreatorHudPill();
             clearCreatorDomMarkers();

@@ -77,7 +77,7 @@ function findLabelForInput(scope, input) {
     );
 }
 
-function waitForLoadingHidden(timeoutMs = 5000) {
+export function waitForLoadingHidden(timeoutMs = 5000) {
     const doc = globalThis.document;
     if (!doc) return Promise.resolve();
     const start = Date.now();
@@ -492,7 +492,16 @@ export async function observeOdooScreenForCreator({
 
     const statusPills = Array.from(
         doc.querySelectorAll(".o_statusbar_status button, .o_statusbar_status .o_arrow_button"),
-        (el) => cleanText(el.textContent, 40)
+        (el) => {
+            const txt = cleanText(el.textContent, 40);
+            if (!txt) return "";
+            const isCurrent =
+                el.classList?.contains("o_arrow_button_current") ||
+                el.classList?.contains("btn-primary") ||
+                el.getAttribute?.("aria-checked") === "true" ||
+                el.getAttribute?.("aria-current") === "step";
+            return isCurrent ? `[active] ${txt}` : txt;
+        }
     )
         .filter(Boolean)
         .slice(0, 12);
@@ -554,7 +563,7 @@ function resolveEditableInput(el, opts = {}) {
     return null;
 }
 
-function setNativeInputValue(el, value) {
+function setNativeInputValue(el, value, { dispatchChange = true } = {}) {
     const strVal = String(value ?? "");
     const tag = String(el?.tagName || "").toUpperCase();
     const win = el?.ownerDocument?.defaultView || globalThis.window;
@@ -585,9 +594,36 @@ function setNativeInputValue(el, value) {
     const EventCtor = globalThis.Event;
     if (wrote && EventCtor && el?.dispatchEvent) {
         el.dispatchEvent(new EventCtor("input", { bubbles: true }));
-        el.dispatchEvent(new EventCtor("change", { bubbles: true }));
+        if (dispatchChange) {
+            el.dispatchEvent(new EventCtor("change", { bubbles: true }));
+        }
     }
     return wrote;
+}
+
+const M2O_OPTION_SELECTOR =
+    ".o-autocomplete--dropdown-item a, .o-autocomplete--dropdown-item, .o-autocomplete .dropdown-item, .ui-autocomplete .ui-menu-item a";
+
+function isSelectableM2oOption(el) {
+    if (!el || isTutorElement(el) || !isElementVisible(el)) return false;
+    if (
+        el.closest?.(".o_m2o_dropdown_option, .o_m2o_no_result, .o_m2o_start_typing") ||
+        el.classList?.contains("o_m2o_dropdown_option") ||
+        el.classList?.contains("o_m2o_no_result") ||
+        el.classList?.contains("o_m2o_start_typing")
+    ) {
+        return false;
+    }
+    const txt = cleanText(el.textContent, 120);
+    if (!txt) return false;
+    if (
+        /^(search more|create\b|create and edit|buscar más|crear\b|no records|sin resultados|start typing|empieza a escribir)/i.test(
+            txt
+        )
+    ) {
+        return false;
+    }
+    return true;
 }
 
 async function dismissOdooErrorModalIfPresent() {
@@ -614,9 +650,11 @@ export async function dismissOpenOdooModals({ maxAttempts = 3, doc = globalThis.
     if (!doc) return 0;
     let dismissed = 0;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-        const modal = Array.from(
+        const visibleModals = Array.from(
             doc.querySelectorAll(".modal.show .modal-content, .o_dialog .modal-content")
-        ).find((m) => !isTutorElement(m) && isElementVisible(m));
+        ).filter((m) => !isTutorElement(m) && isElementVisible(m));
+        // Always dismiss the topmost (last in DOM order) modal first.
+        const modal = visibleModals[visibleModals.length - 1] || null;
         if (!modal) break;
 
         const dismissBtn =
@@ -624,9 +662,17 @@ export async function dismissOpenOdooModals({ maxAttempts = 3, doc = globalThis.
                 (btn) =>
                     !isTutorElement(btn) &&
                     isElementVisible(btn) &&
+                    (btn.classList.contains("o_form_button_cancel") ||
+                        /^(discard|descartar)$/i.test(
+                            cleanText(btn.textContent || btn.getAttribute("aria-label"), 40)
+                        ))
+            ) ||
+            Array.from(modal.querySelectorAll(".modal-footer button, .modal-header button")).find(
+                (btn) =>
+                    !isTutorElement(btn) &&
+                    isElementVisible(btn) &&
                     (btn.classList.contains("btn-close") ||
-                        btn.classList.contains("o_form_button_cancel") ||
-                        /^(discard|cancel|close|descartar|cancelar|cerrar)$/i.test(
+                        /^(cancel|close|cancelar|cerrar)$/i.test(
                             cleanText(btn.textContent || btn.getAttribute("aria-label"), 40)
                         ))
             ) ||
@@ -636,7 +682,11 @@ export async function dismissOpenOdooModals({ maxAttempts = 3, doc = globalThis.
         if (dismissBtn && isElementVisible(dismissBtn)) {
             dismissBtn.click();
         } else if (globalThis.KeyboardEvent) {
-            doc.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            // Dispatch Escape on the modal (or focused child) so Owl hotkeyService handles it.
+            const escTarget = modal.querySelector?.(":focus") || modal;
+            escTarget.dispatchEvent?.(
+                new globalThis.KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+            );
         } else {
             break;
         }
@@ -652,7 +702,7 @@ export async function dismissOpenOdooModals({ maxAttempts = 3, doc = globalThis.
 export async function executeCreatorDomAction(
     observation,
     action,
-    { showCursor = true, isAborted = null } = {}
+    { showCursor = true, isAborted = null, waitLoadingMs = 5000 } = {}
 ) {
     const doc = globalThis.document;
     const idx = action?.element_index;
@@ -716,12 +766,13 @@ export async function executeCreatorDomAction(
         return { succeeded: false, error: "Aborted", candidate };
     }
 
+    let selectedLabel = null;
     try {
         if (actionType === "click") {
             const isKanbanAdd = Boolean(el.closest(".o_kanban_quick_create") && el.classList.contains("o_kanban_add"));
             el.click();
             await sleep(candidate.kind === "button" ? 1100 : 700);
-            await waitForLoadingHidden(5000);
+            await waitForLoadingHidden(waitLoadingMs);
             await sleep(250);
             if (isKanbanAdd) {
                 const quickCreate = doc.querySelector(".o_kanban_quick_create");
@@ -749,27 +800,22 @@ export async function executeCreatorDomAction(
             resolvedTarget.focus?.();
             resolvedTarget.click?.();
             if (action.value) {
-                setNativeInputValue(resolvedTarget, action.value);
+                setNativeInputValue(resolvedTarget, action.value, { dispatchChange: false });
+            } else if (action.value === "" && resolvedTarget.value) {
+                // Explicitly clear pre-filled M2O inputs when empty string requests any demo record.
+                setNativeInputValue(resolvedTarget, "", { dispatchChange: false });
             }
             await sleep(650);
             if (isAborted?.()) {
                 return { succeeded: false, error: "Aborted", candidate };
             }
             const querySelectableM2oOptions = () =>
-                Array.from(
-                    doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
-                ).filter(
-                    (o) =>
-                        !isTutorElement(o) &&
-                        isElementVisible(o) &&
-                        !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
-                );
+                Array.from(doc.querySelectorAll(M2O_OPTION_SELECTOR)).filter(isSelectableM2oOption);
             let opts = querySelectableM2oOptions();
             if (!opts.length && action.value) {
                 // Typed search matched no existing record — clear to pick the first real demo record
                 // instead of blindly pressing ArrowDown+Enter into "Create and Edit...".
-                setNativeInputValue(resolvedTarget, "");
-                resolvedTarget.click?.();
+                setNativeInputValue(resolvedTarget, "", { dispatchChange: false });
                 await sleep(550);
                 if (isAborted?.()) {
                     return { succeeded: false, error: "Aborted", candidate };
@@ -777,6 +823,7 @@ export async function executeCreatorDomAction(
                 opts = querySelectableM2oOptions();
             }
             if (opts[0]) {
+                selectedLabel = cleanText(opts[0].textContent, 120) || null;
                 if (showCursor) await showBlueCursorRipple(opts[0], { isAborted });
                 if (isAborted?.()) {
                     return { succeeded: false, error: "Aborted", candidate };
@@ -808,13 +855,17 @@ export async function executeCreatorDomAction(
     if (errText) {
         return { succeeded: false, error: errText, candidate };
     }
-    return { succeeded: true, error: null, candidate };
+    return { succeeded: true, error: null, candidate, selectedLabel };
 }
 
 /**
  * Execute a single compiled step in-browser with the blue cursor + click ripple (fast Stage 4 verification).
  */
-export async function executeCompiledStepInBrowser(step, recordedValue, { isAborted = null } = {}) {
+export async function executeCompiledStepInBrowser(
+    step,
+    recordedValue,
+    { isAborted = null, waitLoadingMs = 5000, skipSplitAutoClick = false } = {}
+) {
     const doc = globalThis.document;
     if (!doc || !step || isAborted?.()) return false;
     const t = step.target || {};
@@ -830,14 +881,23 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
     if (t.action === "change" && field) {
         let widget = null;
         for (const sc of scopes) {
-            widget = Array.from(sc.querySelectorAll(".o_field_widget[name]")).find(
-                (w) => w.getAttribute("name") === field && !isTutorElement(w) && isElementVisible(w)
-            );
+            // Prioritize inline One2Many selected row fields (e.g. BoM/MO component product_id)
+            // before matching header fields with the same name.
+            widget =
+                Array.from(sc.querySelectorAll("tr.o_selected_row .o_field_widget[name]")).find(
+                    (w) => w.getAttribute("name") === field && !isTutorElement(w) && isElementVisible(w)
+                ) ||
+                Array.from(sc.querySelectorAll(".o_field_widget[name]")).find(
+                    (w) => w.getAttribute("name") === field && !isTutorElement(w) && isElementVisible(w)
+                );
             if (widget) break;
         }
-        const inp = widget?.querySelector("input, textarea, select");
+        const inp = findOwnWidgetInput(widget) || widget?.querySelector("input, textarea, select");
         if (!inp || !isElementVisible(inp)) {
             throw new Error(`Field "${field}" not visible`);
+        }
+        if (isSensitiveCreatorField(widget, inp)) {
+            throw new Error(`Refusing to fill sensitive field "${field}"`);
         }
         await showBlueCursorRipple(inp, { isAborted });
         if (isAborted?.()) return false;
@@ -855,26 +915,25 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
         } else if (isM2o) {
             inp.focus?.();
             inp.click?.();
-            if (val && val !== "Demo Value") setNativeInputValue(inp, val);
+            if (val && val !== "Demo Value") {
+                setNativeInputValue(inp, val, { dispatchChange: false });
+            } else if (inp.value) {
+                setNativeInputValue(inp, "", { dispatchChange: false });
+            }
             await sleep(650);
+            if (isAborted?.()) return false;
             const findM2oOpt = () =>
-                Array.from(
-                    doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
-                ).find(
-                    (o) =>
-                        !isTutorElement(o) &&
-                        isElementVisible(o) &&
-                        !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
-                );
+                Array.from(doc.querySelectorAll(M2O_OPTION_SELECTOR)).find(isSelectableM2oOption);
             let opt = findM2oOpt();
             if (!opt && val && val !== "Demo Value") {
-                setNativeInputValue(inp, "");
-                inp.click?.();
+                setNativeInputValue(inp, "", { dispatchChange: false });
                 await sleep(550);
+                if (isAborted?.()) return false;
                 opt = findM2oOpt();
             }
             if (opt) {
                 await showBlueCursorRipple(opt, { isAborted });
+                if (isAborted?.()) return false;
                 opt.click();
             } else {
                 throw new Error(`No selectable option for many2one field "${field}"`);
@@ -953,21 +1012,29 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
     if (isAborted?.()) return false;
     targetEl.click();
     await sleep(850);
-    await waitForLoadingHidden(5000);
+    await waitForLoadingHidden(waitLoadingMs);
     await sleep(250);
     // Odoo 20 split-button "New" (e.g. Sales Quotations): clicking opens a dropdown instead of a form.
-    if (key === "list.create" && !doc.querySelector(".o_form_view")) {
+    if (
+        key === "list.create" &&
+        !skipSplitAutoClick &&
+        !doc.querySelector(".o_form_view, .o_kanban_quick_create, .modal.show, .o_dialog")
+    ) {
         const splitItem = Array.from(
             doc.querySelectorAll(
                 ".o-dropdown--menu .o-dropdown-item, .o-dropdown--menu .dropdown-item, .dropdown-menu.show .dropdown-item"
             )
-        ).find((el) => !isTutorElement(el) && isElementVisible(el));
+        ).find(
+            (el) =>
+                isUsableDropdownItem(el) &&
+                !el.closest?.(".o_main_navbar, .o_menu_systray, .o-autocomplete--dropdown-menu")
+        );
         if (splitItem) {
             await showBlueCursorRipple(splitItem, { isAborted });
             if (isAborted?.()) return false;
             splitItem.click();
             await sleep(850);
-            await waitForLoadingHidden(5000);
+            await waitForLoadingHidden(waitLoadingMs);
             await sleep(250);
         }
     }
@@ -1106,7 +1173,7 @@ export function isPotentialReloadAction(obs, candidate) {
             return (
                 name === "execute" ||
                 name === "form.save" ||
-                /^(save|guardar|apply|aplicar)$/.test(label)
+                /^(save|guardar|apply|aplicar)\b/i.test(label)
             );
         }
     }
@@ -1116,7 +1183,27 @@ export function isPotentialReloadAction(obs, candidate) {
     return false;
 }
 
-export function saveAiCreatorReloadCheckpoint(payload, storage = globalThis.sessionStorage) {
+function resolveCheckpointStorageKey(scopeKey) {
+    const cleanScope = String(scopeKey || "").trim();
+    return cleanScope
+        ? `${AI_CREATOR_RELOAD_CHECKPOINT_KEY}:${cleanScope}`
+        : AI_CREATOR_RELOAD_CHECKPOINT_KEY;
+}
+
+function normalizeCheckpointOpts(storageOrOpts) {
+    if (storageOrOpts && typeof storageOrOpts.getItem === "function") {
+        return { storage: storageOrOpts, scopeKey: "", nowMs: Date.now() };
+    }
+    const opts = storageOrOpts && typeof storageOrOpts === "object" ? storageOrOpts : {};
+    return {
+        storage: opts.storage ?? globalThis.sessionStorage,
+        scopeKey: String(opts.scopeKey || "").trim(),
+        nowMs: opts.nowMs ?? Date.now(),
+    };
+}
+
+export function saveAiCreatorReloadCheckpoint(payload, storageOrOpts = globalThis.sessionStorage) {
+    const { storage, scopeKey } = normalizeCheckpointOpts(storageOrOpts);
     if (!storage || !payload || typeof payload !== "object") return false;
     try {
         const sanitizedRawSteps = Array.isArray(payload.rawSteps)
@@ -1130,11 +1217,12 @@ export function saveAiCreatorReloadCheckpoint(payload, storage = globalThis.sess
             : [];
         const record = {
             ...payload,
+            scopeKey: scopeKey || String(payload.scopeKey || "").trim(),
             savedAt: Date.now(),
             rawSteps: sanitizedRawSteps,
             replayEntries: sanitizedReplay,
         };
-        storage.setItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY, JSON.stringify(record));
+        storage.setItem(resolveCheckpointStorageKey(record.scopeKey), JSON.stringify(record));
         return true;
     } catch {
         return false;
@@ -1142,27 +1230,33 @@ export function saveAiCreatorReloadCheckpoint(payload, storage = globalThis.sess
 }
 
 export function loadAiCreatorReloadCheckpoint(
-    storage = globalThis.sessionStorage,
-    nowMs = Date.now()
+    storageOrOpts = globalThis.sessionStorage,
+    legacyNowMs = undefined
 ) {
+    const { storage, scopeKey, nowMs: optNowMs } = normalizeCheckpointOpts(storageOrOpts);
+    const nowMs = legacyNowMs ?? optNowMs;
     if (!storage) return null;
+    const key = resolveCheckpointStorageKey(scopeKey);
     try {
-        const raw = storage.getItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+        const raw = storage.getItem(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || !parsed.bp || !Array.isArray(parsed.missionSpecs)) {
-            storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+        const validPhase = parsed?.phase === "stage2" || parsed?.phase === "stage4";
+        const validSpecs = Array.isArray(parsed?.missionSpecs) && parsed.missionSpecs.length > 0;
+        const validScope = !scopeKey || String(parsed?.scopeKey || "") === scopeKey;
+        if (!parsed || typeof parsed !== "object" || !parsed.bp || !validSpecs || !validPhase || !validScope) {
+            storage.removeItem(key);
             return null;
         }
         const age = nowMs - Number(parsed.savedAt || 0);
         if (!Number.isFinite(age) || age < 0 || age > AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS) {
-            storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+            storage.removeItem(key);
             return null;
         }
         return parsed;
     } catch {
         try {
-            storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+            storage.removeItem(key);
         } catch {
             // ignore
         }
@@ -1170,10 +1264,11 @@ export function loadAiCreatorReloadCheckpoint(
     }
 }
 
-export function clearAiCreatorReloadCheckpoint(storage = globalThis.sessionStorage) {
+export function clearAiCreatorReloadCheckpoint(storageOrOpts = globalThis.sessionStorage) {
+    const { storage, scopeKey } = normalizeCheckpointOpts(storageOrOpts);
     if (!storage) return;
     try {
-        storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+        storage.removeItem(resolveCheckpointStorageKey(scopeKey));
     } catch {
         // ignore
     }
@@ -1194,8 +1289,6 @@ const MODEL_TO_MODULE_MAP = {
     "project.task": "project",
     "hr.employee": "hr",
     "hr.department": "hr",
-    "product.template": "sale",
-    "product.product": "sale",
 };
 
 /**
@@ -1215,7 +1308,7 @@ export function inferStartingModuleForDryRun(recorderModule, firstStep) {
     }
     if (stepModel && stepModel.includes(".")) {
         const prefix = stepModel.split(".")[0];
-        if (prefix && prefix !== "res" && prefix !== "ir") {
+        if (prefix && prefix !== "res" && prefix !== "ir" && prefix !== "product") {
             return prefix;
         }
     }
