@@ -522,7 +522,12 @@ function isUsableDropdownItem(el) {
 
 function findOwnWidgetInput(widget) {
     if (!widget) return null;
-    for (const inp of widget.querySelectorAll("input, textarea, select")) {
+    const rawList = widget.querySelectorAll?.("input, textarea, select");
+    const candidates =
+        rawList && rawList.length > 0
+            ? Array.from(rawList)
+            : [widget.querySelector?.("input, textarea, select")].filter(Boolean);
+    for (const inp of candidates) {
         if (!isElementVisible(inp)) continue;
         const owner = inp.closest?.(".o_field_widget[name]");
         if (!owner || owner === widget) return inp;
