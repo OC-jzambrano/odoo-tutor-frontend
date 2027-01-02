@@ -6681,7 +6681,7 @@
 #offcanvasAiSidebar .o_ai_rec_recent_badge.is-ai {
     background: var(--tutor-accent-soft);
     border-color: var(--tutor-accent-border);
-    color: var(--tutor-accent);
+    color: var(--tutor-accent-ink);
 }
 #offcanvasAiSidebar .o_ai_rec_recent_discard {
     flex: 0 0 auto;

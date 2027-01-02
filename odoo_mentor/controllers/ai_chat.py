@@ -1207,6 +1207,7 @@ class AiChatController(http.Controller):
         orm_oracle_passed=None,
         orm_oracle_detail=None,
         run_visual_oracle=True,
+        distill_exploration=None,
         **kwargs,
     ):
         """Proxy Stage 3 trace compilation + Business Visual Oracle for in-browser AI Creator."""
@@ -1246,7 +1247,19 @@ class AiChatController(http.Controller):
             payload["orm_oracle_passed"] = orm_oracle_passed
         if isinstance(orm_oracle_detail, str) and orm_oracle_detail.strip():
             payload["orm_oracle_detail"] = orm_oracle_detail.strip()[:400]
-        return self._ai_creator_json_proxy("compile", payload, timeout=(3, 60), ctx=ctx)
+        if isinstance(distill_exploration, bool):
+            payload["distill_exploration"] = distill_exploration
+        res = self._ai_creator_json_proxy("compile", payload, timeout=(3, 60), ctx=ctx)
+        if (
+            isinstance(distill_exploration, bool)
+            and isinstance(res, dict)
+            and res.get("status") == 422
+            and "distill_exploration" in str(res.get("error") or res.get("detail") or "")
+        ):
+            fallback_payload = dict(payload)
+            fallback_payload.pop("distill_exploration", None)
+            return self._ai_creator_json_proxy("compile", fallback_payload, timeout=(3, 60), ctx=ctx)
+        return res
 
     @http.route(
         "/ai_chat/recording_drafts/ai_creator/heal_step",
