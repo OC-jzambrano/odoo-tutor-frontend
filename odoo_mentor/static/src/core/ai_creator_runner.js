@@ -509,6 +509,17 @@ function resolveFillTarget(el, doc, { prevActive = null, allowActiveFallback = t
     return null;
 }
 
+function isUsableDropdownItem(el) {
+    if (!el || el.disabled) return false;
+    if (el.classList?.contains("disabled") || el.getAttribute?.("aria-disabled") === "true") {
+        return false;
+    }
+    if (el.closest?.(".o-autocomplete--dropdown-menu, .ui-autocomplete")) {
+        return false;
+    }
+    return true;
+}
+
 function findOwnWidgetInput(widget) {
     if (!widget) return null;
     for (const inp of widget.querySelectorAll("input, textarea, select")) {
