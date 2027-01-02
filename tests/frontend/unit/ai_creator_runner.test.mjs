@@ -387,6 +387,12 @@ describe("ai_creator_runner", () => {
         ).toBe(true);
         expect(
             isPotentialReloadAction(
+                { model: "res.config.settings" },
+                { kind: "button", name: null, label: "Save manually" }
+            )
+        ).toBe(true);
+        expect(
+            isPotentialReloadAction(
                 { model: "sale.order" },
                 { kind: "button", name: "form.save", label: "Save" }
             )
@@ -408,33 +414,37 @@ describe("ai_creator_runner", () => {
                     { missionIdx: 0, step: { id: "s1", reference_screenshot: "data:image/png;base64,HUGE" } },
                 ],
             },
-            storage
+            { storage, scopeKey: "db1:2" }
         );
         expect(saved).toBe(true);
 
-        const loaded = loadAiCreatorReloadCheckpoint(storage);
+        // Cross-user/db isolation: another user in the same tab cannot load db1:2's checkpoint
+        expect(loadAiCreatorReloadCheckpoint({ storage, scopeKey: "db1:99" })).toBeNull();
+
+        const loaded = loadAiCreatorReloadCheckpoint({ storage, scopeKey: "db1:2" });
         expect(loaded).not.toBeNull();
         expect(loaded.stepIdx).toBe(4);
         expect(loaded.rawSteps[0].reference_screenshot).toBeNull();
         expect(loaded.replayEntries[0].step.reference_screenshot).toBeNull();
 
         // Expired checkpoint is automatically dropped
-        const expired = loadAiCreatorReloadCheckpoint(
+        const expired = loadAiCreatorReloadCheckpoint({
             storage,
-            loaded.savedAt + AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS + 1000
-        );
+            scopeKey: "db1:2",
+            nowMs: loaded.savedAt + AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS + 1000,
+        });
         expect(expired).toBeNull();
         expect(mem.size).toBe(0);
 
         saveAiCreatorReloadCheckpoint(
-            { bp: { title: "X" }, missionSpecs: [] },
-            storage
+            { phase: "stage4", bp: { title: "X" }, missionSpecs: [{ title: "M1" }] },
+            { storage, scopeKey: "db1:2" }
         );
-        clearAiCreatorReloadCheckpoint(storage);
-        expect(loadAiCreatorReloadCheckpoint(storage)).toBeNull();
+        clearAiCreatorReloadCheckpoint({ storage, scopeKey: "db1:2" });
+        expect(loadAiCreatorReloadCheckpoint({ storage, scopeKey: "db1:2" })).toBeNull();
     });
 
-    it("infers starting module for Dry-Run from step 1 model or menu xmlid before falling back to draft module", () => {
+    it("infers starting module for Dry-Run from step 1 model or menu xmlid without overriding product module", () => {
         expect(
             inferStartingModuleForDryRun("sale", {
                 target: { model: "crm.lead", target_key: "list.create" },
@@ -450,32 +460,52 @@ describe("ai_creator_runner", () => {
                 target: { model: "res.config.settings", target_key: "form.save" },
             })
         ).toBe("purchase");
+        expect(
+            inferStartingModuleForDryRun("purchase", {
+                target: { model: "product.template", target_key: "list.create" },
+            })
+        ).toBe("purchase");
     });
 
-    it("dismisses orphaned non-tutor Odoo modals while leaving tutor elements untouched", async () => {
-        let modalVisible = true;
-        let clickedDiscard = false;
-        const discardBtn = {
-            textContent: "Descartar",
+    it("dismisses topmost stacked non-tutor Odoo modal first while leaving tutor elements untouched", async () => {
+        let bottomVisible = true;
+        let topVisible = true;
+        const clickOrder = [];
+        const makeBtn = (label, onClick) => ({
+            textContent: label,
             isConnected: true,
             classList: { contains: () => false },
             getAttribute: () => null,
             closest: () => null,
             getBoundingClientRect: () => ({ width: 80, height: 32 }),
-            click: () => {
-                clickedDiscard = true;
-                modalVisible = false;
-            },
-        };
-        const modal = {
+            click: onClick,
+        });
+        const bottomModal = {
             isConnected: true,
             closest: () => null,
-            getBoundingClientRect: () => (modalVisible ? { width: 600, height: 400 } : { width: 0, height: 0 }),
-            querySelectorAll: () => [discardBtn],
+            getBoundingClientRect: () => (bottomVisible ? { width: 600, height: 400 } : { width: 0, height: 0 }),
+            querySelectorAll: () => [
+                makeBtn("Descartar", () => {
+                    clickOrder.push("bottom");
+                    bottomVisible = false;
+                }),
+            ],
+            querySelector: () => null,
+        };
+        const topModal = {
+            isConnected: true,
+            closest: () => null,
+            getBoundingClientRect: () => (topVisible ? { width: 400, height: 220 } : { width: 0, height: 0 }),
+            querySelectorAll: () => [
+                makeBtn("Cancel", () => {
+                    clickOrder.push("top");
+                    topVisible = false;
+                }),
+            ],
             querySelector: () => null,
         };
         const fakeDoc = {
-            querySelectorAll: (sel) => (sel.includes(".modal-content") ? [modal] : []),
+            querySelectorAll: (sel) => (sel.includes(".modal-content") ? [bottomModal, topModal] : []),
         };
         const prevWin = globalThis.window;
         globalThis.window = {
@@ -483,8 +513,8 @@ describe("ai_creator_runner", () => {
         };
         try {
             const count = await dismissOpenOdooModals({ doc: fakeDoc });
-            expect(count).toBe(1);
-            expect(clickedDiscard).toBe(true);
+            expect(count).toBe(2);
+            expect(clickOrder).toEqual(["top", "bottom"]);
         } finally {
             if (prevWin === undefined) delete globalThis.window;
             else globalThis.window = prevWin;
