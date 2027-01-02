@@ -424,19 +424,19 @@ export async function observeOdooScreenForCreator({
             { sel: ".o_control_panel .o_form_button_create", scope: root, kind: "button" },
             { sel: ".o_statusbar_buttons button", scope: root, kind: "button" },
             { sel: ".o_notebook .nav-link", scope: root, kind: "tab" },
-            { sel: ".o_form_sheet_bg .o_field_x2many_list_row_add a", scope: root, kind: "button" },
+            { sel: ".o_field_x2many_list_row_add a, .o_field_x2many_list_row_add button", scope: root, kind: "button", defaultName: "x2many_add" },
             { sel: ".o_kanban_quick_create .o_kanban_add", scope: root, kind: "button" },
             { sel: ".o_kanban_quick_create .o_kanban_edit", scope: root, kind: "button" },
             { sel: ".o_kanban_view .o_kanban_record", scope: root, kind: "row" },
             { sel: ".o_list_view tbody tr.o_data_row", scope: root, kind: "row" },
         ];
-        for (const { sel, scope, kind } of navSelectors) {
+        for (const { sel, scope, kind, defaultName = null } of navSelectors) {
             for (const el of scope.querySelectorAll(sel)) {
                 if (kind === "row" && elements.filter((e) => e.kind === "row").length >= 4) {
                     continue;
                 }
                 const xmlid = cleanText(el.getAttribute("data-menu-xmlid"), 120) || null;
-                const name = cleanText(el.getAttribute("name"), 80) || null;
+                const name = cleanText(el.getAttribute("name"), 80) || defaultName;
                 const label = cleanText(
                     el.getAttribute("aria-label") || el.textContent || el.getAttribute("title") || name,
                     80
@@ -453,9 +453,16 @@ export async function observeOdooScreenForCreator({
                 });
             }
         }
-        for (const w of root.querySelectorAll(
-            ".o_form_view .o_field_widget[name], .o_kanban_quick_create .o_field_widget[name]"
-        )) {
+        const widgetNodes = [
+            ...root.querySelectorAll("tr.o_selected_row .o_field_widget[name]"),
+            ...root.querySelectorAll(
+                ".o_form_view .o_field_widget[name], .o_kanban_quick_create .o_field_widget[name]"
+            ),
+        ];
+        const seenWidgets = new Set();
+        for (const w of widgetNodes) {
+            if (seenWidgets.has(w)) continue;
+            seenWidgets.add(w);
             const inp = findOwnWidgetInput(w);
             if (!inp || isSensitiveCreatorField(w, inp)) continue;
             const name = cleanText(w.getAttribute("name"), 80);
@@ -600,6 +607,46 @@ async function dismissOdooErrorModalIfPresent() {
 }
 
 /**
+ * Dismiss any orphaned non-tutor Odoo modals (e.g. accidental "Create Product" dialog)
+ * so they cannot block subsequent missions or interactive Dry-Run clicks.
+ */
+export async function dismissOpenOdooModals({ maxAttempts = 3, doc = globalThis.document } = {}) {
+    if (!doc) return 0;
+    let dismissed = 0;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const modal = Array.from(
+            doc.querySelectorAll(".modal.show .modal-content, .o_dialog .modal-content")
+        ).find((m) => !isTutorElement(m) && isElementVisible(m));
+        if (!modal) break;
+
+        const dismissBtn =
+            Array.from(modal.querySelectorAll(".modal-footer button, .modal-header button")).find(
+                (btn) =>
+                    !isTutorElement(btn) &&
+                    isElementVisible(btn) &&
+                    (btn.classList.contains("btn-close") ||
+                        btn.classList.contains("o_form_button_cancel") ||
+                        /^(discard|cancel|close|descartar|cancelar|cerrar)$/i.test(
+                            cleanText(btn.textContent || btn.getAttribute("aria-label"), 40)
+                        ))
+            ) ||
+            modal.querySelector(".btn-close") ||
+            null;
+
+        if (dismissBtn && isElementVisible(dismissBtn)) {
+            dismissBtn.click();
+        } else if (globalThis.KeyboardEvent) {
+            doc.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        } else {
+            break;
+        }
+        dismissed += 1;
+        await sleep(300);
+    }
+    return dismissed;
+}
+
+/**
  * Execute a single Stage 2 action inside the live Odoo browser tab.
  */
 export async function executeCreatorDomAction(
@@ -708,25 +755,35 @@ export async function executeCreatorDomAction(
             if (isAborted?.()) {
                 return { succeeded: false, error: "Aborted", candidate };
             }
-            const opts = Array.from(
-                doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
-            ).filter(
-                (o) =>
-                    !isTutorElement(o) &&
-                    isElementVisible(o) &&
-                    !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
-            );
+            const querySelectableM2oOptions = () =>
+                Array.from(
+                    doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
+                ).filter(
+                    (o) =>
+                        !isTutorElement(o) &&
+                        isElementVisible(o) &&
+                        !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
+                );
+            let opts = querySelectableM2oOptions();
+            if (!opts.length && action.value) {
+                // Typed search matched no existing record — clear to pick the first real demo record
+                // instead of blindly pressing ArrowDown+Enter into "Create and Edit...".
+                setNativeInputValue(resolvedTarget, "");
+                resolvedTarget.click?.();
+                await sleep(550);
+                if (isAborted?.()) {
+                    return { succeeded: false, error: "Aborted", candidate };
+                }
+                opts = querySelectableM2oOptions();
+            }
             if (opts[0]) {
                 if (showCursor) await showBlueCursorRipple(opts[0], { isAborted });
                 if (isAborted?.()) {
                     return { succeeded: false, error: "Aborted", candidate };
                 }
                 opts[0].click();
-            } else if (globalThis.KeyboardEvent) {
-                resolvedTarget.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-                resolvedTarget.dispatchEvent(new globalThis.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
             } else {
-                return { succeeded: false, error: "No autocomplete option available", candidate };
+                return { succeeded: false, error: "No existing autocomplete option available", candidate };
             }
             await sleep(500);
         } else if (actionType === "checkbox") {
@@ -800,23 +857,27 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
             inp.click?.();
             if (val && val !== "Demo Value") setNativeInputValue(inp, val);
             await sleep(650);
-            const opt = Array.from(
-                doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
-            ).find(
-                (o) =>
-                    !isTutorElement(o) &&
-                    isElementVisible(o) &&
-                    !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
-            );
+            const findM2oOpt = () =>
+                Array.from(
+                    doc.querySelectorAll(".ui-autocomplete .ui-menu-item a, .o-autocomplete--dropdown-item")
+                ).find(
+                    (o) =>
+                        !isTutorElement(o) &&
+                        isElementVisible(o) &&
+                        !/Search More|Create|Buscar más|Crear/i.test(o.textContent || "")
+                );
+            let opt = findM2oOpt();
+            if (!opt && val && val !== "Demo Value") {
+                setNativeInputValue(inp, "");
+                inp.click?.();
+                await sleep(550);
+                opt = findM2oOpt();
+            }
             if (opt) {
                 await showBlueCursorRipple(opt, { isAborted });
                 opt.click();
             } else {
-                const KeyboardEventCtor = globalThis.KeyboardEvent;
-                if (KeyboardEventCtor) {
-                    inp.dispatchEvent(new KeyboardEventCtor("keydown", { key: "ArrowDown", bubbles: true }));
-                    inp.dispatchEvent(new KeyboardEventCtor("keydown", { key: "Enter", bubbles: true }));
-                }
+                throw new Error(`No selectable option for many2one field "${field}"`);
             }
         } else {
             inp.focus?.();
@@ -854,6 +915,14 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
             if (targetEl) break;
         }
     }
+    if (!targetEl && key === "x2many_add") {
+        for (const sc of scopes) {
+            targetEl = Array.from(
+                sc.querySelectorAll(".o_field_x2many_list_row_add a, .o_field_x2many_list_row_add button")
+            ).find((el) => !isTutorElement(el) && isElementVisible(el));
+            if (targetEl) break;
+        }
+    }
     if (!targetEl && key && !key.includes(".")) {
         for (const sc of scopes) {
             targetEl = Array.from(sc.querySelectorAll("button[name]")).find(
@@ -886,6 +955,22 @@ export async function executeCompiledStepInBrowser(step, recordedValue, { isAbor
     await sleep(850);
     await waitForLoadingHidden(5000);
     await sleep(250);
+    // Odoo 20 split-button "New" (e.g. Sales Quotations): clicking opens a dropdown instead of a form.
+    if (key === "list.create" && !doc.querySelector(".o_form_view")) {
+        const splitItem = Array.from(
+            doc.querySelectorAll(
+                ".o-dropdown--menu .o-dropdown-item, .o-dropdown--menu .dropdown-item, .dropdown-menu.show .dropdown-item"
+            )
+        ).find((el) => !isTutorElement(el) && isElementVisible(el));
+        if (splitItem) {
+            await showBlueCursorRipple(splitItem, { isAborted });
+            if (isAborted?.()) return false;
+            splitItem.click();
+            await sleep(850);
+            await waitForLoadingHidden(5000);
+            await sleep(250);
+        }
+    }
     const errText = await dismissOdooErrorModalIfPresent();
     if (errText) throw new Error(errText);
     return true;
@@ -999,4 +1084,140 @@ export function reconcileHydratedMissionSplits(
         required: steps.length > 20,
         missions,
     };
+}
+
+// ---------------------------------------------------------------------------
+// Reload checkpointing (survives Odoo full-page reloads like res.config.settings Save)
+// ---------------------------------------------------------------------------
+
+export const AI_CREATOR_RELOAD_CHECKPOINT_KEY = "odoo_tutor_ai_creator_checkpoint_v1";
+export const AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS = 3 * 60 * 1000;
+
+export function isPotentialReloadAction(obs, candidate) {
+    if (!obs || !candidate) return false;
+    const model = String(obs.model || "").trim().toLowerCase();
+    const name = String(candidate.name || "").trim().toLowerCase();
+    const label = String(candidate.label || "").trim().toLowerCase();
+    if (model === "res.config.settings") {
+        if (
+            candidate.kind === "button" ||
+            candidate.kind === "modal_button"
+        ) {
+            return (
+                name === "execute" ||
+                name === "form.save" ||
+                /^(save|guardar|apply|aplicar)$/.test(label)
+            );
+        }
+    }
+    if (model === "ir.module.module" && (name === "button_immediate_install" || /install|instalar/.test(label))) {
+        return true;
+    }
+    return false;
+}
+
+export function saveAiCreatorReloadCheckpoint(payload, storage = globalThis.sessionStorage) {
+    if (!storage || !payload || typeof payload !== "object") return false;
+    try {
+        const sanitizedRawSteps = Array.isArray(payload.rawSteps)
+            ? payload.rawSteps.map((s) => ({ ...s, reference_screenshot: null }))
+            : [];
+        const sanitizedReplay = Array.isArray(payload.replayEntries)
+            ? payload.replayEntries.map((e) => ({
+                  missionIdx: e.missionIdx,
+                  step: e.step ? { ...e.step, reference_screenshot: null } : e.step,
+              }))
+            : [];
+        const record = {
+            ...payload,
+            savedAt: Date.now(),
+            rawSteps: sanitizedRawSteps,
+            replayEntries: sanitizedReplay,
+        };
+        storage.setItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY, JSON.stringify(record));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function loadAiCreatorReloadCheckpoint(
+    storage = globalThis.sessionStorage,
+    nowMs = Date.now()
+) {
+    if (!storage) return null;
+    try {
+        const raw = storage.getItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || !parsed.bp || !Array.isArray(parsed.missionSpecs)) {
+            storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+            return null;
+        }
+        const age = nowMs - Number(parsed.savedAt || 0);
+        if (!Number.isFinite(age) || age < 0 || age > AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS) {
+            storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+            return null;
+        }
+        return parsed;
+    } catch {
+        try {
+            storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+        } catch {
+            // ignore
+        }
+        return null;
+    }
+}
+
+export function clearAiCreatorReloadCheckpoint(storage = globalThis.sessionStorage) {
+    if (!storage) return;
+    try {
+        storage.removeItem(AI_CREATOR_RELOAD_CHECKPOINT_KEY);
+    } catch {
+        // ignore
+    }
+}
+
+const MODEL_TO_MODULE_MAP = {
+    "crm.lead": "crm",
+    "sale.order": "sale",
+    "purchase.order": "purchase",
+    "mrp.bom": "mrp",
+    "mrp.production": "mrp",
+    "mrp.workcenter": "mrp",
+    "stock.picking": "stock",
+    "stock.scrap": "stock",
+    "stock.warehouse": "stock",
+    "account.move": "account",
+    "project.project": "project",
+    "project.task": "project",
+    "hr.employee": "hr",
+    "hr.department": "hr",
+    "product.template": "sale",
+    "product.product": "sale",
+};
+
+/**
+ * Infer the starting Odoo app/module for interactive Dry-Run from the step 1 target
+ * (preferred over draft-level module when cross-module or generic) with fallback to recorderModule.
+ */
+export function inferStartingModuleForDryRun(recorderModule, firstStep) {
+    const t = firstStep?.target || {};
+    const stepModel = String(t.model || "").trim().toLowerCase();
+    if (stepModel && MODEL_TO_MODULE_MAP[stepModel]) {
+        return MODEL_TO_MODULE_MAP[stepModel];
+    }
+    const tkey = String(t.target_key || "").trim().toLowerCase();
+    const menuMatch = tkey.match(/^menu\.([a-z0-9_]+)\./);
+    if (menuMatch && menuMatch[1]) {
+        return menuMatch[1];
+    }
+    if (stepModel && stepModel.includes(".")) {
+        const prefix = stepModel.split(".")[0];
+        if (prefix && prefix !== "res" && prefix !== "ir") {
+            return prefix;
+        }
+    }
+    return normalizeCreatorModule(recorderModule, "general");
 }

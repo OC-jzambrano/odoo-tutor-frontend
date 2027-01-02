@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS,
     assignUniqueReplayStepIds,
     buildMissionSpecsFromBlueprint,
+    clearAiCreatorReloadCheckpoint,
+    dismissOpenOdooModals,
     executeCreatorDomAction,
+    inferStartingModuleForDryRun,
+    isPotentialReloadAction,
+    loadAiCreatorReloadCheckpoint,
     observeOdooScreenForCreator,
     reconcileHydratedMissionSplits,
     removeBlueCursor,
+    saveAiCreatorReloadCheckpoint,
 } from "../../../odoo_mentor/static/src/core/ai_creator_runner.js";
 
 describe("ai_creator_runner", () => {
@@ -343,6 +350,126 @@ describe("ai_creator_runner", () => {
         } finally {
             if (prevDoc === undefined) delete globalThis.document;
             else globalThis.document = prevDoc;
+            if (prevWin === undefined) delete globalThis.window;
+            else globalThis.window = prevWin;
+        }
+    });
+
+    it("saves, loads, expires, and strips screenshots from reload checkpoints (res.config.settings Save)", () => {
+        const mem = new Map();
+        const storage = {
+            getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+            setItem: (k, v) => mem.set(k, String(v)),
+            removeItem: (k) => mem.delete(k),
+        };
+
+        expect(
+            isPotentialReloadAction(
+                { model: "res.config.settings" },
+                { kind: "button", name: "execute", label: "Save" }
+            )
+        ).toBe(true);
+        expect(
+            isPotentialReloadAction(
+                { model: "sale.order" },
+                { kind: "button", name: "form.save", label: "Save" }
+            )
+        ).toBe(false);
+
+        const saved = saveAiCreatorReloadCheckpoint(
+            {
+                phase: "stage2",
+                prompt: "Enable Purchase Warnings",
+                moduleName: "purchase",
+                bp: { title: "Warnings", module: "purchase" },
+                missionSpecs: [{ title: "M1", module: "purchase" }],
+                missionIdx: 0,
+                stepIdx: 4,
+                rawSteps: [
+                    { action: "click", label: "Save", reference_screenshot: "data:image/png;base64,HUGE" },
+                ],
+                replayEntries: [
+                    { missionIdx: 0, step: { id: "s1", reference_screenshot: "data:image/png;base64,HUGE" } },
+                ],
+            },
+            storage
+        );
+        expect(saved).toBe(true);
+
+        const loaded = loadAiCreatorReloadCheckpoint(storage);
+        expect(loaded).not.toBeNull();
+        expect(loaded.stepIdx).toBe(4);
+        expect(loaded.rawSteps[0].reference_screenshot).toBeNull();
+        expect(loaded.replayEntries[0].step.reference_screenshot).toBeNull();
+
+        // Expired checkpoint is automatically dropped
+        const expired = loadAiCreatorReloadCheckpoint(
+            storage,
+            loaded.savedAt + AI_CREATOR_RELOAD_CHECKPOINT_TTL_MS + 1000
+        );
+        expect(expired).toBeNull();
+        expect(mem.size).toBe(0);
+
+        saveAiCreatorReloadCheckpoint(
+            { bp: { title: "X" }, missionSpecs: [] },
+            storage
+        );
+        clearAiCreatorReloadCheckpoint(storage);
+        expect(loadAiCreatorReloadCheckpoint(storage)).toBeNull();
+    });
+
+    it("infers starting module for Dry-Run from step 1 model or menu xmlid before falling back to draft module", () => {
+        expect(
+            inferStartingModuleForDryRun("sale", {
+                target: { model: "crm.lead", target_key: "list.create" },
+            })
+        ).toBe("crm");
+        expect(
+            inferStartingModuleForDryRun("general", {
+                target: { model: null, target_key: "menu.mrp.menu_mrp_bom" },
+            })
+        ).toBe("mrp");
+        expect(
+            inferStartingModuleForDryRun("purchase", {
+                target: { model: "res.config.settings", target_key: "form.save" },
+            })
+        ).toBe("purchase");
+    });
+
+    it("dismisses orphaned non-tutor Odoo modals while leaving tutor elements untouched", async () => {
+        let modalVisible = true;
+        let clickedDiscard = false;
+        const discardBtn = {
+            textContent: "Descartar",
+            isConnected: true,
+            classList: { contains: () => false },
+            getAttribute: () => null,
+            closest: () => null,
+            getBoundingClientRect: () => ({ width: 80, height: 32 }),
+            click: () => {
+                clickedDiscard = true;
+                modalVisible = false;
+            },
+        };
+        const modal = {
+            isConnected: true,
+            closest: () => null,
+            getBoundingClientRect: () => (modalVisible ? { width: 600, height: 400 } : { width: 0, height: 0 }),
+            querySelectorAll: () => [discardBtn],
+            querySelector: () => null,
+        };
+        const fakeDoc = {
+            querySelectorAll: (sel) => (sel.includes(".modal-content") ? [modal] : []),
+        };
+        const prevWin = globalThis.window;
+        globalThis.window = {
+            getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }),
+        };
+        try {
+            const count = await dismissOpenOdooModals({ doc: fakeDoc });
+            expect(count).toBe(1);
+            expect(clickedDiscard).toBe(true);
+        } finally {
             if (prevWin === undefined) delete globalThis.window;
             else globalThis.window = prevWin;
         }
